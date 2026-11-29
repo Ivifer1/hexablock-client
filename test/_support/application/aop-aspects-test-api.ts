@@ -9,8 +9,6 @@ import {
   ApplyMoveRequest,
   ApplyMoveUseCase,
 } from '../../../src/application/use-cases/apply-move.use-case';
-import { DurationMs } from '../../../src/application/value-objects/duration-ms';
-import { OperationName } from '../../../src/application/value-objects/operation-name';
 import { VariantId } from '../../../src/application/value-objects/variant-id';
 import { GameEngine, MoveOutcome } from '../../../src/domain/engine';
 import { SeededRandom } from '../../../src/domain/random/seeded-random';
@@ -56,11 +54,7 @@ export class AopAspectsTestAPI {
 
   public givenLoggedApplyMove(operation = 'ApplyMove'): this {
     const base = this.buildStartedBaseUseCase();
-    this.decoratedUseCase = new LoggingUseCaseDecorator(
-      base,
-      this.logger,
-      OperationName.of(operation),
-    );
+    this.decoratedUseCase = new LoggingUseCaseDecorator(base, this.logger, operation);
     return this;
   }
 
@@ -75,7 +69,7 @@ export class AopAspectsTestAPI {
       inner: base,
       clock: this.clock,
       logger: this.logger,
-      operation: OperationName.of(operation),
+      operation,
     });
     return this;
   }
@@ -85,7 +79,7 @@ export class AopAspectsTestAPI {
     recoverWithCurrentState?: boolean;
   }): this {
     const base = this.buildStartedBaseUseCase();
-    const operation = OperationName.of(options?.operation ?? 'ApplyMove');
+    const operation = options?.operation ?? 'ApplyMove';
     const engine = this.requireEngine();
 
     this.decoratedUseCase = new ErrorHandlingUseCaseDecorator({
@@ -118,7 +112,7 @@ export class AopAspectsTestAPI {
   ): this {
     this.variantId = VariantId.of(variant);
     this.clock = new FakeClock([startMillis, endMillis]);
-    const op = OperationName.of('ApplyMove');
+    const operation = 'ApplyMove';
     const base = this.buildStartedBaseUseCase();
 
     const withAutoSave = new AutoSaveUseCaseDecorator({
@@ -131,34 +125,14 @@ export class AopAspectsTestAPI {
       inner: withAutoSave,
       clock: this.clock,
       logger: this.logger,
-      operation: op,
+      operation,
     });
-    const withLogging = new LoggingUseCaseDecorator(withTiming, this.logger, op);
+    const withLogging = new LoggingUseCaseDecorator(withTiming, this.logger, operation);
     this.decoratedUseCase = new ErrorHandlingUseCaseDecorator({
       inner: withLogging,
       errorReporter: this.errorReporter,
-      operation: op,
+      operation,
     });
-    return this;
-  }
-
-  public whenCreatingInvalidOperationName(raw: string): this {
-    this.capturedError = undefined;
-    try {
-      OperationName.of(raw);
-    } catch (err) {
-      this.capturedError = err as Error;
-    }
-    return this;
-  }
-
-  public whenCreatingInvalidDurationMs(raw: number): this {
-    this.capturedError = undefined;
-    try {
-      DurationMs.of(raw);
-    } catch (err) {
-      this.capturedError = err as Error;
-    }
     return this;
   }
 

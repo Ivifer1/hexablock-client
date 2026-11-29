@@ -1,12 +1,11 @@
 import type { IErrorReporterPort } from '../ports/IErrorReporterPort';
 import type { IUseCase } from '../ports/IUseCase';
-import type { OperationName } from '../value-objects/operation-name';
 import { formatErrorMessage } from './error-message';
 
 export interface ErrorHandlingUseCaseConfig<TRequest, TResponse> {
   readonly inner: IUseCase<TRequest, TResponse>;
   readonly errorReporter: IErrorReporterPort;
-  readonly operation: OperationName;
+  readonly operation: string;
   readonly onError?: (error: unknown, request: TRequest) => TResponse | Promise<TResponse>;
 }
 
@@ -22,7 +21,7 @@ export class ErrorHandlingUseCaseDecorator<TRequest, TResponse>
 {
   private readonly inner: IUseCase<TRequest, TResponse>;
   private readonly errorReporter: IErrorReporterPort;
-  private readonly operation: OperationName;
+  private readonly operation: string;
   private readonly onError?: (
     error: unknown,
     request: TRequest,

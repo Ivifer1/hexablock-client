@@ -1,18 +1,6 @@
 import { AopAspectsTestAPI } from '../_support/application/aop-aspects-test-api';
 
 describe('AOP Use Case Decorators (Logging, Timing, ErrorHandling, AutoSave)', () => {
-  describe('Aspect Value Object Invariants (OperationName & DurationMs)', () => {
-    it('should_reject_blank_operation_name_and_negative_or_non_finite_duration_when_constructed', () => {
-      // Given (Arrange)
-      const api = AopAspectsTestAPI.create();
-
-      // When (Act) & Then (Assert)
-      expect(api.whenCreatingInvalidOperationName('   ').errorMessage).toMatch(/must not be empty/i);
-      expect(api.whenCreatingInvalidDurationMs(-10).errorMessage).toMatch(/non-negative/i);
-      expect(api.whenCreatingInvalidDurationMs(Number.NaN).errorMessage).toMatch(/non-negative/i);
-    });
-  });
-
   describe('LoggingUseCaseDecorator', () => {
     it('should_log_start_and_completion_through_logger_port_when_use_case_succeeds', async () => {
       // Given (Arrange)

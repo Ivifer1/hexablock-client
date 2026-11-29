@@ -1,6 +1,5 @@
 import type { ILoggerPort } from '../ports/ILoggerPort';
 import type { IUseCase } from '../ports/IUseCase';
-import type { OperationName } from '../value-objects/operation-name';
 import { formatErrorMessage } from './error-message';
 
 /**
@@ -14,12 +13,12 @@ export class LoggingUseCaseDecorator<TRequest, TResponse>
 {
   private readonly inner: IUseCase<TRequest, TResponse>;
   private readonly logger: ILoggerPort;
-  private readonly operation: OperationName;
+  private readonly operation: string;
 
   public constructor(
     inner: IUseCase<TRequest, TResponse>,
     logger: ILoggerPort,
-    operation: OperationName,
+    operation: string,
   ) {
     this.inner = inner;
     this.logger = logger;

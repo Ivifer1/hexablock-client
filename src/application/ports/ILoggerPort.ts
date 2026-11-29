@@ -1,5 +1,3 @@
-import type { OperationName } from '../value-objects/operation-name';
-
 /**
  * ILoggerPort (Application Output Port - DIP)
  *
@@ -7,6 +5,6 @@ import type { OperationName } from '../value-objects/operation-name';
  * inside inner Clean Architecture layers.
  */
 export interface ILoggerPort {
-  info(operation: OperationName, message: string): void;
-  error(operation: OperationName, message: string): void;
+  info(operation: string, message: string): void;
+  error(operation: string, message: string): void;
 }

@@ -2,7 +2,6 @@ import type { IClockPort } from '../../../src/application/ports/IClockPort';
 import type { IErrorReporterPort } from '../../../src/application/ports/IErrorReporterPort';
 import type { IGameSessionStore } from '../../../src/application/ports/IGameSessionStore';
 import type { ILoggerPort } from '../../../src/application/ports/ILoggerPort';
-import type { OperationName } from '../../../src/application/value-objects/operation-name';
 import type { VariantId } from '../../../src/application/value-objects/variant-id';
 
 export interface LoggedEntry {
@@ -22,12 +21,12 @@ export interface ReportedError {
 export class InMemoryLogger implements ILoggerPort {
   private readonly entries: LoggedEntry[] = [];
 
-  public info(operation: OperationName, message: string): void {
-    this.entries.push(Object.freeze({ level: 'info', operation: operation.value, message }));
+  public info(operation: string, message: string): void {
+    this.entries.push(Object.freeze({ level: 'info', operation, message }));
   }
 
-  public error(operation: OperationName, message: string): void {
-    this.entries.push(Object.freeze({ level: 'error', operation: operation.value, message }));
+  public error(operation: string, message: string): void {
+    this.entries.push(Object.freeze({ level: 'error', operation, message }));
   }
 
   public get allEntries(): readonly LoggedEntry[] {
@@ -62,8 +61,8 @@ export class FakeClock implements IClockPort {
 export class InMemoryErrorReporter implements IErrorReporterPort {
   private readonly reports: ReportedError[] = [];
 
-  public report(operation: OperationName, message: string): void {
-    this.reports.push(Object.freeze({ operation: operation.value, message }));
+  public report(operation: string, message: string): void {
+    this.reports.push(Object.freeze({ operation, message }));
   }
 
   public get allReports(): readonly ReportedError[] {
