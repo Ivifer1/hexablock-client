@@ -6,7 +6,7 @@ export type {
   AuthSubmissionStatus,
   AuthViewDTO,
 } from './auth.dto';
-export type { DefeatAction, DefeatReason, DefeatViewDTO } from './defeat.dto';
+export type { DefeatAction, DefeatReason, DefeatTone, DefeatViewDTO } from './defeat.dto';
 export type {
   GameControlAction,
   GameControlDTO,
@@ -34,6 +34,9 @@ export type {
   SettingsViewDTO,
 } from './settings.dto';
 export type {
+  OutcomeStatDTO,
+  OutcomeStatFormatKey,
+  OutcomeStatIconKey,
   VictoryAction,
   VictoryMetricDTO,
   VictoryResultSummary,

@@ -1,5 +1,19 @@
-import type { GameId } from './game-hud.dto';
+import type { GameId, LevelNumber } from './game-hud.dto';
 import type { I18nKeyDTO } from './i18n-key.dto';
+
+export type OutcomeStatIconKey = string;
+
+export type OutcomeStatFormatKey = string;
+
+export interface OutcomeStatDTO {
+  readonly key: string;
+  readonly icon: OutcomeStatIconKey;
+  readonly label: I18nKeyDTO;
+  readonly value: number | string;
+  readonly sublabel?: I18nKeyDTO;
+  readonly sublabelAccent?: boolean;
+  readonly format?: OutcomeStatFormatKey;
+}
 
 export type VictoryResultSummary =
   | {
@@ -44,11 +58,19 @@ export type VictoryAction =
 
 export interface VictoryViewDTO {
   readonly gameId: GameId;
+  readonly modeName?: I18nKeyDTO;
+  readonly levelNumber?: LevelNumber | null;
   readonly title: I18nKeyDTO;
   readonly score: number;
+  readonly scoreUnit?: I18nKeyDTO;
   readonly result: VictoryResultSummary;
+  readonly bestScore?: number | null;
   readonly isNewBest: boolean;
+  readonly newBestDelta?: number | null;
+  readonly secondaryStats?: readonly OutcomeStatDTO[];
   readonly hasNextLevel: boolean;
+  readonly showsAllDoneNotice?: boolean;
   readonly canKeepPlaying: boolean;
+  readonly accentColor?: string;
   readonly availableActions: readonly VictoryAction[];
 }
