@@ -19,6 +19,7 @@ import {
   AuthStateHolder,
   DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
+  DefaultLevelCatalogProvider,
   HomeController,
   HomePresenter,
   HomeSelectionPreference,
@@ -27,6 +28,9 @@ import {
   InMemoryLocalePreference,
   InMemorySessionActions,
   InMemoryThemePreference,
+  LevelSelectionController,
+  LevelSelectionPresenter,
+  LevelSelectionStateHolder,
   LocaleController,
   MockAuthGateway,
   NoopAudioEngine,
@@ -39,6 +43,7 @@ import {
   ToggleableAuthGateway,
   type IAuthPresenter,
   type IHomePresenter,
+  type ILevelSelectionPresenter,
   type ISettingsPresenter,
 } from '../adapters/presentation';
 import type { GameModeDescriptor } from '../application/modes';
@@ -58,6 +63,9 @@ import type {
   IHomeProgressProvider,
   IHomeSelectionPreference,
   IHomeSessionReader,
+  ILevelCatalogProvider,
+  ILevelSelectionController,
+  ILevelSelectionNavigationPort,
   ILocaleCatalog,
   ILocaleController,
   ILocalePreference,
@@ -74,6 +82,8 @@ import type {
 import type {
   AuthEntryOrigin,
   AuthScreenMode,
+  GameId,
+  LevelSelectionItemDTO,
   ScreenLoadState,
   SettingsEntryOrigin,
 } from '../application/value-objects';
@@ -96,6 +106,11 @@ const NOOP_AUTH_NAVIGATOR: IAuthNavigationPort = {
   continueAsGuest: () => undefined,
 };
 
+const NOOP_LEVEL_SELECTION_NAVIGATOR: ILevelSelectionNavigationPort = {
+  openLevel: () => undefined,
+  goBack: () => undefined,
+};
+
 export interface CompositionRootOptions {
   readonly progressProvider?: IHomeProgressProvider;
   readonly sessionReader?: IHomeSessionReader;
@@ -107,6 +122,9 @@ export interface CompositionRootOptions {
   readonly authNavigator?: IAuthNavigationPort;
   readonly authGateway?: IAuthGatewayPort;
   readonly authValidationPolicy?: IAuthValidationPolicy;
+  readonly levelCatalogProvider?: ILevelCatalogProvider;
+  readonly levelSelectionFixtures?: Readonly<Record<string, readonly LevelSelectionItemDTO[]>>;
+  readonly levelSelectionNavigator?: ILevelSelectionNavigationPort;
   readonly audioSettingsPreference?: IAudioSettingsPreference;
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
@@ -159,10 +177,15 @@ export class CompositionRoot {
   public readonly authPresenter: IAuthPresenter;
   public readonly authFormController: IAuthFormController;
   public readonly authActionController: IAuthActionController;
+  public readonly levelCatalogProvider: ILevelCatalogProvider;
+  public readonly levelSelectionNavigator: ILevelSelectionNavigationPort;
+  public readonly levelSelectionPresenter: ILevelSelectionPresenter;
+  public readonly levelSelectionController: ILevelSelectionController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
   private readonly authState: AuthStateHolder;
+  private readonly levelSelectionState: LevelSelectionStateHolder;
 
   public constructor(
     modes: readonly (GameModeDescriptor | GameModeRegistration)[] = [],
@@ -302,6 +325,23 @@ export class CompositionRoot {
       navigation: this.authNavigator,
       presenter: this.authPresenter,
     });
+    this.levelSelectionState = new LevelSelectionStateHolder();
+    this.levelCatalogProvider =
+      options.levelCatalogProvider ??
+      new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
+    this.levelSelectionNavigator =
+      options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
+    this.levelSelectionPresenter = new LevelSelectionPresenter(
+      this.levelSelectionOutput,
+      this.modeRegistry,
+    );
+    this.levelSelectionController = new LevelSelectionController({
+      catalog: this.modeRegistry,
+      provider: this.levelCatalogProvider,
+      navigation: this.levelSelectionNavigator,
+      state: this.levelSelectionState,
+      presenter: this.levelSelectionPresenter,
+    });
     this.textCatalog = textCatalog;
   }
 
@@ -335,5 +375,9 @@ export class CompositionRoot {
     origin: AuthEntryOrigin = 'HOME',
   ): void {
     this.authPresenter.present(this.authState.reset(mode, origin));
+  }
+
+  public initializeLevelSelection(gameId: GameId): void {
+    this.levelSelectionController.load(gameId);
   }
 }

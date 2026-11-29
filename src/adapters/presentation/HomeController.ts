@@ -41,7 +41,7 @@ export class HomeController implements IHomeController {
       return;
     }
     const destination = ENTRY_DESTINATION_MAP[descriptor.entryKind];
-    this.navigator.navigate(destination);
+    this.navigator.navigate(destination, modeId);
   }
 
   public openSettings(): void {

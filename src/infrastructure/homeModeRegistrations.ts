@@ -87,6 +87,7 @@ export const DEFAULT_HOME_MODE_REGISTRATIONS: readonly GameModeRegistration[] = 
       entryKind: 'LEVELS',
       progressDescriptor: 'levels',
       totalLevels: 15,
+      showsStars: true,
       previewKey: 'fit',
       iconKey: 'fit',
       accentColor: '#D97706',

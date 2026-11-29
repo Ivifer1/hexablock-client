@@ -110,7 +110,7 @@ export function HexShowcaseFrame({
     }
   };
 
-  const arrowSurface = isDark ? withAlpha(theme.surface, 'E6') : theme.surface;
+  const arrowSurface = theme.surface;
 
   return (
     <View style={[styles.row, { gap: arrowGap }]}>

@@ -8,6 +8,7 @@ import {
   AuthMockModeController,
   DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
+  DefaultLevelCatalogProvider,
   HomeSelectionPreference,
   InMemoryHomeSessionReader,
   InMemoryThemePreference,
@@ -34,6 +35,7 @@ import type {
   IHomeProgressProvider,
   IHomeSelectionPreference,
   IHomeSessionReader,
+  ILevelCatalogProvider,
   ITextCatalog,
   IThemeController,
   IThemePreference,
@@ -498,6 +500,31 @@ describe('LSP contract suites', () => {
       // Assert
       expect(typeof loginRes.ok).toBe('boolean');
       expect(typeof registerRes.ok).toBe('boolean');
+    });
+  });
+
+  describe.each<{ name: string; create: () => ILevelCatalogProvider }>([
+    { name: 'DefaultLevelCatalogProvider', create: () => new DefaultLevelCatalogProvider() },
+  ])('ILevelCatalogProvider contract: $name', ({ create }) => {
+    it('should_return_typed_level_catalog_result_for_any_mode_descriptor', async () => {
+      // Arrange
+      const provider = create();
+      const levelMode: GameModeDescriptor = {
+        ...sampleDescriptor,
+        entryKind: 'LEVELS',
+        progressDescriptor: 'levels',
+        totalLevels: 5,
+      };
+
+      // Act
+      const result = await provider.loadLevels(levelMode);
+
+      // Assert
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.levels).toHaveLength(5);
+        expect(result.levels[0].status).toBe('AVAILABLE');
+      }
     });
   });
 });
