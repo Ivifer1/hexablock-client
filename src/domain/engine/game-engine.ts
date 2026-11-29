@@ -1,9 +1,12 @@
 import type { IRandom } from '../random/irandom';
-import type { GameEvent } from '../rules/game-event';
 import type { BaseGameState } from '../rules/game-state';
 import { GameStatus } from '../rules/game-status';
 import type { IGameRules } from '../rules/igame-rules';
-import type { IScoringPolicy, ScoreResult } from '../rules/iscoring-policy';
+import type { IScoringPolicy } from '../rules/iscoring-policy';
+import {
+  TurnExecutionResult,
+  TurnExecutionService,
+} from '../services/turn-execution.service';
 import { MoveFailureReason } from './move-failure-reason';
 import { MoveHistory } from './move-history';
 import { MoveOutcome } from './move-outcome';
@@ -22,21 +25,16 @@ export interface GameEngineConfig<
   readonly scoring: IScoringPolicy<TState>;
   readonly random?: IRandom;
   readonly undoLimit?: UndoLimit;
-}
-
-interface TurnExecutionResult<TState extends BaseGameState<unknown>> {
-  readonly finalState: TState;
-  readonly events: readonly GameEvent[];
-  readonly scoreResult: ScoreResult;
+  readonly turnExecutionService?: TurnExecutionService<TCell, TMove, TState>;
 }
 
 /**
  * GameEngine<TCell, TMove, TState> (Aggregate Root - DDD / Template Method & Strategy - GoF)
  *
  * Generic, variant-agnostic orchestrator for any hexagonal puzzle game session.
- * Enforces the 5-phase turn lifecycle (Validation -> Execution -> Resolution ->
- * Scoring -> Evaluation), manages immutable state transitions, and coordinates
- * anti-cheat Undo/Redo via MoveHistory and RandomSnapshot restoration.
+ * Enforces session preconditions, delegates turn transformation phases to
+ * TurnExecutionService, and coordinates anti-cheat Undo/Redo via MoveHistory
+ * and RandomSnapshot restoration.
  */
 export class GameEngine<
   TCell,
@@ -44,14 +42,16 @@ export class GameEngine<
   TState extends BaseGameState<TCell>,
 > {
   private readonly rules: IGameRules<TCell, TMove, TState>;
-  private readonly scoring: IScoringPolicy<TState>;
+  private readonly turnExecutionService: TurnExecutionService<TCell, TMove, TState>;
   private readonly random?: IRandom;
   private readonly history: MoveHistory<TMove, TState>;
   private currentState?: TState;
 
   public constructor(config: GameEngineConfig<TCell, TMove, TState>) {
     this.rules = config.rules;
-    this.scoring = config.scoring;
+    this.turnExecutionService =
+      config.turnExecutionService ??
+      new TurnExecutionService<TCell, TMove, TState>(config.rules, config.scoring);
     this.random = config.random;
     this.history = new MoveHistory<TMove, TState>(config.undoLimit ?? UndoLimit.unlimited());
   }
@@ -167,25 +167,7 @@ export class GameEngine<
     randomBefore?: RandomSnapshot,
   ): TurnExecutionResult<TState> {
     try {
-      const appliedState = this.rules.applyMove(beforeState, move);
-      const resolution = this.rules.resolve(appliedState);
-      const scoreResult = this.scoring.calculateTurnScore({
-        beforeState,
-        afterState: resolution.nextState,
-        events: resolution.events,
-        moveNumber: resolution.nextState.moveCount,
-      });
-      const scoredState = Object.freeze({
-        ...resolution.nextState,
-        score: scoreResult.newTotalScore,
-      }) as TState;
-      const nextStatus = this.rules.evaluateStatus(scoredState);
-      const finalState = Object.freeze({
-        ...scoredState,
-        status: nextStatus,
-      }) as TState;
-
-      return { finalState, events: resolution.events, scoreResult };
+      return this.turnExecutionService.execute(beforeState, move);
     } catch (error) {
       this.restoreRandomSnapshot(randomBefore);
       throw error;
