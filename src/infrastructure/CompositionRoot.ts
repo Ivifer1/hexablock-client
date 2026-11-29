@@ -20,6 +20,10 @@ import {
   DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
   DefaultLevelCatalogProvider,
+  DefaultOutcomeFixtureProvider,
+  DefaultOutcomeMetricsPolicy,
+  DefeatController,
+  DefeatPresenter,
   HomeController,
   HomePresenter,
   HomeSelectionPreference,
@@ -31,20 +35,29 @@ import {
   LevelSelectionController,
   LevelSelectionPresenter,
   LevelSelectionStateHolder,
+  LevelStarsMetricsPolicy,
   LocaleController,
   MockAuthGateway,
   NoopAudioEngine,
   NoopAuthGateway,
+  ObjectivesProgressMetricsPolicy,
+  OutcomeMetricsPolicyRegistry,
+  ScoreGapMetricsPolicy,
   SettingsAccountController,
   SettingsPreferencesController,
   SettingsPresenter,
   SettingsStateHolder,
   ThemeController,
   ToggleableAuthGateway,
+  VictoryController,
+  VictoryPresenter,
   type IAuthPresenter,
+  type IDefeatPresenter,
   type IHomePresenter,
   type ILevelSelectionPresenter,
   type ISettingsPresenter,
+  type IVictoryPresenter,
+  type OutcomeFixtureCatalog,
 } from '../adapters/presentation';
 import type { GameModeDescriptor } from '../application/modes';
 import type {
@@ -57,6 +70,8 @@ import type {
   IAuthValidationPolicy,
   IAudioEnginePort,
   IAudioSettingsPreference,
+  IDefeatController,
+  IDefeatNavigationPort,
   IGameModeRegistry,
   IHomeController,
   IHomeNavigationPort,
@@ -69,6 +84,9 @@ import type {
   ILocaleCatalog,
   ILocaleController,
   ILocalePreference,
+  IOutcomeFixtureProvider,
+  IOutcomeMetricsPolicy,
+  IOutcomeMetricsPolicyRegistry,
   ISessionActionsPort,
   ISettingsAccountController,
   ISettingsNavigationPort,
@@ -76,6 +94,8 @@ import type {
   ITextCatalog,
   IThemeController,
   IThemePreference,
+  IVictoryController,
+  IVictoryNavigationPort,
   LocaleCode,
   ThemeMode,
 } from '../application/ports';
@@ -111,6 +131,21 @@ const NOOP_LEVEL_SELECTION_NAVIGATOR: ILevelSelectionNavigationPort = {
   goBack: () => undefined,
 };
 
+const NOOP_VICTORY_NAVIGATOR: IVictoryNavigationPort = {
+  nextLevel: () => undefined,
+  replayLevel: () => undefined,
+  newGame: () => undefined,
+  keepPlaying: () => undefined,
+  goToLevels: () => undefined,
+  goHome: () => undefined,
+};
+
+const NOOP_DEFEAT_NAVIGATOR: IDefeatNavigationPort = {
+  retry: () => undefined,
+  goToLevels: () => undefined,
+  goHome: () => undefined,
+};
+
 export interface CompositionRootOptions {
   readonly progressProvider?: IHomeProgressProvider;
   readonly sessionReader?: IHomeSessionReader;
@@ -125,6 +160,12 @@ export interface CompositionRootOptions {
   readonly levelCatalogProvider?: ILevelCatalogProvider;
   readonly levelSelectionFixtures?: Readonly<Record<string, readonly LevelSelectionItemDTO[]>>;
   readonly levelSelectionNavigator?: ILevelSelectionNavigationPort;
+  readonly victoryNavigator?: IVictoryNavigationPort;
+  readonly defeatNavigator?: IDefeatNavigationPort;
+  readonly outcomeFixtureProvider?: IOutcomeFixtureProvider;
+  readonly outcomeFixtures?: OutcomeFixtureCatalog;
+  readonly outcomeMetricsPolicies?: Readonly<Record<string, IOutcomeMetricsPolicy>>;
+  readonly outcomeMetricsPolicyRegistry?: IOutcomeMetricsPolicyRegistry;
   readonly audioSettingsPreference?: IAudioSettingsPreference;
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
@@ -181,6 +222,14 @@ export class CompositionRoot {
   public readonly levelSelectionNavigator: ILevelSelectionNavigationPort;
   public readonly levelSelectionPresenter: ILevelSelectionPresenter;
   public readonly levelSelectionController: ILevelSelectionController;
+  public readonly outcomeFixtureProvider: IOutcomeFixtureProvider;
+  public readonly outcomeMetricsPolicyRegistry: IOutcomeMetricsPolicyRegistry;
+  public readonly victoryNavigator: IVictoryNavigationPort;
+  public readonly victoryPresenter: IVictoryPresenter;
+  public readonly victoryController: IVictoryController;
+  public readonly defeatNavigator: IDefeatNavigationPort;
+  public readonly defeatPresenter: IDefeatPresenter;
+  public readonly defeatController: IDefeatController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
@@ -342,6 +391,47 @@ export class CompositionRoot {
       state: this.levelSelectionState,
       presenter: this.levelSelectionPresenter,
     });
+    this.outcomeFixtureProvider =
+      options.outcomeFixtureProvider ??
+      new DefaultOutcomeFixtureProvider(options.outcomeFixtures);
+    const defaultPolicies: Record<string, IOutcomeMetricsPolicy> = {};
+    for (const descriptor of descriptors) {
+      if (descriptor.showsStars) {
+        defaultPolicies[descriptor.id] = new LevelStarsMetricsPolicy();
+      } else if (descriptor.entryKind === 'LEVELS') {
+        defaultPolicies[descriptor.id] = new ObjectivesProgressMetricsPolicy();
+      } else if (descriptor.progressDescriptor === 'best') {
+        defaultPolicies[descriptor.id] = new ScoreGapMetricsPolicy();
+      } else {
+        defaultPolicies[descriptor.id] = new DefaultOutcomeMetricsPolicy();
+      }
+    }
+    this.outcomeMetricsPolicyRegistry =
+      options.outcomeMetricsPolicyRegistry ??
+      new OutcomeMetricsPolicyRegistry({
+        ...defaultPolicies,
+        ...options.outcomeMetricsPolicies,
+      });
+    this.victoryNavigator = options.victoryNavigator ?? NOOP_VICTORY_NAVIGATOR;
+    this.victoryPresenter = new VictoryPresenter(
+      this.victoryOutput,
+      this.modeRegistry,
+      this.outcomeMetricsPolicyRegistry,
+    );
+    this.victoryController = new VictoryController(
+      () => this.victoryOutput.current,
+      this.victoryNavigator,
+    );
+    this.defeatNavigator = options.defeatNavigator ?? NOOP_DEFEAT_NAVIGATOR;
+    this.defeatPresenter = new DefeatPresenter(
+      this.defeatOutput,
+      this.modeRegistry,
+      this.outcomeMetricsPolicyRegistry,
+    );
+    this.defeatController = new DefeatController(
+      () => this.defeatOutput.current,
+      this.defeatNavigator,
+    );
     this.textCatalog = textCatalog;
   }
 
@@ -379,5 +469,19 @@ export class CompositionRoot {
 
   public initializeLevelSelection(gameId: GameId): void {
     this.levelSelectionController.load(gameId);
+  }
+
+  public previewVictorySample(gameId: GameId): boolean {
+    const sample = this.outcomeFixtureProvider.getVictorySample(gameId);
+    if (!sample) return false;
+    this.victoryPresenter.present(sample);
+    return true;
+  }
+
+  public previewDefeatSample(gameId: GameId): boolean {
+    const sample = this.outcomeFixtureProvider.getDefeatSample(gameId);
+    if (!sample) return false;
+    this.defeatPresenter.present(sample);
+    return true;
   }
 }

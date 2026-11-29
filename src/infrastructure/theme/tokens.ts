@@ -22,9 +22,51 @@ export const RADIUS = {
 } as const;
 
 export const BORDER_WIDTH = {
+  none: 0,
   thin: 1,
   thick: 2,
   chunky: 3,
+} as const;
+
+export const ICON_SIZE = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 32,
+  hero: 40,
+} as const;
+
+export const COMPONENT_SIZE = {
+  cardMaxWidth: 480,
+  emblemHalo: 80,
+  emblemBadge: 60,
+  emblemMiniBadge: 22,
+  hexTileHero: 84,
+  starLarge: 26,
+  starHero: 38,
+  statTileMinWidth: 112,
+  progressTrackHeight: 8,
+  progressDot: 10,
+  modeDot: 8,
+  footerSeparatorDot: 4,
+  confettiDotSm: 6,
+  confettiDotMd: 10,
+  tipIconBadge: 28,
+  dividerHeight: 1,
+} as const;
+
+export const TINT_RATIO = {
+  subtle: 0.1,
+  soft: 0.16,
+  medium: 0.24,
+  strong: 0.35,
+} as const;
+
+export const LETTER_SPACING = {
+  none: 0,
+  overline: 0.5,
+  wide: 1,
 } as const;
 
 export type ButtonSize = 's' | 'm' | 'l';
@@ -91,6 +133,11 @@ export const MOTION = {
 } as const;
 
 export const TYPOGRAPHY = {
+  scoreHero: {
+    fontSize: 36,
+    lineHeight: 42,
+    fontWeight: '800' as const,
+  },
   display: {
     fontSize: 32,
     lineHeight: 40,
