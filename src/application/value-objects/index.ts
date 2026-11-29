@@ -33,10 +33,12 @@ export type {
   SettingsSessionDTO,
   SettingsViewDTO,
 } from './settings.dto';
+export { DurationMs } from './duration-ms';
 export { GameProgress } from './game-progress';
 export { HighScore } from './high-score';
 export { HistoryDirection } from './history-direction';
 export { LevelIndex } from './level-index';
+export { OperationName } from './operation-name';
 export { StarRating } from './star-rating';
 export { VariantId } from './variant-id';
 export type {
