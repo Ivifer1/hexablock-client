@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import type { IAssetResolver } from '../../application/ports';
 import type { ModeIconComponent } from '../mode-icons';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
-import { renderModeIcon, withAlpha, type ExtendedHomeModeDTO } from './shared';
+import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, blendHex, type Theme } from '../theme';
+import { renderModeIcon, type ExtendedHomeModeDTO } from './shared';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -54,7 +54,7 @@ export function ModeSelectorTile({
     }).start();
   }, [isSelected, reduceMotion, scaleAnim]);
 
-  const activeBg = isDark ? withAlpha(theme.primary, '1C') : withAlpha(theme.primary, '12');
+  const activeBg = blendHex(theme.surface, theme.primary, isDark ? 0.14 : 0.08);
   const activeBorder = isDark ? theme.primaryHover : theme.primary;
 
   return (
