@@ -517,25 +517,25 @@
             methods: ['createTopology()', 'createRegularShape(r)', 'createCustomShape(coords)']
           },
           {
-            id: 'HexTopology', x: 1620, y: 435, w: 280, kind: 'service',
+            id: 'HexTopology', x: 1620, y: 435, w: 280, kind: 'port',
             title: 'ITopology & HexTopology',
-            stereo: 'Domain Service', pattern: 'Strategy',
+            stereo: 'Strategy (Geometría)', pattern: 'GoF Strategy',
             mini: 'getNeighbors() · getDistance() · rotate()',
             path: 'src/domain/topology/hex-topology.ts',
-            patterns: ['Domain Service (DDD)', 'Strategy (GoF)'],
-            summary: 'Cálculos espaciales puros para cualquier topología (hexagonal, triangular, cuadrada).',
+            patterns: ['Strategy (GoF)'],
+            summary: 'Estrategia intercambiable de cálculos espaciales para cualquier topología (hexagonal, triangular, cuadrada).',
             invariants: ['Puro, determinista y sin estado mutable.'],
             methods: ['getNeighbors()', 'getNeighbor()', 'getDistance()', 'areNeighbors()', 'getLine()', 'rotate()']
           },
 
-          // === BOTTOM ROW: STRATEGIES, DOMAIN SERVICES & VARIANT FACTORY ===
+          // === BOTTOM ROW: STRATEGIES, ITERATORS & VARIANT FACTORY ===
           {
             id: 'IGameRules', x: 40, y: 690, w: 260, kind: 'port',
             title: 'IGameRules<TCell, TMove, TState>',
             stereo: 'Strategy', pattern: 'GoF Strategy',
             mini: 'isValidMove() · applyMove() · resolve() · evaluateStatus()',
             path: 'src/domain/rules/igame-rules.ts',
-            patterns: ['Strategy (GoF)', 'Domain Service Contract'],
+            patterns: ['Strategy (GoF)'],
             summary: 'Reglas polimórficas de cada variante (Lines, Fit, Sort, Merge).',
             invariants: ['Retorna siempre nuevos snapshots inmutables de TState.'],
             methods: ['isValidMove()', 'applyMove()', 'resolve()', 'evaluateStatus()', 'hasValidMoves()']
@@ -552,24 +552,24 @@
             methods: ['calculateTurnScore(context): ScoreResult']
           },
           {
-            id: 'SeededRandom', x: 635, y: 690, w: 255, kind: 'service',
+            id: 'SeededRandom', x: 635, y: 690, w: 255, kind: 'port',
             title: 'IRandom & SeededRandom',
-            stereo: 'Domain Service', pattern: 'Mulberry32',
+            stereo: 'Strategy (PRNG)', pattern: 'Mulberry32',
             mini: 'nextInt() · snapshot() · restore()',
             path: 'src/domain/random/seeded-random.ts',
             patterns: ['Strategy (GoF)', 'Memento Originator'],
-            summary: 'Generador pseudoaleatorio determinista de 32 bits sin dependencias.',
+            summary: 'Estrategia de generación pseudoaleatoria determinista de 32 bits sin dependencias.',
             invariants: ['Reproducible con la misma semilla (NFR-001).', 'Soporta snapshot()/restore().'],
             methods: ['nextDouble()', 'nextIndex(b)', 'nextInt(min,max)', 'snapshot()', 'restore(state)']
           },
           {
-            id: 'IPieceSource', x: 945, y: 690, w: 265, kind: 'service',
+            id: 'IPieceSource', x: 945, y: 690, w: 265, kind: 'port',
             title: 'IPieceSource & takeBatch',
-            stereo: 'Domain Service', pattern: 'Iterator / Strategy',
+            stereo: 'Iterator / Strategy', pattern: 'GoF Iterator',
             mini: 'RandomPieceSource · PredefinedPieceSource',
             path: 'src/domain/pieces/ipiece-source.ts',
             patterns: ['Iterator (GoF)', 'Strategy (GoF)'],
-            summary: 'Dispensador mínimo de piezas (hasNext, next) + utilidad pura takeBatch separada por SRP/ISP.',
+            summary: 'Dispensador mínimo de piezas (hasNext, next) + función pura takeBatch separada por SRP/ISP.',
             invariants: ['Lanza error si next() se llama estando agotado.'],
             methods: ['hasNext()', 'next()', 'takeBatch(source, count)']
           },
@@ -594,6 +594,28 @@
             summary: 'IProgressModel extrae progreso por variante; IMergeable<T> habilita fusiones genéricas acotadas.',
             invariants: ['Sin condicionales por variante.'],
             methods: ['extractScore()', 'isGoalCompleted()', 'calculateStars()', 'canMergeWith()', 'mergeWith()']
+          },
+          {
+            id: 'TurnExecutionService', x: 120, y: 920, w: 340, kind: 'service',
+            title: 'TurnExecutionService<TCell, TMove, TState>',
+            stereo: 'Domain Service (1 método)', pattern: 'execute()',
+            mini: 'Coordina TState/Board + IGameRules + IScoringPolicy',
+            path: 'src/domain/services/turn-execution.service.ts',
+            patterns: ['Domain Service (DDD · 1 método público)'],
+            summary: 'Servicio de dominio puro sin estado que ejecuta las 4 fases de transformación del turno (Apply → Resolve → Score → Evaluate) coordinando Board, IGameRules e IScoringPolicy.',
+            invariants: ['Exactamente 1 método público: execute(beforeState, move).', 'Retorna estado congelado e inmutable.'],
+            methods: ['execute(beforeState, move): TurnExecutionResult']
+          },
+          {
+            id: 'PiecePlacementValidationService', x: 640, y: 920, w: 380, kind: 'service',
+            title: 'PiecePlacementValidationService<TCell, TCoord, TDir>',
+            stereo: 'Domain Service (1 método)', pattern: 'execute()',
+            mini: 'Coordina IBoard + IBoardShape + ICellState (hex o triángulo)',
+            path: 'src/domain/services/piece-placement-validation.service.ts',
+            patterns: ['Domain Service (DDD · 1 método público)'],
+            summary: 'Servicio de dominio agnóstico a la geometría que valida si todas las coordenadas de una pieza caben en IBoard en estado EmptyCellState sin duplicados ni solapes.',
+            invariants: ['Exactamente 1 método público: execute(board, targetCoords).', 'Compartido por Lines, Fit y Sort; funciona en hexágonos o triángulos.'],
+            methods: ['execute(board, targetCoords): boolean']
           }
         ],
         edges: [
@@ -625,7 +647,10 @@
           { from: 'IPieceSource', to: 'SeededRandom', fromSide: 'left', toSide: 'right', label: 'consume', style: 'solid' },
           { from: 'IGameVariantFactory', to: 'IProgressAndMerge', fromSide: 'right', toSide: 'left', label: 'crea', style: 'dashed' },
           { from: 'IGameVariantFactory', to: 'IPieceSource', fromSide: 'left', toSide: 'right', label: 'crea', style: 'dashed' },
-          { from: 'IGameVariantFactory', to: 'IGameRules', fromSide: 'bottom', toSide: 'bottom', via: [[1412, 855], [170, 855]], label: 'crea familia (reglas + puntaje)', style: 'dashed' }
+          { from: 'IGameVariantFactory', to: 'IGameRules', fromSide: 'bottom', toSide: 'bottom', via: [[1412, 855], [170, 855]], label: 'crea familia (reglas + puntaje)', style: 'dashed' },
+          { from: 'TurnExecutionService', to: 'IGameRules', fromSide: 'top', toSide: 'bottom', fromOff: -60, via: [[230, 888], [130, 888]], label: 'coordina', style: 'solid' },
+          { from: 'TurnExecutionService', to: 'IScoringPolicy', fromSide: 'top', toSide: 'bottom', fromOff: 80, via: [[370, 888], [467, 888]], label: 'puntúa', style: 'solid' },
+          { from: 'PiecePlacementValidationService', to: 'Board', fromSide: 'right', toSide: 'bottom', via: [[1080, 975], [1080, 610], [890, 610]], label: 'valida sobre IBoard', style: 'solid' }
         ]
       },
 
