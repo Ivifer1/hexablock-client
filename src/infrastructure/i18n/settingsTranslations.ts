@@ -1,4 +1,5 @@
 import type { LocaleDescriptor } from '../../application/ports';
+import { AUTH_TEXT_CATALOG } from './authTranslations';
 import { HOME_TEXT_CATALOG } from './homeTranslations';
 
 export const DEFAULT_LOCALES: readonly LocaleDescriptor[] = [
@@ -38,4 +39,5 @@ export const APP_TEXT_CATALOG: Readonly<
 > = {
   ...HOME_TEXT_CATALOG,
   ...SETTINGS_TEXT_CATALOG,
+  ...AUTH_TEXT_CATALOG,
 };
