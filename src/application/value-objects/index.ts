@@ -25,6 +25,12 @@ export type {
   SettingsSessionDTO,
   SettingsViewDTO,
 } from './settings.dto';
+export { GameProgress } from './game-progress';
+export { HighScore } from './high-score';
+export { HistoryDirection } from './history-direction';
+export { LevelIndex } from './level-index';
+export { StarRating } from './star-rating';
+export { VariantId } from './variant-id';
 export type {
   VictoryAction,
   VictoryMetricDTO,
