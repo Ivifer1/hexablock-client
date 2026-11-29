@@ -4,9 +4,9 @@ import type { OutcomeStatDTO } from './victory.dto';
 
 export type DefeatReason = string;
 
-export type DefeatAction = 'RETRY' | 'GO_TO_LEVELS' | 'GO_HOME';
+export type DefeatAction = string;
 
-export type DefeatTone = 'NEUTRAL' | 'DEFEAT';
+export type DefeatTone = string;
 
 export interface DefeatViewDTO {
   readonly gameId: GameId;

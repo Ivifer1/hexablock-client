@@ -3,13 +3,15 @@ import type { GameEntryKind } from '../modes/game-mode-descriptor';
 import type { GameId } from './game-hud.dto';
 import type { ScreenLoadState } from './screen-load-state';
 
-export type HomeProgressDTO =
-  | { readonly kind: 'LOADING' }
-  | { readonly kind: 'NONE' }
-  | { readonly kind: 'BEST'; readonly value: number }
-  | { readonly kind: 'LEVELS'; readonly completed: number; readonly total: number }
-  | { readonly kind: 'ERROR'; readonly message: I18nKeyDTO }
-  | { readonly kind: 'CUSTOM'; readonly label: I18nKeyDTO };
+export interface HomeProgressDTO {
+  readonly kind: string;
+  readonly value?: number;
+  readonly completed?: number;
+  readonly total?: number;
+  readonly message?: I18nKeyDTO;
+  readonly label?: I18nKeyDTO;
+  readonly data?: Readonly<Record<string, unknown>>;
+}
 
 export interface HomeModeDTO {
   readonly id: GameId;

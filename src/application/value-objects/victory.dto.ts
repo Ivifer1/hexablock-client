@@ -19,6 +19,7 @@ export type VictoryResultSummary =
   | {
       readonly kind: 'LEVEL_STARS';
       readonly stars: number;
+      readonly maxStars?: number;
       readonly moves: number;
       readonly elapsedSeconds: number;
     }
@@ -40,6 +41,11 @@ export type VictoryResultSummary =
   | {
       readonly kind: 'CUSTOM';
       readonly metrics: readonly VictoryMetricDTO[];
+    }
+  | {
+      readonly kind: string;
+      readonly metrics?: readonly VictoryMetricDTO[];
+      readonly data?: Readonly<Record<string, unknown>>;
     };
 
 export interface VictoryMetricDTO {
@@ -48,13 +54,7 @@ export interface VictoryMetricDTO {
   readonly value: number;
 }
 
-export type VictoryAction =
-  | 'NEXT_LEVEL'
-  | 'REPLAY_LEVEL'
-  | 'NEW_GAME'
-  | 'KEEP_PLAYING'
-  | 'GO_TO_LEVELS'
-  | 'GO_HOME';
+export type VictoryAction = string;
 
 export interface VictoryViewDTO {
   readonly gameId: GameId;
