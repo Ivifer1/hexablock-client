@@ -65,4 +65,25 @@ export {
   SettingsStateHolder,
   type SettingsSnapshot,
 } from './SettingsStateHolder';
+export {
+  DefaultOutcomeFixtureProvider,
+  type OutcomeFixtureCatalog,
+} from './DefaultOutcomeFixtureProvider';
+export {
+  DefeatController,
+  type DefeatViewReader,
+} from './DefeatController';
+export { DefeatPresenter, type IDefeatPresenter } from './DefeatPresenter';
+export {
+  DefaultOutcomeMetricsPolicy,
+  LevelStarsMetricsPolicy,
+  ObjectivesProgressMetricsPolicy,
+  ScoreGapMetricsPolicy,
+} from './OutcomeMetricsPolicies';
+export { OutcomeMetricsPolicyRegistry } from './OutcomeMetricsPolicyRegistry';
 export { ThemeController } from './ThemeController';
+export {
+  VictoryController,
+  type VictoryViewReader,
+} from './VictoryController';
+export { VictoryPresenter, type IVictoryPresenter } from './VictoryPresenter';

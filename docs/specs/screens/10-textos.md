@@ -26,12 +26,17 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 | `common.level_n` | Nivel {n} | Level {n} |
 | `common.levels_progress` | Niveles: {done} de {total} | Levels: {done} of {total} |
 | `common.score` | Puntuación | Score |
+| `common.pts` | PTS | PTS |
 | `common.best` | Récord | Best |
 | `common.best_value` | Récord: {value} | Best: {value} |
+| `common.best_personal_value` | Récord personal: {value} | Personal best: {value} |
 | `common.best_none` | Sin récord aún | No best score yet |
 | `common.new_best` | ¡Nuevo récord! | New best! |
+| `common.new_tag` | NUEVO | NEW |
 | `common.moves` | Movimientos | Moves |
 | `common.time` | Tiempo | Time |
+| `common.goals` | Metas | Goals |
+| `common.goals_ratio` | {done} de {total} | {done} of {total} |
 | `common.goals_progress` | Metas: {done} de {total} | Goals: {done} of {total} |
 | `common.sign_in` | Iniciar sesión | Sign in |
 | `common.error_empty` | Completa este campo | Fill in this field |
@@ -154,6 +159,10 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 | `victory.new_game` | Nueva partida | New game |
 | `victory.keep_playing` | Seguir jugando | Keep playing |
 | `victory.all_done` | Has completado todos los niveles disponibles | You've completed all available levels |
+| `victory.new_best_delta` | +{value} pts nuevo récord personal | +{value} pts new personal best |
+| `victory.moves_target` | Meta: ≤ {value} | Goal: ≤ {value} |
+| `victory.optimal_pace` | Ritmo óptimo | Optimal pace |
+| `victory.merges` | Fusiones | Merges |
 
 ## Derrota
 
@@ -166,6 +175,11 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 | `defeat.title_merge` | Sin movimientos | No moves left |
 | `defeat.reason_merge` | Ninguna dirección cambia el tablero | No direction changes the board |
 | `defeat.retry` | Reintentar | Try again |
+| `defeat.lines_cleared` | Líneas | Lines |
+| `defeat.close_to_best` | ¡A sólo {value} pts de tu récord personal! | Only {value} pts away from your personal best! |
+| `defeat.sort_remaining` | Faltaron {n} pilas por ordenar | {n} stacks left to sort |
+| `defeat.sort_tip` | ¡Estuviste cerca! Despejar las columnas centrales al inicio te dará más margen de maniobra. | You were close! Clearing the center columns early gives you more room to maneuver. |
+| `defeat.grid_summary` | Resumen de cuadrícula | Grid summary |
 
 ## Pausa
 
