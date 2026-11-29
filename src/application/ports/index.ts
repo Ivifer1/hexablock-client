@@ -19,7 +19,10 @@ export type {
   AudioSettingsSnapshot,
   IAudioSettingsPreference,
 } from './IAudioSettingsPreference';
+export type { IClockPort } from './IClockPort';
+export type { IErrorReporterPort } from './IErrorReporterPort';
 export type { IGameModeCatalog, IGameModeRegistry } from './IGameModeRegistry';
+export type { IGameSessionStore } from './IGameSessionStore';
 export type { IHomeController } from './IHomeController';
 export type { HomeDestination, IHomeNavigationPort } from './IHomeNavigationPort';
 export type { IHomeProgressProvider } from './IHomeProgressProvider';
@@ -31,6 +34,7 @@ export type { ILevelSelectionNavigationPort } from './ILevelSelectionNavigationP
 export type { ILocaleCatalog, LocaleDescriptor } from './ILocaleCatalog';
 export type { ILocaleController } from './ILocaleController';
 export type { ILocalePreference } from './ILocalePreference';
+export type { ILoggerPort } from './ILoggerPort';
 export type { IProgressRepository } from './IProgressRepository';
 export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';
