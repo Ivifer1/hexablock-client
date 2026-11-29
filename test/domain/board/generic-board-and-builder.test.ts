@@ -56,6 +56,45 @@ describe('Generic Board, BoardBuilder & Remaining Engine Contracts (C-001, C-003
     });
   });
 
+  describe('IGridGeometryFactory Integration with BoardBuilder', () => {
+    it('should_build_regular_triangular_board_from_triangle_geometry_factory', () => {
+      // Given (Arrange)
+      const api = GenericBoardBuilderTestAPI.create();
+
+      // When (Act) — radius 2 triangle has 1 + 2 + 3 = 6 cells
+      api.whenBuildingRegularTriangleBoardViaFactory(2);
+
+      // Then (Assert)
+      expect(api.triangleCellCount).toBe(6);
+      expect(api.triangleOccupiedCount).toBe(1);
+      expect(api.triangleValueAt(0, 0)).toBe(99);
+    });
+
+    it('should_build_regular_hexagonal_board_from_hex_geometry_factory', () => {
+      // Given (Arrange)
+      const api = GenericBoardBuilderTestAPI.create();
+
+      // When (Act) — radius 2 hexagon has 19 cells
+      api.whenBuildingRegularHexBoardViaFactory(2);
+
+      // Then (Assert)
+      expect(api.hexBoardCellCount).toBe(19);
+      expect(api.hexBoardOccupiedCount).toBe(1);
+      expect(api.hexValueAt(0, 0)).toBe(7);
+    });
+
+    it('should_throw_domain_error_when_requesting_regular_shape_without_geometry_factory', () => {
+      // Given (Arrange)
+      const api = GenericBoardBuilderTestAPI.create();
+
+      // When (Act)
+      api.whenCallingWithRegularShapeWithoutGeometryFactory();
+
+      // Then (Assert)
+      expect(api.errorMessage).toMatch(/requires an IGridGeometryFactory/i);
+    });
+  });
+
   describe('Bounded Generic IMergeable & Abstract Factory (C-003, C-006)', () => {
     it('should_merge_compatible_tiles_and_return_undefined_for_incompatible_tiles', () => {
       // Given (Arrange)

@@ -1,5 +1,6 @@
 import type { IBoardShape } from '../../../src/domain/topology/board-shape';
 import type { ICoord } from '../../../src/domain/topology/icoord';
+import type { IGridGeometryFactory } from '../../../src/domain/topology/igrid-geometry-factory';
 import type { ITopology } from '../../../src/domain/topology/itopology';
 
 export enum FakeTriangleDirection {
@@ -104,5 +105,29 @@ export class FakeTriangleTopology
 
   public rotate(coord: FakeTriangleCoord, _steps: number): FakeTriangleCoord {
     return coord;
+  }
+}
+
+export class FakeTriangleGeometryFactory
+  implements IGridGeometryFactory<FakeTriangleCoord, FakeTriangleDirection>
+{
+  public createTopology(): ITopology<FakeTriangleCoord, FakeTriangleDirection> {
+    return new FakeTriangleTopology();
+  }
+
+  public createRegularShape(radius: number): IBoardShape<FakeTriangleCoord> {
+    const coords: FakeTriangleCoord[] = [];
+    for (let row = 0; row <= radius; row++) {
+      for (let col = 0; col <= row; col++) {
+        coords.push(new FakeTriangleCoord(col, row));
+      }
+    }
+    return new FakeTriangleShape(coords);
+  }
+
+  public createCustomShape(
+    coords: Iterable<FakeTriangleCoord>,
+  ): IBoardShape<FakeTriangleCoord> {
+    return new FakeTriangleShape(Array.from(coords));
   }
 }

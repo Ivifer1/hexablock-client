@@ -13,6 +13,7 @@ import type { IProgressModel } from '../../../src/domain/rules/iprogress-model';
 import { BoardShape } from '../../../src/domain/topology/board-shape';
 import { HexCoord } from '../../../src/domain/topology/hex-coord';
 import { HexDirection } from '../../../src/domain/topology/hex-direction';
+import { HexGeometryFactory } from '../../../src/domain/topology/hex-geometry-factory';
 import { HexTopology } from '../../../src/domain/topology/hex-topology';
 import { createFakeCell, FakeCell } from '../fake-cell';
 import { FakeGameRules } from '../fake-game-rules';
@@ -21,6 +22,7 @@ import { FakeScoringPolicy } from '../fake-scoring-policy';
 import {
   FakeTriangleCoord,
   FakeTriangleDirection,
+  FakeTriangleGeometryFactory,
   FakeTriangleShape,
   FakeTriangleTopology,
 } from './fake-triangle-geometry';
@@ -189,6 +191,48 @@ export class GenericBoardBuilderTestAPI {
       HexBoardBuilder.create<FakeCell>()
         .withShape(BoardShape.hexagonal(2))
         .withCell(new HexCoord(9, 9), createFakeCell('bad', 1))
+        .build();
+    } catch (err) {
+      this.capturedError = err as Error;
+    }
+    return this;
+  }
+
+  public whenBuildingRegularTriangleBoardViaFactory(radius: number): this {
+    this.capturedError = undefined;
+    this.triangleBoard = BoardBuilder.fromFactory<
+      FakeCell,
+      FakeTriangleCoord,
+      FakeTriangleDirection
+    >(new FakeTriangleGeometryFactory())
+      .withRegularShape(radius)
+      .withCell(new FakeTriangleCoord(0, 0), createFakeCell('apex', 99))
+      .build();
+    return this;
+  }
+
+  public whenBuildingRegularHexBoardViaFactory(radius: number): this {
+    this.capturedError = undefined;
+    const hexBoardViaGeneric = BoardBuilder.fromFactory<
+      FakeCell,
+      HexCoord,
+      HexDirection
+    >(new HexGeometryFactory())
+      .withRegularShape(radius)
+      .withCell(HexCoord.ORIGIN, createFakeCell('hub', 7))
+      .build();
+    this.hexBoard = HexBoardBuilder.create<FakeCell>(new HexGeometryFactory())
+      .withRegularHexagon(radius)
+      .withCell(HexCoord.ORIGIN, createFakeCell('hub', hexBoardViaGeneric.getCell(HexCoord.ORIGIN)?.value ?? 0))
+      .build();
+    return this;
+  }
+
+  public whenCallingWithRegularShapeWithoutGeometryFactory(): this {
+    this.capturedError = undefined;
+    try {
+      BoardBuilder.create<FakeCell, FakeTriangleCoord, FakeTriangleDirection>()
+        .withRegularShape(2)
         .build();
     } catch (err) {
       this.capturedError = err as Error;
