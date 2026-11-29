@@ -43,13 +43,17 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 | Clave | Español | English |
 | --- | --- | --- |
 | `game.lines.name` | Hexa Lines | Hexa Lines |
-| `game.lines.desc` | Completa líneas y consigue el mejor puntaje. | Complete lines and set a high score. |
+| `game.lines.short_name` | Lines | Lines |
+| `game.lines.desc` | Conecta líneas completas y despeja el tablero. | Complete full hex lines to clear the board. |
 | `game.fit.name` | Hexa Fit | Hexa Fit |
-| `game.fit.desc` | Encaja todas las piezas en la figura. | Fit every piece into the shape. |
+| `game.fit.short_name` | Fit | Fit |
+| `game.fit.desc` | Encaja todas las piezas hasta llenar la figura. | Fit every piece cleanly into the hex shape. |
 | `game.sort.name` | Hexa Sort | Hexa Sort |
-| `game.sort.desc` | Apila y reúne las fichas del mismo color. | Stack and gather tiles of the same color. |
+| `game.sort.short_name` | Sort | Sort |
+| `game.sort.desc` | Apila y ordena las fichas de un mismo color. | Stack and group matching tiles by color. |
 | `game.merge.name` | Hexa Merge | Hexa Merge |
-| `game.merge.desc` | Desliza y fusiona fichas hasta llegar a la meta. | Slide and merge tiles to reach the goal. |
+| `game.merge.short_name` | Merge | Merge |
+| `game.merge.desc` | Desliza y fusiona fichas hasta llegar a la meta. | Slide and merge tiles to reach the target. |
 
 ## Inicio
 
@@ -57,7 +61,19 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 | --- | --- | --- |
 | `app.title` | HexaBlock Suite | HexaBlock Suite |
 | `home.settings` | Ajustes | Settings |
+| `home.play` | Jugar | Play |
+| `home.points` | Puntos | Points |
 | `home.session_user` | Hola, {name} | Hi, {name} |
+| `home.hero_title` | ¿A qué jugamos hoy? | What shall we play today? |
+| `home.hero_subtitle` | Cuatro juegos. Una aventura mental. | Four games. One mental adventure. |
+| `home.entry_direct` | Partida directa | Direct play |
+| `home.entry_levels` | Por niveles | Level mode |
+| `home.play_mode` | Jugar {name} | Play {name} |
+| `home.play_now` | Jugar ahora | Play now |
+| `home.prev_mode` | Juego anterior | Previous game |
+| `home.next_mode` | Siguiente juego | Next game |
+| `home.theme_toggle_light` | Cambiar a modo claro | Switch to light mode |
+| `home.theme_toggle_dark` | Cambiar a modo oscuro | Switch to dark mode |
 | `home.error_progress` | No se pudo cargar tu progreso | We couldn't load your progress |
 | `home.empty` | No hay juegos disponibles | No games available |
 
@@ -68,11 +84,14 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 | `settings.title` | Ajustes | Settings |
 | `settings.music` | Música | Music |
 | `settings.sfx` | Efectos de sonido | Sound effects |
+| `settings.appearance` | Apariencia | Appearance |
+| `settings.dark_mode` | Modo oscuro | Dark mode |
 | `settings.language` | Idioma | Language |
 | `settings.account` | Cuenta | Account |
 | `settings.logout` | Cerrar sesión | Sign out |
 | `settings.logout_confirm` | ¿Cerrar sesión? | Sign out? |
 | `settings.version` | Versión {version} | Version {version} |
+| `settings.version_badge` | v{version} | v{version} |
 | `settings.error_save` | No se pudo guardar el cambio | The change couldn't be saved |
 | `lang.es` | Español | Español |
 | `lang.en` | English | English |
