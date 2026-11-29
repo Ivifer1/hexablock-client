@@ -187,4 +187,35 @@ describe('CompositionRoot', () => {
     // Assert
     expect(returnedOrigins).toEqual(['SETTINGS']);
   });
+
+  it('should_wire_level_selection_controller_and_allow_custom_provider_injection', () => {
+    // Arrange
+    const opened: { gameId: string; levelNumber: number }[] = [];
+    const root = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS, undefined, undefined, {
+      levelSelectionNavigator: {
+        openLevel: (gameId, levelNumber) => opened.push({ gameId, levelNumber }),
+        goBack: () => undefined,
+      },
+      levelCatalogProvider: {
+        loadLevels: () => ({
+          ok: true,
+          levels: [
+            { levelNumber: 1, status: 'COMPLETED', stars: 3, bestScore: 100 },
+            { levelNumber: 2, status: 'AVAILABLE', stars: 0, bestScore: null },
+          ],
+          isOffline: false,
+        }),
+      },
+    });
+
+    // Act
+    root.initializeLevelSelection('fit');
+    root.levelSelectionController.selectLevel(2);
+
+    // Assert
+    expect(root.levelSelectionOutput.current?.showsStars).toBe(true);
+    expect(root.levelSelectionOutput.current?.completedCount).toBe(1);
+    expect(root.levelSelectionOutput.current?.totalCount).toBe(2);
+    expect(opened).toEqual([{ gameId: 'fit', levelNumber: 2 }]);
+  });
 });
