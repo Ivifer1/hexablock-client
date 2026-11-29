@@ -1,151 +1,125 @@
-import { HexCoord } from '../../../src/domain/topology/hex-coord';
-import {
-  HexDirection,
-  HexDirections,
-  HexAxis,
-} from '../../../src/domain/topology/hex-direction';
-import { HexTopology } from '../../../src/domain/topology/hex-topology';
+import { TopologyTestAPI } from '../../_support/topology/topology-test-api';
 
-describe('HexTopology (Domain Service & Strategy)', () => {
-  let topology: HexTopology;
+describe('HexTopology Domain Service (Directions, Rotations, Distance & Axes)', () => {
+  const dirs = TopologyTestAPI.directionsAndAxes();
 
-  beforeEach(() => {
-    topology = new HexTopology();
-  });
+  describe('hexagonal unit directions and symmetry', () => {
+    it('should_provide_six_unique_unit_directions_when_querying_hex_grid', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create();
 
-  describe('directions and orientation', () => {
-    it('should_provide_six_distinct_unit_directions_when_querying_hex_directions', () => {
-      // Act
-      const directions = HexDirections.ALL;
+      // When (Act)
+      api.whenQueryingAllUnitDirections();
 
-      // Assert
-      expect(directions).toHaveLength(6);
-      const keys = directions.map((d) => HexDirections.toOffset(d).key);
-      const uniqueKeys = new Set(keys);
-      expect(uniqueKeys.size).toBe(6);
+      // Then (Assert)
+      expect(api.unitDirectionCount).toBe(6);
+      expect(api.uniqueDirectionOffsetCount).toBe(6);
     });
 
-    it('should_return_opposite_direction_when_inverting_direction', () => {
-      // Arrange & Act & Assert
-      expect(HexDirections.opposite(HexDirection.EAST)).toBe(HexDirection.WEST);
-      expect(HexDirections.opposite(HexDirection.WEST)).toBe(HexDirection.EAST);
-      expect(HexDirections.opposite(HexDirection.NORTHEAST)).toBe(HexDirection.SOUTHWEST);
-      expect(HexDirections.opposite(HexDirection.SOUTHWEST)).toBe(HexDirection.NORTHEAST);
-      expect(HexDirections.opposite(HexDirection.NORTHWEST)).toBe(HexDirection.SOUTHEAST);
-      expect(HexDirections.opposite(HexDirection.SOUTHEAST)).toBe(HexDirection.NORTHWEST);
+    it('should_return_paired_opposite_directions_when_inverted', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create();
+
+      // When (Act) & Then (Assert)
+      expect(api.getOppositeOf(dirs.EAST)).toBe(dirs.WEST);
+      expect(api.getOppositeOf(dirs.WEST)).toBe(dirs.EAST);
+      expect(api.getOppositeOf(dirs.NORTHEAST)).toBe(dirs.SOUTHWEST);
+      expect(api.getOppositeOf(dirs.SOUTHWEST)).toBe(dirs.NORTHEAST);
+      expect(api.getOppositeOf(dirs.NORTHWEST)).toBe(dirs.SOUTHEAST);
+      expect(api.getOppositeOf(dirs.SOUTHEAST)).toBe(dirs.NORTHWEST);
     });
   });
 
-  describe('rotations (60-degree increments)', () => {
-    it('should_rotate_sixty_degrees_clockwise_and_counter_clockwise_when_rotating_coords', () => {
-      // Arrange
-      const start = new HexCoord(1, 0); // East unit vector
+  describe('sixty-degree hexagonal piece rotations', () => {
+    it('should_rotate_sixty_degrees_clockwise_and_support_full_circle_symmetry', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create().givenEastUnitAnchor();
 
-      // Act: 60° CW rotation via general rotate and rotate60 alias
-      const rotatedCW = topology.rotate(start, 1);
-      const rotatedCWAlias = topology.rotate60(start, 1);
-      const rotatedCCW = topology.rotate(start, -1);
+      // When (Act)
+      api.whenRotatingAnchor(1);
 
-      // Assert
-      expect(rotatedCW.q).toBe(1);
-      expect(rotatedCW.r).toBe(-1);
-      expect(rotatedCWAlias.equals(rotatedCW)).toBe(true);
-
-      // 6 full 60° steps CW brings it back to start
-      const fullCircle = topology.rotate(start, 6);
-      expect(fullCircle.equals(start)).toBe(true);
-
-      // 1 step CCW is 5 steps CW
-      expect(rotatedCCW.equals(topology.rotate(start, 5))).toBe(true);
+      // Then (Assert)
+      expect(api.rotatedCoordinate).toEqual({ q: 1, r: -1, key: '1,-1' });
+      expect(api.rotatedAliasKey).toBe('1,-1');
+      expect(api.fullCircleKey).toBe(api.anchorKey);
+      expect(api.counterClockwiseKey).toBe(api.equivalentClockwiseKey);
     });
 
-    it('should_preserve_distance_to_origin_when_rotated', () => {
-      // Arrange
-      const coord = new HexCoord(3, -2);
-      const initialDistance = topology.getDistance(HexCoord.ORIGIN, coord);
+    it('should_preserve_manhattan_distance_to_origin_across_all_six_rotation_steps', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create().givenInteriorAnchor(3, -2);
+      const initialDistance = api.initialDistanceFromOrigin;
 
-      // Act
-      for (let step = 1; step <= 6; step++) {
-        const rotated = topology.rotate60(coord, step);
-        const dist = topology.getDistance(HexCoord.ORIGIN, rotated);
-        // Assert
-        expect(dist).toBe(initialDistance);
-      }
+      // When (Act)
+      api.whenRotatingAcrossAllSixSteps();
+
+      // Then (Assert)
+      expect(api.distancesAtEachRotationStep).toHaveLength(6);
+      expect(api.distancesAtEachRotationStep.every((d) => d === initialDistance)).toBe(true);
     });
   });
 
-  describe('distance and neighborhood', () => {
-    it('should_calculate_manhattan_distance_correctly_when_measuring_between_cells', () => {
-      // Arrange
-      const origin = HexCoord.ORIGIN;
-      const neighbor = new HexCoord(1, 0);
-      const far = new HexCoord(3, -3);
+  describe('grid distance and neighborhood queries', () => {
+    it('should_measure_symmetric_hex_manhattan_distance_between_coordinates', () => {
+      // Given (Arrange)
+      const originToSelf = TopologyTestAPI.create().givenOriginAnchor().givenTargetCoordinate(0, 0);
+      const originToNeighbor = TopologyTestAPI.create().givenOriginAnchor().givenTargetCoordinate(1, 0);
+      const originToFarCorner = TopologyTestAPI.create().givenOriginAnchor().givenTargetCoordinate(3, -3);
 
-      // Act & Assert
-      expect(topology.getDistance(origin, origin)).toBe(0);
-      expect(topology.getDistance(origin, neighbor)).toBe(1);
-      expect(topology.getDistance(neighbor, origin)).toBe(1); // symmetry
-      expect(topology.getDistance(origin, far)).toBe(3);
+      // When (Act) & Then (Assert)
+      expect(originToSelf.distanceBetweenAnchorAndTarget).toBe(0);
+      expect(originToNeighbor.distanceBetweenAnchorAndTarget).toBe(1);
+      expect(originToNeighbor.symmetricDistanceBetweenTargetAndAnchor).toBe(1);
+      expect(originToFarCorner.distanceBetweenAnchorAndTarget).toBe(3);
     });
 
-    it('should_return_six_neighbors_when_querying_interior_hex_coordinate', () => {
-      // Arrange
-      const center = new HexCoord(1, 2);
+    it('should_return_six_adjacent_neighbors_at_unit_distance_from_interior_cell', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create().givenInteriorAnchor(1, 2);
 
-      // Act
-      const neighbors = topology.getNeighbors(center);
+      // When (Act)
+      api.whenQueryingNeighbors();
 
-      // Assert
-      expect(neighbors).toHaveLength(6);
-      neighbors.forEach((n) => {
-        expect(topology.getDistance(center, n)).toBe(1);
-        expect(topology.areNeighbors(center, n)).toBe(true);
-      });
+      // Then (Assert)
+      expect(api.neighborDistances).toHaveLength(6);
+      expect(api.neighborDistances.every((distance) => distance === 1)).toBe(true);
+      expect(api.neighborAdjacencyFlags.every((adjacent) => adjacent)).toBe(true);
     });
 
-    it('should_get_specific_neighbor_when_direction_provided', () => {
-      // Arrange
-      const center = new HexCoord(0, 0);
+    it('should_resolve_specific_adjacent_neighbor_along_requested_direction', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create().givenOriginAnchor();
 
-      // Act
-      const east = topology.getNeighbor(center, HexDirection.EAST);
-      const northwest = topology.getNeighbor(center, HexDirection.NORTHWEST);
-
-      // Assert
-      expect(east.equals(new HexCoord(1, 0))).toBe(true);
-      expect(northwest.equals(new HexCoord(0, -1))).toBe(true);
+      // When (Act) & Then (Assert)
+      expect(api.eastNeighborKey).toBe('1,0');
+      expect(api.northwestNeighborKey).toBe('0,-1');
     });
   });
 
-  describe('line projection (for 3 axes)', () => {
-    it('should_generate_straight_lines_along_each_of_the_three_axes_when_projecting_rays', () => {
-      // Arrange
-      const start = HexCoord.ORIGIN;
+  describe('three-axis line projection (for Hexa Lines)', () => {
+    it('should_project_contiguous_line_with_constant_r_along_east_direction', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create().givenOriginAnchor();
 
-      // Act: line of 4 cells heading EAST (Q axis line, constant r = 0)
-      const lineEast = topology.getLine(start, HexDirection.EAST, 4);
+      // When (Act)
+      api.whenProjectingEastLine(4);
 
-      // Assert
-      expect(lineEast).toHaveLength(4);
-      expect(lineEast[0].equals(new HexCoord(0, 0))).toBe(true);
-      expect(lineEast[1].equals(new HexCoord(1, 0))).toBe(true);
-      expect(lineEast[2].equals(new HexCoord(2, 0))).toBe(true);
-      expect(lineEast[3].equals(new HexCoord(3, 0))).toBe(true);
-
-      // Verify all have constant r = 0 (Q axis)
-      expect(lineEast.every((c) => c.r === 0)).toBe(true);
+      // Then (Assert)
+      expect(api.projectedLineCells.map((cell) => cell.key)).toEqual(['0,0', '1,0', '2,0', '3,0']);
+      expect(api.projectedLineCells.every((cell) => cell.r === 0)).toBe(true);
     });
 
-    it('should_classify_lines_into_the_three_hex_axes', () => {
-      // Arrange & Act & Assert
-      expect(HexDirections.getAxis(HexDirection.EAST)).toBe(HexAxis.Q_AXIS);
-      expect(HexDirections.getAxis(HexDirection.WEST)).toBe(HexAxis.Q_AXIS);
+    it('should_map_opposite_direction_pairs_to_three_canonical_hex_axes', () => {
+      // Given (Arrange)
+      const api = TopologyTestAPI.create();
 
-      expect(HexDirections.getAxis(HexDirection.NORTHWEST)).toBe(HexAxis.R_AXIS);
-      expect(HexDirections.getAxis(HexDirection.SOUTHEAST)).toBe(HexAxis.R_AXIS);
-
-      expect(HexDirections.getAxis(HexDirection.NORTHEAST)).toBe(HexAxis.S_AXIS);
-      expect(HexDirections.getAxis(HexDirection.SOUTHWEST)).toBe(HexAxis.S_AXIS);
+      // When (Act) & Then (Assert)
+      expect(api.getAxisOf(dirs.EAST)).toBe(dirs.Q_AXIS);
+      expect(api.getAxisOf(dirs.WEST)).toBe(dirs.Q_AXIS);
+      expect(api.getAxisOf(dirs.NORTHWEST)).toBe(dirs.R_AXIS);
+      expect(api.getAxisOf(dirs.SOUTHEAST)).toBe(dirs.R_AXIS);
+      expect(api.getAxisOf(dirs.NORTHEAST)).toBe(dirs.S_AXIS);
+      expect(api.getAxisOf(dirs.SOUTHWEST)).toBe(dirs.S_AXIS);
     });
   });
 });

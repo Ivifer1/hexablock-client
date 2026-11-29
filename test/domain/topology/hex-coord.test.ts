@@ -1,96 +1,102 @@
-import { HexCoord } from '../../../src/domain/topology/hex-coord';
+import { HexCoordTestAPI } from '../../_support/topology/hex-coord-test-api';
 
-describe('HexCoord (Value Object)', () => {
-  describe('creation and properties', () => {
-    it('should_store_axial_coordinates_and_calculate_cubic_s_when_created', () => {
-      // Arrange & Act
-      const coord = new HexCoord(2, -3);
+describe('HexCoord Value Object (Cubic & Axial Geometry)', () => {
+  describe('coordinate creation and cubic balance invariant', () => {
+    it('should_store_axial_coordinates_and_enforce_cubic_zero_sum_when_created', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenCoordinate(2, -3);
 
-      // Assert
-      expect(coord.q).toBe(2);
-      expect(coord.r).toBe(-3);
-      // In cubic coordinates: q + r + s = 0 => s = -q - r = -(2 + -3) = 1
-      expect(coord.s).toBe(1);
-      expect(coord.q + coord.r + coord.s).toBe(0);
+      // When (Act)
+      api.whenInspectingPrimary();
+
+      // Then (Assert)
+      expect(api.outcome.q).toBe(2);
+      expect(api.outcome.r).toBe(-3);
+      expect(api.outcome.s).toBe(1);
+      expect(api.outcome.cubicSum).toBe(0);
     });
 
-    it('should_provide_origin_constant_at_zero_zero', () => {
-      // Arrange & Act
-      const origin = HexCoord.ORIGIN;
+    it('should_provide_origin_coordinate_with_normalized_zero_key', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenOrigin();
 
-      // Assert
-      expect(origin.q).toBe(0);
-      expect(origin.r).toBe(0);
-      expect(origin.s).toBe(0);
-      expect(origin.key).toBe('0,0');
+      // When (Act)
+      api.whenInspectingPrimary();
+
+      // Then (Assert)
+      expect(api.outcome.q).toBe(0);
+      expect(api.outcome.r).toBe(0);
+      expect(api.outcome.s).toBe(0);
+      expect(api.outcome.key).toBe('0,0');
     });
 
-    it('should_generate_unique_string_key_when_serialized', () => {
-      // Arrange
-      const coord1 = new HexCoord(1, -2);
-      const coord2 = new HexCoord(-1, 2);
+    it('should_produce_distinct_serialization_keys_when_mirrored_coordinates_are_compared', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenMirroredPair();
 
-      // Act & Assert
-      expect(coord1.key).toBe('1,-2');
-      expect(coord2.key).toBe('-1,2');
-      expect(coord1.key).not.toBe(coord2.key);
-    });
-  });
+      // When (Act)
+      api.whenInspectingPrimary();
 
-  describe('equality and comparison', () => {
-    it('should_return_equal_for_same_coordinates_and_distinct_key_when_compared', () => {
-      // Arrange
-      const coordA = new HexCoord(3, -1);
-      const coordB = new HexCoord(3, -1);
-      const coordC = new HexCoord(1, 3);
-
-      // Act & Assert
-      expect(coordA.equals(coordB)).toBe(true);
-      expect(coordB.equals(coordA)).toBe(true);
-      expect(coordA.equals(coordC)).toBe(false);
+      // Then (Assert)
+      expect(api.primaryKey).toBe('1,-2');
+      expect(api.secondaryKey).toBe('-1,2');
+      expect(api.primaryKey).not.toBe(api.secondaryKey);
     });
   });
 
-  describe('arithmetic operations', () => {
-    it('should_add_coordinates_correctly_when_offset_applied', () => {
-      // Arrange
-      const a = new HexCoord(2, -1);
-      const b = new HexCoord(-1, 3);
+  describe('value equality invariant', () => {
+    it('should_satisfy_symmetric_value_equality_for_matching_axial_coordinates', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenTwoEqualAndOneDistinctCoordinate();
 
-      // Act
-      const result = a.add(b);
+      // When (Act)
+      api.whenComparingEquality();
 
-      // Assert
-      expect(result.q).toBe(1);
-      expect(result.r).toBe(2);
-      expect(result.s).toBe(-3);
+      // Then (Assert)
+      expect(api.arePrimaryAndSecondaryEqual).toBe(true);
+      expect(api.isEqualitySymmetric).toBe(true);
+      expect(api.isPrimaryDifferentFromTertiary).toBe(true);
+    });
+  });
+
+  describe('hexagonal vector arithmetic', () => {
+    it('should_sum_axial_vectors_and_preserve_cubic_zero_balance_when_adding_offset', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenArithmeticOperands(2, -1, -1, 3);
+
+      // When (Act)
+      api.whenAddingOffset();
+
+      // Then (Assert)
+      expect(api.outcome.q).toBe(1);
+      expect(api.outcome.r).toBe(2);
+      expect(api.outcome.s).toBe(-3);
     });
 
-    it('should_subtract_coordinates_correctly_when_difference_computed', () => {
-      // Arrange
-      const a = new HexCoord(4, -2);
-      const b = new HexCoord(1, 1);
+    it('should_compute_axial_difference_when_subtracting_offset', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenArithmeticOperands(4, -2, 1, 1);
 
-      // Act
-      const result = a.subtract(b);
+      // When (Act)
+      api.whenSubtractingOffset();
 
-      // Assert
-      expect(result.q).toBe(3);
-      expect(result.r).toBe(-3);
-      expect(result.s).toBe(0);
+      // Then (Assert)
+      expect(api.outcome.q).toBe(3);
+      expect(api.outcome.r).toBe(-3);
+      expect(api.outcome.s).toBe(0);
     });
 
-    it('should_scale_coordinates_correctly_when_multiplied_by_factor', () => {
-      // Arrange
-      const coord = new HexCoord(1, -2);
+    it('should_multiply_all_three_cubic_axes_when_scaled_by_factor', () => {
+      // Given (Arrange)
+      const api = HexCoordTestAPI.create().givenCoordinate(1, -2);
 
-      // Act
-      const scaled = coord.scale(3);
+      // When (Act)
+      api.whenScalingByFactor(3);
 
-      // Assert
-      expect(scaled.q).toBe(3);
-      expect(scaled.r).toBe(-6);
-      expect(scaled.s).toBe(3);
+      // Then (Assert)
+      expect(api.outcome.q).toBe(3);
+      expect(api.outcome.r).toBe(-6);
+      expect(api.outcome.s).toBe(3);
     });
   });
 });

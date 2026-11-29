@@ -1,131 +1,152 @@
-import { SeededRandom } from '../../../src/domain/random/seeded-random';
+import { RandomMother } from '../../_support/random/random-mother';
+import { SeededRandomTestAPI } from '../../_support/random/seeded-random-test-api';
 
-describe('SeededRandom', () => {
-  describe('determinism (NFR-001)', () => {
+describe('NFR-001 & UC-003 SeededRandom Domain Service (Deterministic PRNG)', () => {
+  describe('seed determinism (NFR-001)', () => {
     it('should_generate_identical_sequence_given_the_same_seed', () => {
-      const prng1 = new SeededRandom(12345);
-      const prng2 = new SeededRandom(12345);
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenTwoGeneratorsWithIdenticalSeed();
 
-      const sequence1 = Array.from({ length: 10 }, () => prng1.nextDouble());
-      const sequence2 = Array.from({ length: 10 }, () => prng2.nextDouble());
+      // When (Act)
+      api.whenDrawingFloatSequence(10);
 
-      expect(sequence1).toEqual(sequence2);
+      // Then (Assert)
+      expect(api.drawnSequence).toEqual(api.siblingSequence);
     });
 
     it('should_generate_different_sequences_for_different_seeds', () => {
-      const prng1 = new SeededRandom(12345);
-      const prng2 = new SeededRandom(54321);
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenTwoGeneratorsWithDistinctSeeds();
 
-      const sequence1 = Array.from({ length: 10 }, () => prng1.nextDouble());
-      const sequence2 = Array.from({ length: 10 }, () => prng2.nextDouble());
+      // When (Act)
+      api.whenDrawingFloatSequence(10);
 
-      expect(sequence1).not.toEqual(sequence2);
+      // Then (Assert)
+      expect(api.drawnSequence).not.toEqual(api.siblingSequence);
     });
   });
 
-  describe('nextDouble', () => {
-    it('should_generate_floats_within_zero_to_one_for_nextDouble', () => {
-      const prng = new SeededRandom(42);
+  describe('normalized float distribution (nextDouble)', () => {
+    it('should_generate_floats_strictly_within_zero_inclusive_to_one_exclusive', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenGeneratorWithSeed(
+        RandomMother.DISTRIBUTION_SEED,
+      );
 
-      for (let i = 0; i < 100; i++) {
-        const val = prng.nextDouble();
-        expect(val).toBeGreaterThanOrEqual(0);
-        expect(val).toBeLessThan(1);
+      // When (Act)
+      api.whenDrawingFloatSequence(100);
+
+      // Then (Assert)
+      for (const value of api.drawnSequence) {
+        expect(value).toBeGreaterThanOrEqual(0);
+        expect(value).toBeLessThan(1);
       }
     });
   });
 
-  describe('nextIndex', () => {
-    it('should_generate_integers_strictly_within_bounds_for_nextIndex', () => {
-      const prng = new SeededRandom(999);
+  describe('bounded candidate indexing (nextIndex)', () => {
+    it('should_generate_integers_covering_valid_range_zero_to_bound_minus_one', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenGeneratorWithSeed(
+        RandomMother.BOUNDED_INDEX_SEED,
+      );
       const bound = 6;
-      const seen = new Set<number>();
 
-      for (let i = 0; i < 200; i++) {
-        const idx = prng.nextIndex(bound);
+      // When (Act)
+      api.whenDrawingBoundedIndices(bound, 200);
+
+      // Then (Assert)
+      expect(api.uniqueDrawnIndexCount).toBe(bound);
+      for (const idx of api.drawnIndices) {
         expect(Number.isInteger(idx)).toBe(true);
         expect(idx).toBeGreaterThanOrEqual(0);
         expect(idx).toBeLessThan(bound);
-        seen.add(idx);
       }
-
-      // Over 200 draws with bound 6, every index should appear
-      expect(seen.size).toBe(bound);
     });
 
-    it('should_throw_when_nextIndex_bound_is_not_a_positive_integer', () => {
-      const prng = new SeededRandom(1);
+    it('should_reject_zero_negative_or_fractional_bounds', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenGeneratorWithSeed(1);
 
-      expect(() => prng.nextIndex(0)).toThrow('positive integer (> 0)');
-      expect(() => prng.nextIndex(-5)).toThrow('positive integer (> 0)');
-      expect(() => prng.nextIndex(3.14)).toThrow('positive integer (> 0)');
+      // When (Act) & Then (Assert)
+      expect(api.whenDrawingBoundedIndices(0, 1).errorMessage).toContain('positive integer (> 0)');
+      expect(api.whenDrawingBoundedIndices(-5, 1).errorMessage).toContain('positive integer (> 0)');
+      expect(api.whenDrawingBoundedIndices(3.14, 1).errorMessage).toContain('positive integer (> 0)');
     });
   });
 
-  describe('nextInt', () => {
-    it('should_generate_integers_strictly_within_bounds_for_nextInt', () => {
-      const prng = new SeededRandom(777);
+  describe('inclusive integer ranges (nextInt)', () => {
+    it('should_generate_integers_within_inclusive_min_to_max_bounds', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenGeneratorWithSeed(RandomMother.RANGE_SEED);
       const min = -3;
       const max = 3;
 
-      for (let i = 0; i < 100; i++) {
-        const val = prng.nextInt(min, max);
+      // When (Act)
+      api.whenDrawingIntegersInRange(min, max, 100);
+
+      // Then (Assert)
+      for (const val of api.drawnIntegers) {
         expect(Number.isInteger(val)).toBe(true);
         expect(val).toBeGreaterThanOrEqual(min);
         expect(val).toBeLessThanOrEqual(max);
       }
     });
 
-    it('should_throw_when_min_is_greater_than_max_or_not_integers', () => {
-      const prng = new SeededRandom(1);
+    it('should_reject_inverted_bounds_or_fractional_range_parameters', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenGeneratorWithSeed(1);
 
-      expect(() => prng.nextInt(10, 5)).toThrow('cannot be greater than max');
-      expect(() => prng.nextInt(1.5, 5)).toThrow('must be integers');
-      expect(() => prng.nextInt(1, 5.5)).toThrow('must be integers');
+      // When (Act) & Then (Assert)
+      expect(api.whenDrawingIntegersInRange(10, 5, 1).errorMessage).toContain(
+        'cannot be greater than max',
+      );
+      expect(api.whenDrawingIntegersInRange(1.5, 5, 1).errorMessage).toContain('must be integers');
+      expect(api.whenDrawingIntegersInRange(1, 5.5, 1).errorMessage).toContain('must be integers');
     });
   });
 
-  describe('snapshot and restore (UC-003, Anti-cheat)', () => {
-    it('should_reproduce_exact_same_future_numbers_after_restoring_snapshot', () => {
-      const prng = new SeededRandom(8888);
+  describe('UC-003 Anti-Cheat Snapshot & Restore Memento', () => {
+    it('should_reproduce_exact_same_future_sequence_after_restoring_undo_snapshot', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create()
+        .givenGeneratorWithSeed(RandomMother.UNDO_SNAPSHOT_SEED)
+        .whenAdvancingRolls(5);
 
-      // Advance generator by 5 numbers
-      for (let i = 0; i < 5; i++) {
-        prng.nextDouble();
-      }
+      // When (Act)
+      api
+        .whenCapturingSnapshotAndRecordingFutureRolls(10)
+        .whenSimulatingFurtherRollsAndRestoringSnapshot(20, 10);
 
-      // Capture snapshot
-      const snapshot = prng.snapshot();
-
-      // Draw next 10 numbers
-      const expectedFuture = Array.from({ length: 10 }, () => prng.nextDouble());
-
-      // Advance further by 20 random numbers to simulate game progression
-      for (let i = 0; i < 20; i++) {
-        prng.nextDouble();
-      }
-
-      // Restore to snapshot (simulating Undo)
-      prng.restore(snapshot);
-
-      // Verify future numbers match exactly
-      const restoredFuture = Array.from({ length: 10 }, () => prng.nextDouble());
-      expect(restoredFuture).toEqual(expectedFuture);
+      // Then (Assert)
+      expect(api.futureAfterRestore).toEqual(api.futureBeforeUndo);
     });
 
-    it('should_throw_when_restoring_invalid_state', () => {
-      const prng = new SeededRandom(1);
+    it('should_reject_non_integer_or_non_finite_snapshot_state_when_restoring', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create().givenGeneratorWithSeed(1);
 
-      expect(() => prng.restore(NaN)).toThrow('must be a finite integer');
-      expect(() => prng.restore(1.23)).toThrow('must be a finite integer');
+      // When (Act) & Then (Assert)
+      expect(api.whenRestoringInvalidSnapshotState(NaN).errorMessage).toContain(
+        'must be a finite integer',
+      );
+      expect(api.whenRestoringInvalidSnapshotState(1.23).errorMessage).toContain(
+        'must be a finite integer',
+      );
     });
   });
 
-  describe('validation', () => {
-    it('should_throw_when_constructor_seed_is_not_a_finite_integer', () => {
-      expect(() => new SeededRandom(NaN)).toThrow('must be a finite integer');
-      expect(() => new SeededRandom(Infinity)).toThrow('must be a finite integer');
-      expect(() => new SeededRandom(2.718)).toThrow('must be a finite integer');
+  describe('constructor seed validation', () => {
+    it('should_reject_non_finite_or_fractional_seeds_at_initialization', () => {
+      // Given (Arrange)
+      const api = SeededRandomTestAPI.create();
+
+      // When (Act) & Then (Assert)
+      expect(api.givenGeneratorWithSeed(NaN).errorMessage).toContain('must be a finite integer');
+      expect(api.givenGeneratorWithSeed(Infinity).errorMessage).toContain(
+        'must be a finite integer',
+      );
+      expect(api.givenGeneratorWithSeed(2.718).errorMessage).toContain('must be a finite integer');
     });
   });
 });

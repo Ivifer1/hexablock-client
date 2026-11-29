@@ -48,7 +48,7 @@ export class HexBoard<TCell> {
     this.shape = shape;
     this.topology = topology;
 
-    const cellMap = new Map<string, TCell>(cells ? (cells instanceof Map ? cells : Array.from(cells)) : []);
+    const cellMap = new Map<string, TCell>(cells);
 
     // Validate that all initial cells are within the board shape
     for (const key of cellMap.keys()) {

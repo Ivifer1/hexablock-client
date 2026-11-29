@@ -1,105 +1,115 @@
-import { HexCoord } from '../../../src/domain/topology/hex-coord';
-import { BoardShape } from '../../../src/domain/topology/board-shape';
+import { BoardShapeTestAPI } from '../../_support/topology/board-shape-test-api';
+import { HexCoordMother } from '../../_support/topology/hex-coord-mother';
 
-describe('BoardShape (Value Object)', () => {
-  describe('standard hexagonal boards', () => {
-    it('should_generate_exactly_1_cell_when_creating_radius_0_hexagonal_shape', () => {
-      // Act
-      const shape = BoardShape.hexagonal(0);
+describe('BoardShape Value Object (Variant Arena Boundaries)', () => {
+  describe('regular hexagonal arenas (FR-003, FR-014, FR-019)', () => {
+    it('should_contain_only_origin_cell_when_creating_radius_0_shape', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
 
-      // Assert
-      expect(shape.cellCount).toBe(1);
-      expect(shape.contains(HexCoord.ORIGIN)).toBe(true);
-      expect(shape.contains(new HexCoord(1, 0))).toBe(false);
+      // When (Act)
+      api.givenSingleCellHexagonalShape();
+
+      // Then (Assert)
+      expect(api.cellCount).toBe(1);
+      expect(api.containsOrigin()).toBe(true);
+      expect(api.containsCoordinate(1, 0)).toBe(false);
     });
 
-    it('should_generate_exactly_19_cells_when_creating_radius_2_hexagonal_shape', () => {
-      // Act (FR-014, FR-019: Sort and Merge use radius 2 = 19 cells)
-      const shape = BoardShape.hexagonal(2);
+    it('should_contain_19_cells_and_boundary_extremes_when_creating_radius_2_sort_merge_arena', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
 
-      // Assert: Formula for hex of radius R: 3 * R * (R + 1) + 1 => 3 * 2 * 3 + 1 = 19
-      expect(shape.cellCount).toBe(19);
-      expect(shape.radius).toBe(2);
+      // When (Act)
+      api.givenRadius2SortMergeShape();
 
-      // Origin and extremes are inside
-      expect(shape.contains(HexCoord.ORIGIN)).toBe(true);
-      expect(shape.contains(new HexCoord(2, 0))).toBe(true);
-      expect(shape.contains(new HexCoord(0, -2))).toBe(true);
-      expect(shape.contains(new HexCoord(-2, 2))).toBe(true);
-
-      // Outside radius 2
-      expect(shape.contains(new HexCoord(3, 0))).toBe(false);
-      expect(shape.contains(new HexCoord(2, 1))).toBe(false); // distance = max(|2|, |1|, |3|) = 3 > 2
+      // Then (Assert)
+      expect(api.cellCount).toBe(19);
+      expect(api.radius).toBe(2);
+      expect(api.containsOrigin()).toBe(true);
+      expect(api.containsAllRadius2Extremes()).toBe(true);
+      expect(api.containsAnyOutsideRadius2()).toBe(false);
     });
 
-    it('should_generate_exactly_61_cells_when_creating_radius_4_hexagonal_shape', () => {
-      // Act (FR-003: Hexa Lines uses radius 4 = 61 cells)
-      const shape = BoardShape.hexagonal(4);
+    it('should_contain_61_cells_when_creating_radius_4_lines_arena', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
 
-      // Assert: 3 * 4 * 5 + 1 = 61 cells
-      expect(shape.cellCount).toBe(61);
-      expect(shape.radius).toBe(4);
+      // When (Act)
+      api.givenRadius4LinesShape();
 
-      expect(shape.contains(new HexCoord(4, 0))).toBe(true);
-      expect(shape.contains(new HexCoord(5, 0))).toBe(false);
+      // Then (Assert)
+      expect(api.cellCount).toBe(61);
+      expect(api.radius).toBe(4);
+      expect(api.containsRadius4EastEdge()).toBe(true);
+      expect(api.containsOutsideRadius4()).toBe(false);
     });
 
-    it('should_throw_error_when_negative_radius_provided', () => {
-      // Act & Assert
-      expect(() => BoardShape.hexagonal(-1)).toThrow(/radius.*positive/i);
-    });
-  });
+    it('should_reject_negative_radius_with_domain_error', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
 
-  describe('custom arbitrary figures (for Hexa Fit)', () => {
-    it('should_create_custom_shape_from_coordinates_when_provided', () => {
-      // Arrange (A 3-cell tri-hex)
-      const coords = [new HexCoord(0, 0), new HexCoord(1, 0), new HexCoord(0, 1)];
+      // When (Act)
+      api.whenCreatingWithNegativeRadius(-1);
 
-      // Act
-      const shape = BoardShape.fromCoords(coords);
-
-      // Assert
-      expect(shape.cellCount).toBe(3);
-      expect(shape.contains(new HexCoord(0, 0))).toBe(true);
-      expect(shape.contains(new HexCoord(1, 0))).toBe(true);
-      expect(shape.contains(new HexCoord(0, 1))).toBe(true);
-      expect(shape.contains(new HexCoord(1, 1))).toBe(false);
-    });
-
-    it('should_deduplicate_coordinates_when_duplicates_passed', () => {
-      // Arrange
-      const coords = [
-        new HexCoord(1, 1),
-        new HexCoord(1, 1),
-        new HexCoord(0, 0),
-      ];
-
-      // Act
-      const shape = BoardShape.fromCoords(coords);
-
-      // Assert
-      expect(shape.cellCount).toBe(2);
-    });
-
-    it('should_throw_error_when_empty_coordinates_array_provided', () => {
-      // Act & Assert
-      expect(() => BoardShape.fromCoords([])).toThrow(/empty/i);
+      // Then (Assert)
+      expect(api.errorMessage).toMatch(/radius.*positive/i);
     });
   });
 
-  describe('immutability and iteration', () => {
-    it('should_be_immutable_and_prevent_external_modification_when_shape_created', () => {
-      // Arrange
-      const shape = BoardShape.hexagonal(1);
+  describe('custom irregular puzzle figures (FR-008 Hexa Fit)', () => {
+    it('should_build_custom_figure_containing_exact_tri_hex_cells', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
 
-      // Act
-      const coords = shape.allCoords();
+      // When (Act)
+      api.givenTriHexFitFigure();
 
-      // Assert: coordinates array should be a copy or readonly
-      expect(coords).toHaveLength(7);
-      coords.push(new HexCoord(99, 99)); // mutating local array
-      expect(shape.cellCount).toBe(7); // internal shape remains 7
-      expect(shape.contains(new HexCoord(99, 99))).toBe(false);
+      // Then (Assert)
+      expect(api.cellCount).toBe(3);
+      for (const cell of HexCoordMother.triHexCluster()) {
+        expect(api.containsCoordinate(cell.q, cell.r)).toBe(true);
+      }
+      expect(api.containsCoordinate(1, 1)).toBe(false);
+    });
+
+    it('should_deduplicate_repeated_coordinates_when_building_custom_figure', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
+
+      // When (Act)
+      api.whenCreatingCustomShapeWithDuplicates();
+
+      // Then (Assert)
+      expect(api.cellCount).toBe(2);
+    });
+
+    it('should_reject_empty_coordinate_collection_when_building_custom_figure', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create();
+
+      // When (Act)
+      api.whenCreatingEmptyCustomShape();
+
+      // Then (Assert)
+      expect(api.errorMessage).toMatch(/empty/i);
+    });
+  });
+
+  describe('immutability invariant', () => {
+    it('should_prevent_external_mutation_when_exported_coordinate_list_is_modified', () => {
+      // Given (Arrange)
+      const api = BoardShapeTestAPI.create()
+        .givenRadius1HexagonalShape()
+        .whenExtractingAllPlayableCoordinates();
+
+      // When (Act)
+      api.whenMutatingExtractedCoordinatesExternally();
+
+      // Then (Assert)
+      expect(api.extractedCount).toBe(8);
+      expect(api.cellCount).toBe(7);
+      expect(api.containsOutsideArenaSentinel()).toBe(false);
     });
   });
 });
