@@ -14,6 +14,7 @@ export interface MenuScreenShellProps {
   readonly bottomMenu?: ReactNode;
   readonly overlay?: ReactNode;
   readonly scrollable?: boolean;
+  readonly centerBody?: boolean;
   readonly bodyPaddingTop?: number;
   readonly bodyPaddingBottom?: number;
 }
@@ -33,6 +34,7 @@ export function MenuScreenShell({
   bottomMenu,
   overlay,
   scrollable = false,
+  centerBody = false,
   bodyPaddingTop,
   bodyPaddingBottom,
 }: MenuScreenShellProps) {
@@ -65,6 +67,7 @@ export function MenuScreenShell({
             automaticallyAdjustContentInsets={false}
             contentContainerStyle={[
               styles.scrollContent,
+              centerBody && styles.scrollContentCentered,
               {
                 paddingHorizontal: horizontalPadding,
                 paddingTop: bodyPaddingTop ?? SPACING.s4,
@@ -126,6 +129,9 @@ function createStyles(theme: Theme) {
     },
     scrollContent: {
       flexGrow: 1,
+    },
+    scrollContentCentered: {
+      justifyContent: 'center',
     },
     scrollInner: {
       width: '100%',

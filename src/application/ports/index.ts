@@ -1,4 +1,19 @@
 export type { IAssetResolver } from './IAssetResolver';
+export type { IAuthActionController } from './IAuthActionController';
+export type { IAuthFormController } from './IAuthFormController';
+export type {
+  AuthCredentials,
+  AuthGatewayErrorCode,
+  AuthGatewayResult,
+  IAuthGatewayPort,
+} from './IAuthGatewayPort';
+export type { IAuthMockModeController } from './IAuthMockModeController';
+export type { IAuthNavigationPort } from './IAuthNavigationPort';
+export type {
+  AuthFieldValidationErrors,
+  AuthFormFields,
+  IAuthValidationPolicy,
+} from './IAuthValidationPolicy';
 export type { IAudioEnginePort } from './IAudioEnginePort';
 export type {
   AudioSettingsSnapshot,

@@ -2,6 +2,7 @@ import { StaticAssetResolver } from '../adapters/assets';
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
+  AuthOutputStore,
   DefeatOutputStore,
   GameControlsOutputStore,
   GameHudOutputStore,
@@ -11,6 +12,12 @@ import {
   VictoryOutputStore,
 } from '../adapters/state';
 import {
+  AuthActionController,
+  AuthFormController,
+  AuthMockModeController,
+  AuthPresenter,
+  AuthStateHolder,
+  DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
   HomeController,
   HomePresenter,
@@ -21,18 +28,28 @@ import {
   InMemorySessionActions,
   InMemoryThemePreference,
   LocaleController,
+  MockAuthGateway,
   NoopAudioEngine,
+  NoopAuthGateway,
   SettingsAccountController,
   SettingsPreferencesController,
   SettingsPresenter,
   SettingsStateHolder,
   ThemeController,
+  ToggleableAuthGateway,
+  type IAuthPresenter,
   type IHomePresenter,
   type ISettingsPresenter,
 } from '../adapters/presentation';
 import type { GameModeDescriptor } from '../application/modes';
 import type {
   IAssetResolver,
+  IAuthActionController,
+  IAuthFormController,
+  IAuthGatewayPort,
+  IAuthMockModeController,
+  IAuthNavigationPort,
+  IAuthValidationPolicy,
   IAudioEnginePort,
   IAudioSettingsPreference,
   IGameModeRegistry,
@@ -55,6 +72,8 @@ import type {
   ThemeMode,
 } from '../application/ports';
 import type {
+  AuthEntryOrigin,
+  AuthScreenMode,
   ScreenLoadState,
   SettingsEntryOrigin,
 } from '../application/value-objects';
@@ -72,6 +91,11 @@ const NOOP_SETTINGS_NAVIGATOR: ISettingsNavigationPort = {
   openLogin: () => undefined,
 };
 
+const NOOP_AUTH_NAVIGATOR: IAuthNavigationPort = {
+  returnToOrigin: () => undefined,
+  continueAsGuest: () => undefined,
+};
+
 export interface CompositionRootOptions {
   readonly progressProvider?: IHomeProgressProvider;
   readonly sessionReader?: IHomeSessionReader;
@@ -80,6 +104,9 @@ export interface CompositionRootOptions {
   readonly initialThemeMode?: ThemeMode;
   readonly themeController?: IThemeController;
   readonly settingsNavigator?: ISettingsNavigationPort;
+  readonly authNavigator?: IAuthNavigationPort;
+  readonly authGateway?: IAuthGatewayPort;
+  readonly authValidationPolicy?: IAuthValidationPolicy;
   readonly audioSettingsPreference?: IAudioSettingsPreference;
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
@@ -102,6 +129,7 @@ export class CompositionRoot {
   public readonly previewAssetResolver: IAssetResolver<IHomePreview>;
   public readonly homeOutput: HomeOutputStore;
   public readonly settingsOutput: SettingsOutputStore;
+  public readonly authOutput: AuthOutputStore;
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
@@ -124,9 +152,17 @@ export class CompositionRoot {
   public readonly settingsPresenter: ISettingsPresenter;
   public readonly settingsPreferencesController: ISettingsPreferencesController;
   public readonly settingsAccountController: ISettingsAccountController;
+  public readonly authGateway: IAuthGatewayPort;
+  public readonly authMockModeController: IAuthMockModeController;
+  public readonly authValidationPolicy: IAuthValidationPolicy;
+  public readonly authNavigator: IAuthNavigationPort;
+  public readonly authPresenter: IAuthPresenter;
+  public readonly authFormController: IAuthFormController;
+  public readonly authActionController: IAuthActionController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
+  private readonly authState: AuthStateHolder;
 
   public constructor(
     modes: readonly (GameModeDescriptor | GameModeRegistration)[] = [],
@@ -153,6 +189,7 @@ export class CompositionRoot {
     this.previewAssetResolver = new StaticAssetResolver(previewEntries);
     this.homeOutput = new HomeOutputStore();
     this.settingsOutput = new SettingsOutputStore();
+    this.authOutput = new AuthOutputStore();
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
@@ -235,6 +272,36 @@ export class CompositionRoot {
       this.settingsNavigator,
       this.settingsPresenter,
     );
+    this.authState = new AuthStateHolder();
+    this.authMockModeController = new AuthMockModeController(false);
+    const defaultMockGateway = new MockAuthGateway(
+      this.sessionReader instanceof InMemoryHomeSessionReader
+        ? this.sessionReader
+        : undefined,
+    );
+    this.authGateway =
+      options.authGateway ??
+      new ToggleableAuthGateway(
+        this.authMockModeController,
+        defaultMockGateway,
+        new NoopAuthGateway(),
+      );
+    this.authValidationPolicy =
+      options.authValidationPolicy ?? new DefaultAuthValidationPolicy();
+    this.authNavigator = options.authNavigator ?? NOOP_AUTH_NAVIGATOR;
+    this.authPresenter = new AuthPresenter(this.authOutput);
+    this.authFormController = new AuthFormController(
+      this.authState,
+      this.authValidationPolicy,
+      this.authPresenter,
+    );
+    this.authActionController = new AuthActionController({
+      state: this.authState,
+      validationPolicy: this.authValidationPolicy,
+      gateway: this.authGateway,
+      navigation: this.authNavigator,
+      presenter: this.authPresenter,
+    });
     this.textCatalog = textCatalog;
   }
 
@@ -261,5 +328,12 @@ export class CompositionRoot {
       errorKey: null,
     });
     this.settingsPresenter.present(this.settingsState.getSnapshot());
+  }
+
+  public initializeAuth(
+    mode: AuthScreenMode = 'LOGIN',
+    origin: AuthEntryOrigin = 'HOME',
+  ): void {
+    this.authPresenter.present(this.authState.reset(mode, origin));
   }
 }

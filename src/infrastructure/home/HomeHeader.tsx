@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BlockIcon } from '../mode-icons';
 import { BORDER_WIDTH, RADIUS, SPACING, type ButtonSize, type Theme } from '../theme';
-import { AppButton } from '../ui';
+import { AppButton, AppLogo } from '../ui';
 import { SessionActionIcon } from '../ui-icons/MenuIcons';
 
 export interface HomeHeaderProps {
@@ -29,16 +28,7 @@ export function HomeHeader({
 
   return (
     <View style={styles.header}>
-      <View
-        style={{
-          width: brandSize,
-          height: brandSize,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <BlockIcon color="#13968A" size={brandSize} isSelected />
-      </View>
+      <AppLogo size={brandSize} testID="home-brand-logo" />
 
       <AppButton
         testID="home-session-button"
