@@ -1,3 +1,4 @@
+export * from './icoord';
 export * from './hex-coord';
 export * from './hex-direction';
 export * from './itopology';
