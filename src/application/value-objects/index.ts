@@ -6,6 +6,14 @@ export type {
   AuthSubmissionStatus,
   AuthViewDTO,
 } from './auth.dto';
+export type {
+  BoardBounds,
+  BoardCellViewDTO,
+  BoardViewDTO,
+  CellHighlightState,
+  CellState,
+  Point2D,
+} from './board-view.dto';
 export type { DefeatAction, DefeatReason, DefeatTone, DefeatViewDTO } from './defeat.dto';
 export type {
   GameControlAction,
