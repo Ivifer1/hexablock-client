@@ -1,3 +1,5 @@
+import type { ICoord } from './icoord';
+
 /**
  * HexCoord (Value Object - DDD)
  *
@@ -7,7 +9,7 @@
  * Ubiquitous language:
  * - HexCoord: Cell position in axial coordinates (q, r).
  */
-export class HexCoord {
+export class HexCoord implements ICoord {
   public static readonly ORIGIN = new HexCoord(0, 0);
 
   public readonly q: number;

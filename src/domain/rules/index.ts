@@ -4,3 +4,6 @@ export * from './game-state';
 export * from './resolution-result';
 export * from './igame-rules';
 export * from './iscoring-policy';
+export * from './imergeable';
+export * from './iprogress-model';
+export * from './igame-variant-factory';
