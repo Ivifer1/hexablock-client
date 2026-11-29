@@ -10,7 +10,7 @@ import {
   ReplayIcon,
 } from '../ui-icons/OutcomeIcons';
 
-interface DefeatActionDescriptor {
+export interface DefeatActionDescriptor {
   readonly labelKey: string;
   readonly testID: string;
   readonly variant: AppButtonVariant;
@@ -18,8 +18,8 @@ interface DefeatActionDescriptor {
   readonly icon?: (ctx: AppButtonIconContext) => ReactNode;
 }
 
-const DEFEAT_ACTION_DESCRIPTORS: Readonly<
-  Record<DefeatAction, DefeatActionDescriptor>
+export const DEFEAT_ACTION_DESCRIPTORS: Readonly<
+  Record<string, DefeatActionDescriptor>
 > = {
   RETRY: {
     labelKey: 'defeat.retry',
@@ -51,6 +51,7 @@ export interface DefeatActionStackProps {
   readonly locale: SupportedLocale;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly actionDescriptors?: Readonly<Record<string, DefeatActionDescriptor>>;
 }
 
 export function DefeatActionStack({
@@ -60,20 +61,25 @@ export function DefeatActionStack({
   locale,
   theme,
   isDark,
+  actionDescriptors,
 }: DefeatActionStackProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const descriptors = actionDescriptors
+    ? { ...DEFEAT_ACTION_DESCRIPTORS, ...actionDescriptors }
+    : DEFEAT_ACTION_DESCRIPTORS;
   const mainActions = availableActions.filter(
-    (action) => DEFEAT_ACTION_DESCRIPTORS[action].group === 'MAIN',
+    (action) => descriptors[action]?.group === 'MAIN',
   );
   const footerActions = availableActions.filter(
-    (action) => DEFEAT_ACTION_DESCRIPTORS[action].group === 'FOOTER',
+    (action) => descriptors[action]?.group === 'FOOTER',
   );
 
   return (
     <View style={styles.container}>
       <View style={styles.mainStack}>
         {mainActions.map((action) => {
-          const descriptor = DEFEAT_ACTION_DESCRIPTORS[action];
+          const descriptor = descriptors[action];
+          if (!descriptor) return null;
           return (
             <AppButton
               key={action}
@@ -94,7 +100,8 @@ export function DefeatActionStack({
       {footerActions.length > 0 ? (
         <View style={styles.footerRow}>
           {footerActions.map((action, index) => {
-            const descriptor = DEFEAT_ACTION_DESCRIPTORS[action];
+            const descriptor = descriptors[action];
+            if (!descriptor) return null;
             return (
               <Fragment key={action}>
                 {index > 0 ? <View style={styles.footerSeparatorDot} /> : null}

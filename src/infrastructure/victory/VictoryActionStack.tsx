@@ -27,7 +27,7 @@ import {
 } from '../ui-icons/OutcomeIcons';
 import { elevatedSecondaryButtonVariant } from './OutcomeShared';
 
-interface VictoryActionDescriptor {
+export interface VictoryActionDescriptor {
   readonly labelKey: string;
   readonly testID: string;
   readonly variant: AppButtonVariant | AppButtonVariantStrategy;
@@ -36,8 +36,8 @@ interface VictoryActionDescriptor {
   readonly icon?: (ctx: AppButtonIconContext) => ReactNode;
 }
 
-const VICTORY_ACTION_DESCRIPTORS: Readonly<
-  Record<VictoryAction, VictoryActionDescriptor>
+export const VICTORY_ACTION_DESCRIPTORS: Readonly<
+  Record<string, VictoryActionDescriptor>
 > = {
   NEXT_LEVEL: {
     labelKey: 'victory.next_level',
@@ -97,6 +97,7 @@ export interface VictoryActionStackProps {
   readonly locale: SupportedLocale;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly actionDescriptors?: Readonly<Record<string, VictoryActionDescriptor>>;
 }
 
 export function VictoryActionStack({
@@ -107,13 +108,17 @@ export function VictoryActionStack({
   locale,
   theme,
   isDark,
+  actionDescriptors,
 }: VictoryActionStackProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const descriptors = actionDescriptors
+    ? { ...VICTORY_ACTION_DESCRIPTORS, ...actionDescriptors }
+    : VICTORY_ACTION_DESCRIPTORS;
   const mainActions = availableActions.filter(
-    (action) => VICTORY_ACTION_DESCRIPTORS[action].group === 'MAIN',
+    (action) => descriptors[action]?.group === 'MAIN',
   );
   const footerActions = availableActions.filter(
-    (action) => VICTORY_ACTION_DESCRIPTORS[action].group === 'FOOTER',
+    (action) => descriptors[action]?.group === 'FOOTER',
   );
 
   return (
@@ -128,7 +133,8 @@ export function VictoryActionStack({
 
       <View style={styles.mainStack}>
         {mainActions.map((action) => {
-          const descriptor = VICTORY_ACTION_DESCRIPTORS[action];
+          const descriptor = descriptors[action];
+          if (!descriptor) return null;
           const isPrimary = descriptor.variant === 'primary';
           const isRightIcon = descriptor.iconSide === 'RIGHT';
           return (
@@ -152,7 +158,8 @@ export function VictoryActionStack({
       {footerActions.length > 0 ? (
         <View style={styles.footerRow}>
           {footerActions.map((action, index) => {
-            const descriptor = VICTORY_ACTION_DESCRIPTORS[action];
+            const descriptor = descriptors[action];
+            if (!descriptor) return null;
             return (
               <Fragment key={action}>
                 {index > 0 ? <View style={styles.footerSeparatorDot} /> : null}

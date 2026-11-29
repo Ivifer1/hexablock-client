@@ -38,6 +38,11 @@ export interface AppButtonProps {
   readonly style?: StyleProp<ViewStyle>;
 }
 
+const BUTTON_SHAPE_RADIUS: Readonly<Record<AppButtonShape, number>> = {
+  pill: RADIUS.full,
+  rounded: RADIUS.lg,
+};
+
 export function AppButton({
   label,
   onPress,
@@ -58,7 +63,7 @@ export function AppButton({
 }: AppButtonProps) {
   const metrics = scaleButtonSize(size, fontScale);
   const variantStyle = resolveButtonVariantStyle(variant, theme, isDark);
-  const borderRadius = shape === 'pill' ? RADIUS.full : RADIUS.lg;
+  const borderRadius = BUTTON_SHAPE_RADIUS[shape] ?? RADIUS.lg;
   const iconCtx: AppButtonIconContext = {
     color: variantStyle.iconColor,
     size: metrics.iconSize,
@@ -72,7 +77,7 @@ export function AppButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={size === 's' ? 8 : undefined}
+      hitSlop={metrics.hitSlop}
       style={({ pressed }) => [
         styles.base,
         {

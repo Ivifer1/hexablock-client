@@ -13,7 +13,7 @@ import type {
 } from '../application/ports';
 import type { VictoryViewDTO } from '../application/value-objects';
 import { computeHomeLayoutMetrics } from './homeLayout';
-import { SPACING, useTheme } from './theme';
+import { SPACING, resolveAccentColor, useTheme } from './theme';
 import { MenuScreenShell } from './ui';
 import type { VictoryResultRendererRegistry } from './victory/resultBlockRenderers';
 import { VictoryActionStack } from './victory/VictoryActionStack';
@@ -56,7 +56,7 @@ export function VictoryScreen({
     };
   }, [controller]);
 
-  const accentColor = view.accentColor ?? theme.primary;
+  const accentColor = resolveAccentColor(view.accentColor, theme);
   const showsAllDoneNotice =
     view.showsAllDoneNotice ??
     (!view.hasNextLevel && view.availableActions.includes('REPLAY_LEVEL'));
