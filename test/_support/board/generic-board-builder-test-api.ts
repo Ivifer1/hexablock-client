@@ -1,8 +1,10 @@
 import {
   Board,
   BoardBuilder,
+  BoardCell,
   HexBoard,
   HexBoardBuilder,
+  IBoard,
 } from '../../../src/domain/board';
 import { GameEngine, UndoLimit } from '../../../src/domain/engine';
 import { PredefinedPieceSource } from '../../../src/domain/pieces/predefined-piece-source';
@@ -117,6 +119,12 @@ export class GenericBoardBuilderTestAPI {
   private factoryCanUndoAfterTwoMoves?: boolean;
   private factoryGoalCompleted?: boolean;
   private factoryStars?: number;
+  private cellEmptyBefore?: boolean;
+  private cellOccupiedAfterPlace?: boolean;
+  private cellValueAfterPlace?: number;
+  private cellEmptyAfterClear?: boolean;
+  private cellSameInstanceWhenClearingEmpty?: boolean;
+  private iboardCellIsOccupied?: boolean;
   private capturedError?: Error;
 
   private constructor() {}
@@ -240,6 +248,28 @@ export class GenericBoardBuilderTestAPI {
     return this;
   }
 
+  public whenTransitioningBoardCellThroughEmptyAndOccupiedStates(): this {
+    const emptyCell = BoardCell.empty<FakeCell, HexCoord>(HexCoord.ORIGIN);
+    this.cellEmptyBefore = emptyCell.isEmpty();
+    this.cellSameInstanceWhenClearingEmpty = emptyCell.clear() === emptyCell;
+
+    const occupiedCell = emptyCell.place(createFakeCell('p1', 77));
+    this.cellOccupiedAfterPlace = occupiedCell.isOccupied();
+    this.cellValueAfterPlace = occupiedCell.content?.value;
+
+    const clearedCell = occupiedCell.clear();
+    this.cellEmptyAfterClear = clearedCell.isEmpty();
+
+    const boardAsInterface: IBoard<FakeCell, HexCoord, HexDirection> =
+      HexBoardBuilder.create<FakeCell>()
+        .withRegularHexagon(2)
+        .withCell(HexCoord.ORIGIN, createFakeCell('p2', 55))
+        .build();
+    this.iboardCellIsOccupied =
+      boardAsInterface.getBoardCell(HexCoord.ORIGIN)?.isOccupied() ?? false;
+    return this;
+  }
+
   public whenMergingTiles(firstRank: number, secondRank: number): this {
     const merged = tryMerge(
       new FakeMergeableTile(firstRank),
@@ -326,6 +356,30 @@ export class GenericBoardBuilderTestAPI {
 
   public get factoryHasMoreUndoAfterSingleStep(): boolean | undefined {
     return this.factoryCanUndoAfterTwoMoves;
+  }
+
+  public get wasCellEmptyBeforePlace(): boolean | undefined {
+    return this.cellEmptyBefore;
+  }
+
+  public get wasCellOccupiedAfterPlace(): boolean | undefined {
+    return this.cellOccupiedAfterPlace;
+  }
+
+  public get placedCellValue(): number | undefined {
+    return this.cellValueAfterPlace;
+  }
+
+  public get wasCellEmptyAfterClear(): boolean | undefined {
+    return this.cellEmptyAfterClear;
+  }
+
+  public get wasClearingEmptyCellNoOp(): boolean | undefined {
+    return this.cellSameInstanceWhenClearingEmpty;
+  }
+
+  public get wasBoardCellOccupiedThroughIBoard(): boolean | undefined {
+    return this.iboardCellIsOccupied;
   }
 
   public get errorMessage(): string | undefined {

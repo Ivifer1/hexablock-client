@@ -119,4 +119,22 @@ describe('Generic Board, BoardBuilder & Remaining Engine Contracts (C-001, C-003
       expect(api.factoryHasMoreUndoAfterSingleStep).toBe(false);
     });
   });
+
+  describe('BoardCell GoF State (EmptyCellState <-> OccupiedCellState) & IBoard', () => {
+    it('should_transition_cell_immutably_between_empty_and_occupied_states_through_iboard', () => {
+      // Given (Arrange)
+      const api = GenericBoardBuilderTestAPI.create();
+
+      // When (Act)
+      api.whenTransitioningBoardCellThroughEmptyAndOccupiedStates();
+
+      // Then (Assert)
+      expect(api.wasCellEmptyBeforePlace).toBe(true);
+      expect(api.wasClearingEmptyCellNoOp).toBe(true);
+      expect(api.wasCellOccupiedAfterPlace).toBe(true);
+      expect(api.placedCellValue).toBe(77);
+      expect(api.wasCellEmptyAfterClear).toBe(true);
+      expect(api.wasBoardCellOccupiedThroughIBoard).toBe(true);
+    });
+  });
 });
