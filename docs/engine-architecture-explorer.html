@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HexaBlock Suite — Mapa de Arquitectura del Motor Genérico</title>
+  <style>
+    :root {
+      --canvas-bg: #F3EFE2;
+      --dot-color: #D2CBB8;
+      --surface: #FCFBF8;
+      --surface-border: #E2DAC8;
+      --text-main: #1F2421;
+      --text-muted: #66645C;
+      --shadow-card: 0 8px 22px rgba(40, 36, 24, 0.08), 0 1px 3px rgba(40, 36, 24, 0.05);
+      --shadow-card-hover: 0 12px 28px rgba(40, 36, 24, 0.13), 0 2px 6px rgba(40, 36, 24, 0.06);
+
+      --c-agg: #B45309;
+      --c-entity: #2E7D32;
+      --c-vo: #4D7C0F;
+      --c-service: #1D4ED8;
+      --c-port: #7E22CE;
+      --c-factory: #0F766E;
+      --c-aop: #15803D;
+      --c-ext: #78716C;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--canvas-bg);
+      color: var(--text-main);
+    }
+
+    header {
+      position: fixed; top: 0; left: 0; right: 0; height: 58px; z-index: 30;
+      background: rgba(252, 251, 248, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--surface-border);
+      padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 11px; height: 11px; border-radius: 50%; background: #2E7D32;
+      box-shadow: 0 0 0 4px rgba(46, 125, 50, 0.14);
+    }
+    .brand-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    .tabs {
+      display: flex; gap: 6px;
+      background: #ECE6D6; padding: 4px; border-radius: 10px;
+    }
+    .tab-btn {
+      border: none; background: transparent; color: #524F46;
+      padding: 7px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text-main); }
+    .tab-btn.active {
+      background: var(--surface); color: var(--text-main);
+      box-shadow: 0 2px 6px rgba(40, 36, 24, 0.09);
+    }
+
+    .zoom-controls { display: flex; align-items: center; gap: 6px; }
+    .ctrl-btn {
+      background: var(--surface); border: 1px solid var(--surface-border);
+      color: var(--text-main); padding: 5px 10px; border-radius: 7px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .ctrl-btn:hover { background: #F7F3E8; }
+    .zoom-label { font-size: 11.5px; color: var(--text-muted); min-width: 40px; text-align: center; }
+
+    #viewport {
+      position: fixed; top: 58px; left: 0; right: 0; bottom: 0;
+      overflow: hidden; cursor: grab;
+      background-color: var(--canvas-bg);
+      background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+    #viewport.grabbing { cursor: grabbing; }
+
+    #stage {
+      position: absolute; top: 0; left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    svg#edges-layer {
+      position: absolute; top: 0; left: 0;
+      pointer-events: none; overflow: visible;
+      z-index: 2;
+    }
+    #boundaries-layer { position: absolute; top: 0; left: 0; z-index: 1; }
+    #nodes-layer { position: absolute; top: 0; left: 0; z-index: 3; }
+
+    .boundary {
+      position: absolute;
+      border-radius: 18px;
+      border: 2px dashed rgba(180, 83, 9, 0.42);
+      background: rgba(255, 252, 242, 0.56);
+      pointer-events: none;
+    }
+    .boundary.b-progress {
+      border-color: rgba(29, 78, 216, 0.35);
+      background: rgba(240, 246, 255, 0.48);
+    }
+    .boundary.b-aop {
+      border-color: rgba(21, 128, 61, 0.38);
+      background: rgba(240, 253, 244, 0.52);
+    }
+    .boundary-label {
+      position: absolute; top: -13px; left: 18px;
+      background: #F3EFE2; padding: 2px 10px; border-radius: 999px;
+      border: 1px solid rgba(180, 83, 9, 0.35);
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
+      text-transform: uppercase; color: #92400E;
+    }
+    .boundary.b-progress .boundary-label { color: #1E40AF; border-color: rgba(29, 78, 216, 0.32); }
+    .boundary.b-aop .boundary-label { color: #166534; border-color: rgba(21, 128, 61, 0.35); }
+
+    .node {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      user-select: none;
+    }
+    .node:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card-hover);
+      border-color: #CFC5AE;
+    }
+    .node.selected {
+      border: 2px solid #2E7D32;
+      box-shadow: 0 10px 26px rgba(46, 125, 50, 0.16);
+    }
+    .node.external {
+      border-style: dashed;
+      background: rgba(252, 251, 248, 0.78);
+    }
+
+    .node-head { display: flex; align-items: center; gap: 8px; }
+    .node-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .node-title { font-size: 12.5px; font-weight: 700; color: var(--text-main); line-height: 1.25; }
+    .node-meta { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .node-stereo { font-size: 10px; font-weight: 600; color: var(--text-muted); }
+    .node-pattern {
+      font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 5px;
+      background: #EFEAD9; color: #544F42;
+    }
+    .node-mini {
+      margin-top: 6px; padding-top: 6px;
+      border-top: 1px solid #EFEADF;
+      font-size: 10.5px; color: var(--text-muted); line-height: 1.38;
+    }
+
+    .legend {
+      position: fixed; bottom: 14px; left: 16px; z-index: 25;
+      background: rgba(252, 251, 248, 0.95);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 9px 14px;
+      box-shadow: var(--shadow-card);
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      font-size: 11px; color: #4A4840;
+      max-width: calc(100vw - 380px);
+    }
+    .leg-item { display: flex; align-items: center; gap: 5px; font-weight: 500; }
+    .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .leg-line { width: 18px; height: 0; border-top: 2px solid #57534E; }
+    .leg-line.dashed { border-top-style: dashed; }
+
+    #drawer {
+      position: fixed; top: 72px; right: 16px; bottom: 16px; width: 340px; z-index: 25;
+      background: rgba(252, 251, 248, 0.98);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card-hover);
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: none;
+    }
+    #drawer.open { display: block; }
+    .drawer-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .close-btn {
+      border: none; background: #EFEAD9; color: #4A4840; width: 26px; height: 26px;
+      border-radius: 7px; cursor: pointer; font-weight: 700; font-size: 13px;
+    }
+    .close-btn:hover { background: #E3DCC8; }
+    .drawer-title { font-size: 16px; font-weight: 700; margin-top: 8px; color: var(--text-main); }
+    .drawer-path {
+      display: inline-block; margin-top: 6px; font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #EFEAD9; color: #44403C; padding: 3px 7px; border-radius: 6px;
+      word-break: break-all;
+    }
+    .drawer-sec { margin-top: 14px; }
+    .drawer-sec h4 {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .drawer-sec p { font-size: 12.5px; line-height: 1.5; color: #34332E; }
+    .drawer-sec ul { padding-left: 16px; font-size: 12px; line-height: 1.55; color: #3F3E38; }
+    .drawer-sec li { margin-bottom: 4px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+      background: #EFEAD9; color: #44403C;
+    }
+
+    .edge-label-bg { fill: #F3EFE2; stroke: #E2DAC8; stroke-width: 0.8; rx: 5; ry: 5; }
+    .edge-label-text {
+      font-size: 10px; font-weight: 600; fill: #57534E;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">HexaBlock Suite — Mapa del Motor Genérico</div>
+        <div class="brand-sub">Arrastra para moverte · Rueda para zoom · Clic en una clase para ver invariantes</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="domain">1. Dominio</button>
+      <button class="tab-btn" data-tab="application">2. Servicios de Aplicación, Puertos y Progreso</button>
+      <button class="tab-btn" data-tab="aspects">3. Aspectos AOP</button>
+    </div>
+
+    <div class="zoom-controls">
+      <button class="ctrl-btn" id="btn-zoom-out">−</button>
+      <span class="zoom-label" id="zoom-pct">100%</span>
+      <button class="ctrl-btn" id="btn-zoom-in">+</button>
+      <button class="ctrl-btn" id="btn-fit">Ajustar</button>
+    </div>
+  </header>
+
+  <div id="viewport">
+    <div id="stage">
+      <svg id="edges-layer" width="2400" height="1600">
+        <defs>
+          <marker id="arrow-solid" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#57534E" />
+          </marker>
+          <marker id="arrow-dashed" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5" fill="none" stroke="#78716C" stroke-width="1.6" />
+          </marker>
+          <marker id="arrow-inherit" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 10 6 L 1 10.5 z" fill="#F3EFE2" stroke="#57534E" stroke-width="1.5" />
+          </marker>
+          <marker id="diamond-comp" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="10" markerHeight="7.5" orient="auto">
+            <path d="M 1 5 L 6.5 1.5 L 12 5 L 6.5 8.5 z" fill="#57534E" />
+          </marker>
+        </defs>
+        <g id="edges-group"></g>
+      </svg>
+      <div id="boundaries-layer"></div>
+      <div id="nodes-layer"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-agg)"></span>Aggregate Root</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-entity)"></span>Entity</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-vo)"></span>Value Object</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-service)"></span>Service / Use Case</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-factory)"></span>Factory / Builder</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-port)"></span>Port / Strategy</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--c-aop)"></span>AOP Decorator</span>
+    <span class="leg-item"><span class="leg-line"></span>Composición / Uso</span>
+    <span class="leg-item"><span class="leg-line dashed"></span>Implementa / Crea</span>
+  </div>
+
+  <aside id="drawer">
+    <div class="drawer-top">
+      <div style="display:flex; align-items:center; gap:7px;">
+        <span class="leg-dot" id="d-dot"></span>
+        <span style="font-size:11.5px; font-weight:700; color:#57534E;" id="d-stereo"></span>
+      </div>
+      <button class="close-btn" id="btn-close-drawer">✕</button>
+    </div>
+    <div class="drawer-title" id="d-title"></div>
+    <div class="drawer-path" id="d-path"></div>
+    <div class="drawer-sec">
+      <h4>Patrones</h4>
+      <div class="pill-row" id="d-patterns"></div>
+    </div>
+    <div class="drawer-sec">
+      <h4>Responsabilidad</h4>
+      <p id="d-summary"></p>
+    </div>
+    <div class="drawer-sec">
+      <h4>Invariantes</h4>
+      <ul id="d-invariants"></ul>
+    </div>
+    <div class="drawer-sec">
+      <h4>Métodos clave</h4>
+      <ul id="d-methods"></ul>
+    </div>
+  </aside>
+
+  <script>
+    const DOT_COLORS = {
+      agg: '#B45309',
+      entity: '#2E7D32',
+      vo: '#4D7C0F',
+      service: '#1D4ED8',
+      port: '#7E22CE',
+      factory: '#0F766E',
+      aop: '#15803D',
+      ext: '#78716C'
+    };
+
+    const MAPS = {
+      /* ==================== TAB 1: DOMINIO ==================== */
+      domain: {
+        width: 1960,
+        height: 1120,
+        boundaries: [
+          {
+            label: 'Frontera del Agregado · GameEngine',
+            x: 40, y: 40, w: 720, h: 525, cls: ''
+          },
+          {
+            label: 'Frontera del Agregado · Board / HexBoard',
+            x: 820, y: 40, w: 720, h: 525, cls: ''
+          }
+        ],
+        nodes: [
+          // === AGGREGATE 1: GameEngine ===
+          {
+            id: 'GameEngine', x: 75, y: 80, w: 270, kind: 'agg',
+            title: 'GameEngine<TCell, TMove, TState>',
+            stereo: 'Aggregate Root', pattern: 'Template Method',
+            mini: 'start() · applyMove() · undo() · redo()',
+            path: 'src/domain/engine/game-engine.ts',
+            patterns: ['Aggregate Root (DDD)', 'Template Method (GoF)', 'Strategy (GoF)'],
+            summary: 'Orquestador genérico de la partida. Ejecuta las 5 fases del turno de forma atómica sin conocer ninguna variante concreta.',
+            invariants: [
+              'No permite operar antes de start(initialState).',
+              'Rechaza movimientos si el juego ya terminó o si rules.isValidMove() es false.',
+              'Si ocurre un error a mitad del turno, restaura RandomSnapshot y preserva estado e historial.',
+              'Undo/Redo restauran RandomSnapshot (antitrampas).'
+            ],
+            methods: ['start(initialState)', 'applyMove(move): MoveOutcome', 'undo()', 'redo()', 'getState()', 'canUndo() / canRedo()']
+          },
+          {
+            id: 'MoveHistory', x: 440, y: 80, w: 285, kind: 'entity',
+            title: 'MoveHistory<TMove, TState>',
+            stereo: 'Entity interna', pattern: 'Caretaker',
+            mini: 'undoStack · redoStack · record() · popUndo()',
+            path: 'src/domain/engine/move-history.ts',
+            patterns: ['Entity interna del Agregado', 'Caretaker · Memento (GoF)'],
+            summary: 'Administra las pilas de Undo y Redo bajo la política UndoLimit.',
+            invariants: [
+              'record() siempre limpia redoStack.',
+              'Descarta la entrada más vieja si supera UndoLimit.',
+              'popUndo() y popRedo() transfieren registros simétricamente.'
+            ],
+            methods: ['record(entry)', 'popUndo()', 'popRedo()', 'clear()', 'canUndo() / canRedo()']
+          },
+          {
+            id: 'MoveOutcome', x: 75, y: 255, w: 240, kind: 'vo',
+            title: 'MoveOutcome<TState>',
+            stereo: 'Value Object', pattern: 'Resultado',
+            mini: 'succeeded() · rejected() · scoreResult?',
+            path: 'src/domain/engine/move-outcome.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Resultado inmutable de aplicar, deshacer o rehacer un movimiento.',
+            invariants: ['En éxito failureReason es undefined.', 'En rechazo siempre trae MoveFailureReason y events=[].'],
+            methods: ['succeeded(state, events, scoreResult?)', 'rejected(state, failureReason)']
+          },
+          {
+            id: 'MoveFailureReason', x: 75, y: 420, w: 240, kind: 'vo',
+            title: 'MoveFailureReason',
+            stereo: 'Value Object', pattern: 'Rechazo',
+            mini: 'invalidMove() · gameAlreadyFinished()',
+            path: 'src/domain/engine/move-failure-reason.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Motivo semántico no vacío por el cual se rechazó una acción.',
+            invariants: ['Mensaje nunca vacío ni solo espacios.', 'Inmutable con Object.freeze + equals().'],
+            methods: ['invalidMove()', 'gameAlreadyFinished()', 'nothingToUndo()', 'nothingToRedo()']
+          },
+          {
+            id: 'MoveRecord', x: 370, y: 255, w: 185, kind: 'vo',
+            title: 'MoveRecord',
+            stereo: 'Value Object', pattern: 'Memento',
+            mini: 'beforeState · afterState',
+            path: 'src/domain/engine/move-record.ts',
+            patterns: ['Value Object (DDD)', 'Command + Memento (GoF)'],
+            summary: 'Foto inmutable de un turno con estados y fotos del PRNG antes y después.',
+            invariants: ['Congela sus campos y la lista de eventos.'],
+            methods: ['MoveRecord.create(params)']
+          },
+          {
+            id: 'UndoLimit', x: 585, y: 255, w: 145, kind: 'vo',
+            title: 'UndoLimit',
+            stereo: 'Value Object', pattern: 'Política',
+            mini: 'unlimited · 1 · 0',
+            path: 'src/domain/engine/undo-limit.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Capacidad máxima de pasos para deshacer.',
+            invariants: ['Solo enteros >= 0 o Infinity.', 'Inmutable + equals().'],
+            methods: ['unlimited()', 'singleMove()', 'disabled()', 'of(n)']
+          },
+          {
+            id: 'RandomSnapshot', x: 370, y: 420, w: 215, kind: 'vo',
+            title: 'RandomSnapshot',
+            stereo: 'Value Object', pattern: 'PRNG Memento',
+            mini: 'value: int · equals()',
+            path: 'src/domain/engine/random-snapshot.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Estado entero capturado del generador determinista para restaurarlo en Undo/Redo.',
+            invariants: ['Solo acepta enteros finitos (rechaza NaN/Infinity/decimales).'],
+            methods: ['RandomSnapshot.of(value)', 'equals()']
+          },
+
+          // === AGGREGATE 2: Board / HexBoard ===
+          {
+            id: 'Board', x: 855, y: 80, w: 270, kind: 'agg',
+            title: 'IBoard & Board<TCell, TCoord, TDir>',
+            stereo: 'Aggregate Root + DIP', pattern: 'Factory Method',
+            mini: 'Posee 1..N BoardCell · setCell() · clearCell()',
+            path: 'src/domain/board/board.ts',
+            patterns: ['Aggregate Root (DDD)', 'IBoard (DIP)', 'Factory Method (GoF)'],
+            summary: 'Tablero genérico e inmutable implementando IBoard. Administra 1..N BoardCell<TCell, TCoord> con estado libre/ocupado sin acoplarse a hexágonos.',
+            invariants: [
+              'Cada coordenada de IBoardShape tiene un BoardCell con ICellState válido.',
+              'occupiedCount + emptyCount === cellCount.',
+              'Inmutable (Object.freeze); createNext() preserva la subclase.'
+            ],
+            methods: ['getBoardCell(coord)', 'setCell(coord, TCell)', 'clearCell(coord)', 'getCell(coord): TCell?', 'getOccupiedCells()', 'getLine()']
+          },
+          {
+            id: 'HexBoard', x: 1245, y: 80, w: 260, kind: 'agg',
+            title: 'HexBoard<TCell>',
+            stereo: 'Especialización Hex', pattern: 'extends Board',
+            mini: 'getLinesOnAxis(Q / R / S)',
+            path: 'src/domain/board/hex-board.ts',
+            patterns: ['Especialización de Aggregate Root'],
+            summary: 'Hereda 100% de Board y solo añade extracción de líneas paralelas en los 3 ejes hexagonales.',
+            invariants: ['Usa HexTopology por defecto.', 'Cero duplicación de invariantes del tablero.'],
+            methods: ['getLinesOnAxis(HexAxis)', '(hereda todo de Board)']
+          },
+          {
+            id: 'BoardCellEntry', x: 855, y: 255, w: 270, kind: 'entity',
+            title: 'BoardCell<TCell> + ICellState',
+            stereo: 'GoF State (1..N casillas)', pattern: 'Empty / Occupied',
+            mini: 'EmptyCellState ↔ OccupiedCellState(TCell)',
+            path: 'src/domain/board/board-cell.ts',
+            patterns: ['GoF State (ICellState)', 'EmptyCellState', 'OccupiedCellState'],
+            summary: 'Cada casilla del tablero une su dirección (coord: ICoord) con su estado (ICellState: EmptyCellState u OccupiedCellState(TCell)). Extensible a BlockedCellState sin if en Board.',
+            invariants: [
+              'Transiciones place()/clear() delegadas en ICellState.',
+              'Inmutable (Object.freeze); clear() en EmptyCellState es no-op.'
+            ],
+            methods: ['BoardCell.empty(coord)', 'BoardCell.occupied(coord, TCell)', 'isEmpty()', 'isOccupied()', 'place(TCell)', 'clear()']
+          },
+          {
+            id: 'BoardShape', x: 1245, y: 255, w: 260, kind: 'vo',
+            title: 'IBoardShape & BoardShape',
+            stereo: 'Value Object (Molde)', pattern: 'Forma Lógica',
+            mini: 'Lista de posiciones válidas (19 / 61 / figura)',
+            path: 'src/domain/topology/board-shape.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Es el molde/contorno del tablero: define QUÉ coordenadas existen, sin guardar contenido. Base para agregación 1:1 con la futura forma visual.',
+            invariants: ['Radio entero >= 0; figura arbitraria nunca vacía.', 'Cero píxeles ni pantalla.'],
+            methods: ['hexagonal(radius)', 'fromCoords(coords)', 'contains(coord)', 'allCoords()']
+          },
+          {
+            id: 'HexCoord', x: 1050, y: 425, w: 270, kind: 'vo',
+            title: 'ICoord & HexCoord',
+            stereo: 'Value Object (Posición)', pattern: 'Bounded Generic',
+            mini: 'Dirección de la casilla: (q, r, s) · key',
+            path: 'src/domain/topology/hex-coord.ts',
+            patterns: ['Value Object (DDD)', 'Bounded Generic C-003'],
+            summary: 'Es solo la DIRECCIÓN/POSICIÓN de una casilla (no su contenido). HexCoord usa ejes axiales (q, r); un futuro TriangleCoord implementaría ICoord igual.',
+            invariants: ['q y r enteros.', 'Normaliza -0 en s.', 'Inmutable con Object.freeze.'],
+            methods: ['key', 'equals()', 'add()', 'subtract()', 'scale()']
+          },
+
+          // === BUILDERS & GEOMETRY FACTORIES (Right Column) ===
+          {
+            id: 'BoardBuilder', x: 1620, y: 80, w: 280, kind: 'factory',
+            title: 'BoardBuilder / HexBoardBuilder',
+            stereo: 'Builder', pattern: 'GoF Builder',
+            mini: 'fromFactory() · withRegularShape() · build()',
+            path: 'src/domain/board/board-builder.ts',
+            patterns: ['Builder (GoF)'],
+            summary: 'Construye tableros paso a paso delegando figuras y topología a IGridGeometryFactory.',
+            invariants: ['Exige shape y topology antes de build().', 'Valida celdas dentro de la forma.'],
+            methods: ['fromFactory(factory)', 'withRegularShape(r)', 'withCustomShape(coords)', 'withCell()', 'build()']
+          },
+          {
+            id: 'IGridGeometryFactory', x: 1620, y: 260, w: 280, kind: 'factory',
+            title: 'IGridGeometryFactory & HexGeometryFactory',
+            stereo: 'Abstract Factory', pattern: 'GoF Abstract Factory',
+            mini: 'createTopology() · createRegularShape()',
+            path: 'src/domain/topology/igrid-geometry-factory.ts',
+            patterns: ['Abstract Factory (GoF)'],
+            summary: 'Crea familias coherentes de geometría (forma + topología). Cambiar hexágonos por triángulos es intercambiar esta fábrica.',
+            invariants: ['Impide mezclar forma y topología incompatibles.'],
+            methods: ['createTopology()', 'createRegularShape(r)', 'createCustomShape(coords)']
+          },
+          {
+            id: 'HexTopology', x: 1620, y: 435, w: 280, kind: 'port',
+            title: 'ITopology & HexTopology',
+            stereo: 'Strategy (Geometría)', pattern: 'GoF Strategy',
+            mini: 'getNeighbors() · getDistance() · rotate()',
+            path: 'src/domain/topology/hex-topology.ts',
+            patterns: ['Strategy (GoF)'],
+            summary: 'Estrategia intercambiable de cálculos espaciales para cualquier topología (hexagonal, triangular, cuadrada).',
+            invariants: ['Puro, determinista y sin estado mutable.'],
+            methods: ['getNeighbors()', 'getNeighbor()', 'getDistance()', 'areNeighbors()', 'getLine()', 'rotate()']
+          },
+
+          // === BOTTOM ROW: STRATEGIES, ITERATORS & VARIANT FACTORY ===
+          {
+            id: 'IGameRules', x: 40, y: 690, w: 260, kind: 'port',
+            title: 'IGameRules<TCell, TMove, TState>',
+            stereo: 'Strategy', pattern: 'GoF Strategy',
+            mini: 'isValidMove() · applyMove() · resolve() · evaluateStatus()',
+            path: 'src/domain/rules/igame-rules.ts',
+            patterns: ['Strategy (GoF)'],
+            summary: 'Reglas polimórficas de cada variante (Lines, Fit, Sort, Merge).',
+            invariants: ['Retorna siempre nuevos snapshots inmutables de TState.'],
+            methods: ['isValidMove()', 'applyMove()', 'resolve()', 'evaluateStatus()', 'hasValidMoves()']
+          },
+          {
+            id: 'IScoringPolicy', x: 345, y: 690, w: 245, kind: 'port',
+            title: 'IScoringPolicy<TState>',
+            stereo: 'Strategy', pattern: 'GoF Strategy',
+            mini: 'calculateTurnScore(ctx) → ScoreResult',
+            path: 'src/domain/rules/iscoring-policy.ts',
+            patterns: ['Strategy (GoF)'],
+            summary: 'Calcula puntos, combos, multiplicadores y desglose de manera pura.',
+            invariants: ['Función pura sobre TurnScoreContext.'],
+            methods: ['calculateTurnScore(context): ScoreResult']
+          },
+          {
+            id: 'SeededRandom', x: 635, y: 690, w: 255, kind: 'port',
+            title: 'IRandom & SeededRandom',
+            stereo: 'Strategy (PRNG)', pattern: 'Mulberry32',
+            mini: 'nextInt() · snapshot() · restore()',
+            path: 'src/domain/random/seeded-random.ts',
+            patterns: ['Strategy (GoF)', 'Memento Originator'],
+            summary: 'Estrategia de generación pseudoaleatoria determinista de 32 bits sin dependencias.',
+            invariants: ['Reproducible con la misma semilla (NFR-001).', 'Soporta snapshot()/restore().'],
+            methods: ['nextDouble()', 'nextIndex(b)', 'nextInt(min,max)', 'snapshot()', 'restore(state)']
+          },
+          {
+            id: 'IPieceSource', x: 945, y: 690, w: 265, kind: 'port',
+            title: 'IPieceSource & takeBatch',
+            stereo: 'Iterator / Strategy', pattern: 'GoF Iterator',
+            mini: 'RandomPieceSource · PredefinedPieceSource',
+            path: 'src/domain/pieces/ipiece-source.ts',
+            patterns: ['Iterator (GoF)', 'Strategy (GoF)'],
+            summary: 'Dispensador mínimo de piezas (hasNext, next) + función pura takeBatch separada por SRP/ISP.',
+            invariants: ['Lanza error si next() se llama estando agotado.'],
+            methods: ['hasNext()', 'next()', 'takeBatch(source, count)']
+          },
+          {
+            id: 'IGameVariantFactory', x: 1275, y: 690, w: 275, kind: 'factory',
+            title: 'IGameVariantFactory',
+            stereo: 'Abstract Factory', pattern: 'GoF Abstract Factory',
+            mini: 'Crea la familia completa de una variante',
+            path: 'src/domain/rules/igame-variant-factory.ts',
+            patterns: ['Abstract Factory (GoF · C-006)'],
+            summary: 'Enchufe único para agregar las 4 variantes (o una 5ª) sin tocar GameEngine ni Board.',
+            invariants: ['Entrega forma, topología, reglas, puntaje, piezas, UndoLimit y ProgressModel coherentes.'],
+            methods: ['createBoardShape()', 'createTopology()', 'createRules()', 'createScoringPolicy()', 'createPieceSource()', 'createUndoLimit()', 'createProgressModel()']
+          },
+          {
+            id: 'IProgressAndMerge', x: 1620, y: 690, w: 280, kind: 'port',
+            title: 'IProgressModel & IMergeable<T>',
+            stereo: 'Strategy / Capability', pattern: 'Bounded Generic',
+            mini: 'extractScore() · canMergeWith() · tryMerge()',
+            path: 'src/domain/rules/imergeable.ts',
+            patterns: ['Strategy (GoF)', 'Bounded Generic C-003'],
+            summary: 'IProgressModel extrae progreso por variante; IMergeable<T> habilita fusiones genéricas acotadas.',
+            invariants: ['Sin condicionales por variante.'],
+            methods: ['extractScore()', 'isGoalCompleted()', 'calculateStars()', 'canMergeWith()', 'mergeWith()']
+          },
+          {
+            id: 'TurnExecutionService', x: 120, y: 920, w: 340, kind: 'service',
+            title: 'TurnExecutionService<TCell, TMove, TState>',
+            stereo: 'Domain Service (1 método)', pattern: 'execute()',
+            mini: 'Coordina TState/Board + IGameRules + IScoringPolicy',
+            path: 'src/domain/services/turn-execution.service.ts',
+            patterns: ['Domain Service (DDD · 1 método público)'],
+            summary: 'Servicio de dominio puro sin estado que ejecuta las 4 fases de transformación del turno (Apply → Resolve → Score → Evaluate) coordinando Board, IGameRules e IScoringPolicy.',
+            invariants: ['Exactamente 1 método público: execute(beforeState, move).', 'Retorna estado congelado e inmutable.'],
+            methods: ['execute(beforeState, move): TurnExecutionResult']
+          },
+          {
+            id: 'PiecePlacementValidationService', x: 640, y: 920, w: 380, kind: 'service',
+            title: 'PiecePlacementValidationService<TCell, TCoord, TDir>',
+            stereo: 'Domain Service (1 método)', pattern: 'execute()',
+            mini: 'Coordina IBoard + IBoardShape + ICellState (hex o triángulo)',
+            path: 'src/domain/services/piece-placement-validation.service.ts',
+            patterns: ['Domain Service (DDD · 1 método público)'],
+            summary: 'Servicio de dominio agnóstico a la geometría que valida si todas las coordenadas de una pieza caben en IBoard en estado EmptyCellState sin duplicados ni solapes.',
+            invariants: ['Exactamente 1 método público: execute(board, targetCoords).', 'Compartido por Lines, Fit y Sort; funciona en hexágonos o triángulos.'],
+            methods: ['execute(board, targetCoords): boolean']
+          }
+        ],
+        edges: [
+          // Inside Aggregate 1 (clean orthogonal connections, zero crossings)
+          { from: 'GameEngine', to: 'MoveHistory', fromSide: 'right', toSide: 'left', label: 'posee', style: 'comp' },
+          { from: 'GameEngine', to: 'MoveOutcome', fromSide: 'bottom', toSide: 'top', fromOff: -15, toOff: 0, label: 'retorna', style: 'dashed' },
+          { from: 'MoveOutcome', to: 'MoveFailureReason', fromSide: 'bottom', toSide: 'top', label: 'motivo', style: 'solid' },
+          { from: 'MoveHistory', to: 'MoveRecord', fromSide: 'bottom', toSide: 'top', fromOff: -55, toOff: 0, label: 'pilas', style: 'comp' },
+          { from: 'MoveHistory', to: 'UndoLimit', fromSide: 'bottom', toSide: 'top', fromOff: 75, toOff: 0, label: 'límite', style: 'solid' },
+          { from: 'MoveRecord', to: 'RandomSnapshot', fromSide: 'bottom', toSide: 'top', label: 'captura', style: 'solid' },
+
+          // Inside Aggregate 2 (crystal clear: Board -> Cells + Shape -> Coords)
+          { from: 'HexBoard', to: 'Board', fromSide: 'left', toSide: 'right', label: 'extiende', style: 'inherit' },
+          { from: 'Board', to: 'BoardCellEntry', fromSide: 'bottom', toSide: 'top', label: '0..N celdas', style: 'comp' },
+          { from: 'Board', to: 'BoardShape', fromSide: 'right', toSide: 'top', via: [[1185, 160], [1185, 222], [1375, 222]], label: '1 molde', style: 'solid' },
+          { from: 'BoardCellEntry', to: 'HexCoord', fromSide: 'bottom', toSide: 'left', via: [[990, 472]], label: 'posición', style: 'solid' },
+          { from: 'BoardShape', to: 'HexCoord', fromSide: 'bottom', toSide: 'right', via: [[1375, 472]], label: '1..N coords', style: 'solid' },
+
+          // Builder & Geometry Factory (right side corridor)
+          { from: 'BoardBuilder', to: 'HexBoard', fromSide: 'left', toSide: 'right', label: 'construye', style: 'dashed' },
+          { from: 'BoardBuilder', to: 'IGridGeometryFactory', fromSide: 'bottom', toSide: 'top', label: 'delega', style: 'solid' },
+          { from: 'IGridGeometryFactory', to: 'BoardShape', fromSide: 'left', toSide: 'right', label: 'crea figura', style: 'dashed' },
+          { from: 'IGridGeometryFactory', to: 'HexTopology', fromSide: 'bottom', toSide: 'top', label: 'crea', style: 'dashed' },
+
+          // Corridor y=625 connecting GameEngine to bottom strategies cleanly
+          { from: 'GameEngine', to: 'IGameRules', fromSide: 'left', toSide: 'top', via: [[22, 130], [22, 625], [170, 625]], label: 'estrategia', style: 'solid' },
+          { from: 'GameEngine', to: 'IScoringPolicy', fromSide: 'bottom', toSide: 'top', fromOff: 120, via: [[330, 625], [467, 625]], label: 'puntaje', style: 'solid' },
+          { from: 'GameEngine', to: 'SeededRandom', fromSide: 'right', toSide: 'top', fromOff: 28, via: [[788, 158], [788, 625], [762, 625]], label: 'snapshot', style: 'solid' },
+          { from: 'IPieceSource', to: 'SeededRandom', fromSide: 'left', toSide: 'right', label: 'consume', style: 'solid' },
+          { from: 'IGameVariantFactory', to: 'IProgressAndMerge', fromSide: 'right', toSide: 'left', label: 'crea', style: 'dashed' },
+          { from: 'IGameVariantFactory', to: 'IPieceSource', fromSide: 'left', toSide: 'right', label: 'crea', style: 'dashed' },
+          { from: 'IGameVariantFactory', to: 'IGameRules', fromSide: 'bottom', toSide: 'bottom', via: [[1412, 855], [170, 855]], label: 'crea familia (reglas + puntaje)', style: 'dashed' },
+          { from: 'TurnExecutionService', to: 'IGameRules', fromSide: 'top', toSide: 'bottom', fromOff: -60, via: [[230, 888], [130, 888]], label: 'coordina', style: 'solid' },
+          { from: 'TurnExecutionService', to: 'IScoringPolicy', fromSide: 'top', toSide: 'bottom', fromOff: 80, via: [[370, 888], [467, 888]], label: 'puntúa', style: 'solid' },
+          { from: 'PiecePlacementValidationService', to: 'Board', fromSide: 'right', toSide: 'bottom', via: [[1080, 975], [1080, 610], [890, 610]], label: 'valida sobre IBoard', style: 'solid' }
+        ]
+      },
+
+      /* ==================== TAB 2: APLICACIÓN, PUERTOS Y PROGRESO ==================== */
+      application: {
+        width: 1580,
+        height: 820,
+        boundaries: [
+          {
+            label: 'Value Objects de Progreso (inmutables)',
+            x: 840, y: 380, w: 690, h: 325, cls: 'b-progress'
+          }
+        ],
+        nodes: [
+          {
+            id: 'IUseCase', x: 350, y: 40, w: 300, kind: 'port',
+            title: 'IUseCase<TRequest, TResponse>',
+            stereo: 'Input Port', pattern: 'ISP (1 método)',
+            mini: 'execute(request): Promise<TResponse>',
+            path: 'src/application/ports/IUseCase.ts',
+            patterns: ['Input Port (Clean Arch)', 'ISP'],
+            summary: 'Contrato único que implementan los 4 Casos de Uso y los 4 Aspectos AOP para poder envolverse en cadena.',
+            invariants: ['1 solo método (ISP).'],
+            methods: ['execute(request): Promise<TResponse>']
+          },
+          {
+            id: 'StartGameUC', x: 40, y: 215, w: 230, kind: 'service',
+            title: 'StartGameUseCase',
+            stereo: 'Application Service', pattern: 'UC-001',
+            mini: 'Valida PLAYING e inicia GameEngine',
+            path: 'src/application/use-cases/start-game.use-case.ts',
+            patterns: ['Application Service', 'Use Case UC-001'],
+            summary: 'Inicia una partida reproducible sobre GameEngine validando que el estado inicial esté activo.',
+            invariants: ['Rechaza iniciar si status !== PLAYING (UC-001 E1).'],
+            methods: ['execute({ initialState })']
+          },
+          {
+            id: 'ApplyMoveUC', x: 305, y: 215, w: 230, kind: 'service',
+            title: 'ApplyMoveUseCase',
+            stereo: 'Application Service', pattern: 'UC-002',
+            mini: 'Aplica 1 movimiento → MoveOutcome',
+            path: 'src/application/use-cases/apply-move.use-case.ts',
+            patterns: ['Application Service', 'Use Case UC-002'],
+            summary: 'Aplica un movimiento del jugador sobre el motor genérico sin ramas por variante.',
+            invariants: ['Cero condicionales de variante; propaga errores sin estado parcial.'],
+            methods: ['execute({ move })']
+          },
+          {
+            id: 'UndoRedoUC', x: 570, y: 215, w: 230, kind: 'service',
+            title: 'UndoRedoUseCase',
+            stereo: 'Application Service', pattern: 'UC-003',
+            mini: 'Ejecuta UNDO/REDO + canUndo/canRedo',
+            path: 'src/application/use-cases/undo-redo.use-case.ts',
+            patterns: ['Application Service', 'Use Case UC-003'],
+            summary: 'Navega el historial según HistoryDirection y devuelve outcome + canUndo/canRedo.',
+            invariants: ['Delega límites y restauración PRNG en GameEngine.'],
+            methods: ['execute({ direction })']
+          },
+          {
+            id: 'RecordProgressUC', x: 890, y: 215, w: 270, kind: 'service',
+            title: 'RecordProgressUseCase',
+            stereo: 'Application Service', pattern: 'UC-004',
+            mini: 'Actualiza HighScore/estrellas y persiste',
+            path: 'src/application/use-cases/record-progress.use-case.ts',
+            patterns: ['Application Service', 'Use Case UC-004', 'DIP'],
+            summary: 'Compara el resultado terminal contra IProgressRepository y guarda solo si mejora el progreso.',
+            invariants: [
+              'Rechaza grabar si status === PLAYING.',
+              'Una derrota nunca marca el nivel como completado (BR-004-3).',
+              'Si falla el repositorio, conserva el resultado y devuelve persistenceError (E1).'
+            ],
+            methods: ['execute({ variantId, status, score, level?, stars? })']
+          },
+          {
+            id: 'IProgressRepository', x: 1275, y: 215, w: 255, kind: 'port',
+            title: 'IProgressRepository',
+            stereo: 'Output Port', pattern: 'DIP / Repository',
+            mini: 'findByVariant() · save()',
+            path: 'src/application/ports/IProgressRepository.ts',
+            patterns: ['Output Port (Clean Arch)', 'Repository', 'DIP'],
+            summary: 'Puerto de persistencia basado en intención (nunca acoplado a AsyncStorage ni HTTP).',
+            invariants: ['2 métodos (ISP <= 6).'],
+            methods: ['findByVariant(variantId)', 'save(progress)']
+          },
+          {
+            id: 'GameEngineRef', x: 195, y: 455, w: 300, kind: 'ext', external: true,
+            title: 'GameEngine (Capa 1 · Dominio)',
+            stereo: 'Aggregate Root externo', pattern: 'src/domain/engine',
+            mini: 'start() · applyMove() · undo() · redo()',
+            path: 'src/domain/engine/game-engine.ts',
+            patterns: ['Aggregate Root (DDD)'],
+            summary: 'Aggregate Root del dominio orquestado por UC-001, UC-002 y UC-003.',
+            invariants: ['Vive en Capa 1; nunca conoce a la Capa 2 (Application).'],
+            methods: ['start()', 'applyMove()', 'undo()', 'redo()']
+          },
+          {
+            id: 'HistoryDirection', x: 585, y: 455, w: 205, kind: 'vo',
+            title: 'HistoryDirection',
+            stereo: 'Value Object / Enum', pattern: 'UC-003',
+            mini: 'UNDO | REDO',
+            path: 'src/application/value-objects/history-direction.ts',
+            patterns: ['Value Object'],
+            summary: 'Expresa la dirección de navegación del historial de movimientos.',
+            invariants: ['Solo admite UNDO o REDO.'],
+            methods: ['HistoryDirection.UNDO', 'HistoryDirection.REDO']
+          },
+          {
+            id: 'GameProgress', x: 875, y: 465, w: 250, kind: 'vo',
+            title: 'GameProgress',
+            stereo: 'Value Object', pattern: 'Monotónico',
+            mini: 'withHighScore() · withCompletedLevel()',
+            path: 'src/application/value-objects/game-progress.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Progreso acumulado por variante: mejor puntaje, niveles completados y mejores estrellas.',
+            invariants: ['HighScore y StarRating nunca decrecen.', 'Niveles completados únicos y ordenados.'],
+            methods: ['initial(variantId)', 'withHighScore()', 'withCompletedLevel()', 'starsFor()', 'hasCompleted()']
+          },
+          {
+            id: 'VariantId', x: 1200, y: 415, w: 145, kind: 'vo',
+            title: 'VariantId',
+            stereo: 'Value Object', pattern: 'No vacío',
+            mini: 'of(string)',
+            path: 'src/application/value-objects/variant-id.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Identificador de variante validado y congelado.',
+            invariants: ['No vacío ni solo espacios.'],
+            methods: ['VariantId.of(v)', 'equals()']
+          },
+          {
+            id: 'HighScore', x: 1365, y: 415, w: 145, kind: 'vo',
+            title: 'HighScore',
+            stereo: 'Value Object', pattern: '>= 0',
+            mini: 'zero() · of(n)',
+            path: 'src/application/value-objects/high-score.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Puntaje récord entero no negativo.',
+            invariants: ['Entero >= 0.'],
+            methods: ['zero()', 'of(n)', 'isGreaterThan()']
+          },
+          {
+            id: 'StarRating', x: 1200, y: 555, w: 145, kind: 'vo',
+            title: 'StarRating',
+            stereo: 'Value Object', pattern: '0..3',
+            mini: 'zero() · of(0..3)',
+            path: 'src/application/value-objects/star-rating.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Calificación de estrellas de un nivel completado.',
+            invariants: ['Entero en [0, 3].'],
+            methods: ['zero()', 'of(n)', 'isBetterThan()']
+          },
+          {
+            id: 'LevelIndex', x: 1365, y: 555, w: 145, kind: 'vo',
+            title: 'LevelIndex',
+            stereo: 'Value Object', pattern: '>= 1',
+            mini: 'of(n >= 1)',
+            path: 'src/application/value-objects/level-index.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Número de nivel 1-based positivo.',
+            invariants: ['Entero >= 1.'],
+            methods: ['LevelIndex.of(n)', 'equals()']
+          }
+        ],
+        edges: [
+          { from: 'StartGameUC', to: 'IUseCase', fromSide: 'top', toSide: 'bottom', via: [[155, 165], [440, 165]], label: 'implementa', style: 'dashed' },
+          { from: 'ApplyMoveUC', to: 'IUseCase', fromSide: 'top', toSide: 'bottom', via: [[420, 165], [480, 165]], style: 'dashed' },
+          { from: 'UndoRedoUC', to: 'IUseCase', fromSide: 'top', toSide: 'bottom', via: [[685, 165], [520, 165]], style: 'dashed' },
+          { from: 'RecordProgressUC', to: 'IUseCase', fromSide: 'top', toSide: 'bottom', via: [[1025, 165], [560, 165]], label: 'implementa', style: 'dashed' },
+
+          { from: 'StartGameUC', to: 'GameEngineRef', fromSide: 'bottom', toSide: 'top', via: [[155, 385], [270, 385]], label: 'start()', style: 'solid' },
+          { from: 'ApplyMoveUC', to: 'GameEngineRef', fromSide: 'bottom', toSide: 'top', via: [[420, 385], [345, 385]], label: 'applyMove()', style: 'solid' },
+          { from: 'UndoRedoUC', to: 'GameEngineRef', fromSide: 'bottom', toSide: 'top', fromOff: -45, via: [[640, 385], [420, 385]], label: 'undo/redo', style: 'solid' },
+          { from: 'UndoRedoUC', to: 'HistoryDirection', fromSide: 'bottom', toSide: 'top', fromOff: 45, label: 'recibe', style: 'solid' },
+
+          { from: 'RecordProgressUC', to: 'IProgressRepository', fromSide: 'right', toSide: 'left', label: 'persiste', style: 'solid' },
+          { from: 'RecordProgressUC', to: 'GameProgress', fromSide: 'bottom', toSide: 'top', label: 'actualiza', style: 'solid' },
+
+          { from: 'GameProgress', to: 'VariantId', fromSide: 'right', toSide: 'left', via: [[1162, 505], [1162, 460]], label: 'VOs', style: 'comp' },
+          { from: 'GameProgress', to: 'StarRating', fromSide: 'right', toSide: 'left', via: [[1162, 535], [1162, 600]], style: 'comp' },
+          { from: 'VariantId', to: 'HighScore', fromSide: 'right', toSide: 'left', style: 'dashed' },
+          { from: 'StarRating', to: 'LevelIndex', fromSide: 'right', toSide: 'left', style: 'dashed' }
+        ]
+      },
+
+      /* ==================== TAB 3: ASPECTOS AOP ==================== */
+      aspects: {
+        width: 1580,
+        height: 700,
+        boundaries: [
+          {
+            label: 'Pipeline AOP (GoF Decorator sin librerías · C-007)',
+            x: 40, y: 175, w: 1495, h: 195, cls: 'b-aop'
+          }
+        ],
+        nodes: [
+          {
+            id: 'IUseCaseAOP', x: 625, y: 35, w: 310, kind: 'port',
+            title: 'IUseCase<TRequest, TResponse>',
+            stereo: 'Contrato Común', pattern: 'Component (GoF)',
+            mini: 'Todos los decoradores implementan IUseCase',
+            path: 'src/application/ports/IUseCase.ts',
+            patterns: ['Decorator Component (GoF)'],
+            summary: 'Permite apilar cualquier combinación de aspectos alrededor de cualquier Caso de Uso.',
+            invariants: ['1 método: execute(request).'],
+            methods: ['execute(request)']
+          },
+          {
+            id: 'ErrDec', x: 75, y: 215, w: 250, kind: 'aop',
+            title: 'ErrorHandlingUseCaseDecorator',
+            stereo: 'AOP Decorator #1', pattern: 'Red de seguridad',
+            mini: 'Intercepta fallos · reporta · onError?',
+            path: 'src/application/aspects/error-handling-use-case.decorator.ts',
+            patterns: ['Decorator (GoF)', 'AOP sin librerías'],
+            summary: 'Reporta excepciones no controladas en IErrorReporterPort y opcionalmente aplica recuperación onError.',
+            invariants: ['Separado de Logging (SRP).', 'Relanza si no hay fallback.'],
+            methods: ['execute(request)']
+          },
+          {
+            id: 'LogDec', x: 380, y: 215, w: 250, kind: 'aop',
+            title: 'LoggingUseCaseDecorator',
+            stereo: 'AOP Decorator #2', pattern: 'Bitácora',
+            mini: 'started · completed · failed',
+            path: 'src/application/aspects/logging-use-case.decorator.ts',
+            patterns: ['Decorator (GoF)', 'AOP sin librerías'],
+            summary: 'Emite trazabilidad de inicio, fin y fallo vía ILoggerPort sin usar console.',
+            invariants: ['Nunca modifica el resultado ni traga excepciones.'],
+            methods: ['execute(request)']
+          },
+          {
+            id: 'TimeDec', x: 685, y: 215, w: 250, kind: 'aop',
+            title: 'TimingUseCaseDecorator',
+            stereo: 'AOP Decorator #3', pattern: 'Métrica tiempo',
+            mini: 'try/finally · duration=Xms',
+            path: 'src/application/aspects/timing-use-case.decorator.ts',
+            patterns: ['Decorator (GoF)', 'AOP sin librerías'],
+            summary: 'Mide milisegundos con IClockPort (sin Date.now()) y registra duración en éxito y error.',
+            invariants: ['Ajusta desfases negativos de reloj a 0ms.'],
+            methods: ['execute(request)']
+          },
+          {
+            id: 'SaveDec', x: 990, y: 215, w: 245, kind: 'aop',
+            title: 'AutoSaveUseCaseDecorator',
+            stereo: 'AOP Decorator #4', pattern: 'Auto-guardado',
+            mini: 'Guarda snapshot solo si hay éxito',
+            path: 'src/application/aspects/auto-save-use-case.decorator.ts',
+            patterns: ['Decorator (GoF)', 'AOP sin librerías'],
+            summary: 'Persiste el snapshot automáticamente en IGameSessionStore tras un caso de uso exitoso.',
+            invariants: ['Nunca guarda si falla o si el movimiento fue rechazado.'],
+            methods: ['execute(request)']
+          },
+          {
+            id: 'TargetUC', x: 1295, y: 215, w: 205, kind: 'ext', external: true,
+            title: 'Caso de Uso Real',
+            stereo: 'ApplyMove / UndoRedo / ...', pattern: 'Target',
+            mini: 'Lógica pura sin logs ni try/catch',
+            path: 'src/application/use-cases/apply-move.use-case.ts',
+            patterns: ['Application Service'],
+            summary: 'Cualquier caso de uso genérico (UC-001 a UC-004), limpio de código transversal.',
+            invariants: ['Desconoce qué aspectos lo envuelven.'],
+            methods: ['execute(request)']
+          },
+          {
+            id: 'IErrorReporterPort', x: 75, y: 475, w: 250, kind: 'port',
+            title: 'IErrorReporterPort',
+            stereo: 'Output Port (DIP)', pattern: '1 método (ISP)',
+            mini: 'report(operation, message)',
+            path: 'src/application/ports/IErrorReporterPort.ts',
+            patterns: ['Output Port', 'DIP', 'ISP'],
+            summary: 'Canal desacoplado de reporte de errores (Crashlytics, Sentry, alertas).',
+            invariants: ['1 método; sin detalles de librería.'],
+            methods: ['report(operation, message)']
+          },
+          {
+            id: 'ILoggerPort', x: 380, y: 475, w: 250, kind: 'port',
+            title: 'ILoggerPort',
+            stereo: 'Output Port (DIP)', pattern: '2 métodos (ISP)',
+            mini: 'info(op, msg) · error(op, msg)',
+            path: 'src/application/ports/ILoggerPort.ts',
+            patterns: ['Output Port', 'DIP', 'ISP'],
+            summary: 'Puerto de logging estructurado que reemplaza console.log en capas internas.',
+            invariants: ['2 métodos; cero console.'],
+            methods: ['info(op, msg)', 'error(op, msg)']
+          },
+          {
+            id: 'IClockPort', x: 685, y: 475, w: 250, kind: 'port',
+            title: 'IClockPort',
+            stereo: 'Output Port (DIP)', pattern: '1 método (ISP)',
+            mini: 'nowMillis(): number',
+            path: 'src/application/ports/IClockPort.ts',
+            patterns: ['Output Port', 'DIP', 'ISP'],
+            summary: 'Reloj inyectable que reemplaza Date.now() para tests 100% deterministas.',
+            invariants: ['1 método; FakeClock en tests.'],
+            methods: ['nowMillis()']
+          },
+          {
+            id: 'IGameSessionStore', x: 990, y: 475, w: 245, kind: 'port',
+            title: 'IGameSessionStore<TState>',
+            stereo: 'Output Port (DIP)', pattern: '1 método (ISP)',
+            mini: 'saveSnapshot(variantId, state)',
+            path: 'src/application/ports/IGameSessionStore.ts',
+            patterns: ['Output Port', 'DIP', 'ISP'],
+            summary: 'Puerto de auto-guardado de partida activa por VariantId.',
+            invariants: ['1 método; sin AsyncStorage directo.'],
+            methods: ['saveSnapshot(variantId, state)']
+          }
+        ],
+        edges: [
+          { from: 'ErrDec', to: 'LogDec', fromSide: 'right', toSide: 'left', label: 'envuelve', style: 'solid' },
+          { from: 'LogDec', to: 'TimeDec', fromSide: 'right', toSide: 'left', label: 'envuelve', style: 'solid' },
+          { from: 'TimeDec', to: 'SaveDec', fromSide: 'right', toSide: 'left', label: 'envuelve', style: 'solid' },
+          { from: 'SaveDec', to: 'TargetUC', fromSide: 'right', toSide: 'left', label: 'ejecuta', style: 'solid' },
+
+          { from: 'ErrDec', to: 'IErrorReporterPort', fromSide: 'bottom', toSide: 'top', label: 'reporta', style: 'solid' },
+          { from: 'LogDec', to: 'ILoggerPort', fromSide: 'bottom', toSide: 'top', label: 'registra', style: 'solid' },
+          { from: 'TimeDec', to: 'IClockPort', fromSide: 'bottom', toSide: 'top', fromOff: 25, label: 'mide', style: 'solid' },
+          { from: 'TimeDec', to: 'ILoggerPort', fromSide: 'bottom', toSide: 'top', fromOff: -50, toOff: 55, via: [[760, 420], [560, 420]], label: 'loguea ms', style: 'dashed' },
+          { from: 'SaveDec', to: 'IGameSessionStore', fromSide: 'bottom', toSide: 'top', label: 'guarda', style: 'solid' },
+
+          { from: 'ErrDec', to: 'IUseCaseAOP', fromSide: 'top', toSide: 'bottom', via: [[200, 145], [700, 145]], style: 'dashed' },
+          { from: 'LogDec', to: 'IUseCaseAOP', fromSide: 'top', toSide: 'bottom', via: [[505, 145], [755, 145]], label: 'implementan', style: 'dashed' },
+          { from: 'TimeDec', to: 'IUseCaseAOP', fromSide: 'top', toSide: 'bottom', via: [[810, 145], [810, 145]], style: 'dashed' },
+          { from: 'SaveDec', to: 'IUseCaseAOP', fromSide: 'top', toSide: 'bottom', via: [[1112, 145], [860, 145]], style: 'dashed' }
+        ]
+      }
+    };
+
+    let activeTab = 'domain';
+    let scale = 0.85;
+    let panX = 24;
+    let panY = 24;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    const viewport = document.getElementById('viewport');
+    const stage = document.getElementById('stage');
+    const edgesSvg = document.getElementById('edges-layer');
+    const edgesGroup = document.getElementById('edges-group');
+    const boundariesLayer = document.getElementById('boundaries-layer');
+    const nodesLayer = document.getElementById('nodes-layer');
+    const drawer = document.getElementById('drawer');
+    const zoomPct = document.getElementById('zoom-pct');
+
+    function applyTransform() {
+      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      zoomPct.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    function fitToScreen() {
+      const map = MAPS[activeTab];
+      const vw = viewport.clientWidth - 48;
+      const vh = viewport.clientHeight - 88;
+      scale = Math.min(1, Math.max(0.42, Math.min(vw / map.width, vh / map.height)));
+      panX = Math.max(18, (viewport.clientWidth - map.width * scale) / 2);
+      panY = 22;
+      applyTransform();
+    }
+
+    function openDrawer(node) {
+      document.querySelectorAll('.node').forEach(el => {
+        el.classList.toggle('selected', el.dataset.id === node.id);
+      });
+      document.getElementById('d-dot').style.background = DOT_COLORS[node.kind] || '#57534E';
+      document.getElementById('d-stereo').textContent = node.stereo;
+      document.getElementById('d-title').textContent = node.title;
+      document.getElementById('d-path').textContent = node.path;
+      document.getElementById('d-patterns').innerHTML = node.patterns.map(p => `<span class="pill">${p}</span>`).join('');
+      document.getElementById('d-summary').textContent = node.summary;
+      document.getElementById('d-invariants').innerHTML = node.invariants.map(i => `<li>${i}</li>`).join('');
+      document.getElementById('d-methods').innerHTML = node.methods.map(m => `<li><code>${m}</code></li>`).join('');
+      drawer.classList.add('open');
+    }
+
+    function sidePoint(box, side, offset = 0) {
+      if (side === 'top') return [box.x + box.w / 2 + offset, box.y];
+      if (side === 'bottom') return [box.x + box.w / 2 + offset, box.y + box.h];
+      if (side === 'left') return [box.x, box.y + box.h / 2 + offset];
+      return [box.x + box.w, box.y + box.h / 2 + offset];
+    }
+
+    function buildRoundedPath(pts, radius = 10) {
+      if (pts.length < 2) return '';
+      if (pts.length === 2) {
+        return `M ${pts[0][0]} ${pts[0][1]} L ${pts[1][0]} ${pts[1][1]}`;
+      }
+      let d = `M ${pts[0][0]} ${pts[0][1]}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const prev = pts[i - 1];
+        const curr = pts[i];
+        const next = pts[i + 1];
+        const dx1 = curr[0] - prev[0], dy1 = curr[1] - prev[1];
+        const dx2 = next[0] - curr[0], dy2 = next[1] - curr[1];
+        const len1 = Math.hypot(dx1, dy1);
+        const len2 = Math.hypot(dx2, dy2);
+        const r = Math.min(radius, len1 / 2, len2 / 2);
+        if (len1 === 0 || len2 === 0) continue;
+        const p1x = curr[0] - (dx1 / len1) * r;
+        const p1y = curr[1] - (dy1 / len1) * r;
+        const p2x = curr[0] + (dx2 / len2) * r;
+        const p2y = curr[1] + (dy2 / len2) * r;
+        d += ` L ${p1x} ${p1y} Q ${curr[0]} ${curr[1]} ${p2x} ${p2y}`;
+      }
+      const last = pts[pts.length - 1];
+      d += ` L ${last[0]} ${last[1]}`;
+      return d;
+    }
+
+    function midpointOfPolyline(pts) {
+      let total = 0;
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+        segs.push({ a: pts[i], b: pts[i + 1], len });
+        total += len;
+      }
+      let target = total / 2;
+      for (const s of segs) {
+        if (target <= s.len && s.len > 0) {
+          const t = target / s.len;
+          return [s.a[0] + (s.b[0] - s.a[0]) * t, s.a[1] + (s.b[1] - s.a[1]) * t];
+        }
+        target -= s.len;
+      }
+      return pts[Math.floor(pts.length / 2)];
+    }
+
+    function renderMap(tabKey) {
+      activeTab = tabKey;
+      drawer.classList.remove('open');
+      const map = MAPS[tabKey];
+      edgesSvg.setAttribute('width', map.width);
+      edgesSvg.setAttribute('height', map.height);
+      boundariesLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+      edgesGroup.innerHTML = '';
+
+      for (const b of map.boundaries) {
+        const div = document.createElement('div');
+        div.className = `boundary ${b.cls || ''}`;
+        div.style.left = `${b.x}px`;
+        div.style.top = `${b.y}px`;
+        div.style.width = `${b.w}px`;
+        div.style.height = `${b.h}px`;
+        div.innerHTML = `<span class="boundary-label">${b.label}</span>`;
+        boundariesLayer.appendChild(div);
+      }
+
+      const boxes = {};
+      for (const n of map.nodes) {
+        const el = document.createElement('div');
+        el.className = `node${n.external ? ' external' : ''}`;
+        el.dataset.id = n.id;
+        el.style.left = `${n.x}px`;
+        el.style.top = `${n.y}px`;
+        el.style.width = `${n.w}px`;
+        el.innerHTML = `
+          <div class="node-head">
+            <span class="node-dot" style="background:${DOT_COLORS[n.kind]}"></span>
+            <span class="node-title">${n.title}</span>
+          </div>
+          <div class="node-meta">
+            <span class="node-stereo">${n.stereo}</span>
+            <span class="node-pattern">${n.pattern}</span>
+          </div>
+          <div class="node-mini">${n.mini}</div>
+        `;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openDrawer(n);
+        });
+        nodesLayer.appendChild(el);
+        boxes[n.id] = { x: n.x, y: n.y, w: n.w, h: el.offsetHeight || 100 };
+      }
+
+      for (const edge of map.edges) {
+        const a = boxes[edge.from];
+        const b = boxes[edge.to];
+        if (!a || !b) continue;
+        const pStart = sidePoint(a, edge.fromSide || 'right', edge.fromOff || 0);
+        const pEnd = sidePoint(b, edge.toSide || 'left', edge.toOff || 0);
+        const pts = [pStart, ...(edge.via || []), pEnd];
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', buildRoundedPath(pts, 10));
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', edge.style === 'dashed' ? '#8A8375' : '#57534E');
+        path.setAttribute('stroke-width', '1.6');
+        if (edge.style === 'dashed') {
+          path.setAttribute('stroke-dasharray', '5 4');
+          path.setAttribute('marker-end', 'url(#arrow-dashed)');
+        } else if (edge.style === 'inherit') {
+          path.setAttribute('marker-end', 'url(#arrow-inherit)');
+        } else if (edge.style === 'comp') {
+          path.setAttribute('marker-start', 'url(#diamond-comp)');
+          path.setAttribute('marker-end', 'url(#arrow-solid)');
+        } else {
+          path.setAttribute('marker-end', 'url(#arrow-solid)');
+        }
+        edgesGroup.appendChild(path);
+
+        if (edge.label) {
+          const [lx, ly] = midpointOfPolyline(pts);
+          const textLen = edge.label.length * 6.0 + 12;
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', lx - textLen / 2);
+          rect.setAttribute('y', ly - 9);
+          rect.setAttribute('width', textLen);
+          rect.setAttribute('height', 18);
+          rect.setAttribute('class', 'edge-label-bg');
+          edgesGroup.appendChild(rect);
+
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', lx);
+          text.setAttribute('y', ly + 3.5);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('class', 'edge-label-text');
+          text.textContent = edge.label;
+          edgesGroup.appendChild(text);
+        }
+      }
+
+      fitToScreen();
+    }
+
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.node')) return;
+      isDragging = true;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+      viewport.classList.add('grabbing');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      panX = e.clientX - dragStartX;
+      panY = e.clientY - dragStartY;
+      applyTransform();
+    });
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+      viewport.classList.remove('grabbing');
+    });
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      scale = Math.min(1.6, Math.max(0.4, scale + delta));
+      applyTransform();
+    }, { passive: false });
+
+    document.getElementById('btn-zoom-in').onclick = () => { scale = Math.min(1.6, scale + 0.1); applyTransform(); };
+    document.getElementById('btn-zoom-out').onclick = () => { scale = Math.max(0.4, scale - 0.1); applyTransform(); };
+    document.getElementById('btn-fit').onclick = fitToScreen;
+    document.getElementById('btn-close-drawer').onclick = () => {
+      drawer.classList.remove('open');
+      document.querySelectorAll('.node').forEach(el => el.classList.remove('selected'));
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderMap(btn.dataset.tab);
+      };
+    });
+
+    renderMap('domain');
+  </script>
+</body>
+</html>
