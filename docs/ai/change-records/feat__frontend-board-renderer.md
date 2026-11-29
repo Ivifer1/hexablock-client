@@ -115,7 +115,7 @@ Introduce a geometry-agnostic board projection pipeline in `application` and `ad
 - `npm run lint` (`eslint .`): 0 errors, 0 warnings.
 - `npm run typecheck` (`tsc --noEmit`): 0 errors.
 - `npm run test:arch` (`jest test/architecture`): 3/3 suites passed (61/61 tests — `layer-boundaries`, `solid-architecture`, `lsp-contracts`).
-- `npm test` (`jest`): 41/41 suites passed (366/366 tests), including the new board suites (`hex-grid-layout.test.ts`, `board-presenter.test.ts`, `board-viewport-math.test.ts`, `game-board-view.test.tsx`, `board-content-renderers.test.tsx`) proving hexagonal and triangular projection and the four variant renderers.
+- `npm test` (`jest`): 42/42 suites passed (372/372 tests, after merging origin/dev), including the new board suites (`hex-grid-layout.test.ts`, `board-presenter.test.ts`, `board-viewport-math.test.ts`, `game-board-view.test.tsx`, `board-content-renderers.test.tsx`) proving hexagonal and triangular projection and the four variant renderers.
 
 ## AI usage
 - Tool/model: Antigravity (Gemini 4 Neon).
