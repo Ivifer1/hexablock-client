@@ -6,7 +6,15 @@ export type {
   AuthSubmissionStatus,
   AuthViewDTO,
 } from './auth.dto';
-export type { DefeatAction, DefeatReason, DefeatViewDTO } from './defeat.dto';
+export type {
+  BoardBounds,
+  BoardCellViewDTO,
+  BoardViewDTO,
+  CellHighlightState,
+  CellState,
+  Point2D,
+} from './board-view.dto';
+export type { DefeatAction, DefeatReason, DefeatTone, DefeatViewDTO } from './defeat.dto';
 export type {
   GameControlAction,
   GameControlDTO,
@@ -40,6 +48,9 @@ export { LevelIndex } from './level-index';
 export { StarRating } from './star-rating';
 export { VariantId } from './variant-id';
 export type {
+  OutcomeStatDTO,
+  OutcomeStatFormatKey,
+  OutcomeStatIconKey,
   VictoryAction,
   VictoryMetricDTO,
   VictoryResultSummary,

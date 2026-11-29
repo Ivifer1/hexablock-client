@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LevelSelectionItemDTO } from '../../application/value-objects';
 import {
   BORDER_WIDTH,
+  COMPONENT_SIZE,
+  ICON_SIZE,
   RADIUS,
   SPACING,
   TYPOGRAPHY,
@@ -17,11 +19,12 @@ import {
   StarIcon,
 } from '../ui-icons/LevelSelectionIcons';
 
-const MAX_STARS = 3;
+const DEFAULT_MAX_STARS = 3;
 
 export interface LevelCellProps {
   readonly item: LevelSelectionItemDTO;
   readonly showsStars: boolean;
+  readonly maxStars?: number;
   readonly levelLabel: string;
   readonly lockedLabel: string;
   readonly completedLabel: string;
@@ -35,6 +38,7 @@ export interface LevelCellProps {
 export function LevelCell({
   item,
   showsStars,
+  maxStars = DEFAULT_MAX_STARS,
   levelLabel,
   lockedLabel,
   completedLabel,
@@ -52,7 +56,8 @@ export function LevelCell({
   const isLocked = item.status === 'LOCKED';
   const isAvailable = item.status === 'AVAILABLE';
   const isCompleted = item.status === 'COMPLETED';
-  const clampedStars = Math.max(0, Math.min(MAX_STARS, item.stars));
+  const safeMaxStars = Math.max(1, maxStars);
+  const clampedStars = Math.max(0, Math.min(safeMaxStars, item.stars));
 
   const accessibilitySummary = isLocked
     ? `${levelLabel}, ${lockedLabel}`
@@ -91,7 +96,7 @@ export function LevelCell({
 
         {isLocked ? (
           <View testID={`level-cell-lock-${item.levelNumber}`}>
-            <LockIcon color={theme.textTertiary} size={16} />
+            <LockIcon color={theme.textTertiary} size={ICON_SIZE.sm} />
           </View>
         ) : null}
 
@@ -100,13 +105,13 @@ export function LevelCell({
             testID={`level-cell-available-${item.levelNumber}`}
             style={styles.availableBadge}
           >
-            <PlayTriangleIcon color={theme.primaryFg} size={10} />
+            <PlayTriangleIcon color={theme.primaryFg} size={COMPONENT_SIZE.progressDot} />
           </View>
         ) : null}
 
         {isCompleted ? (
           <View testID={`level-cell-check-${item.levelNumber}`}>
-            <CheckCircleIcon color={theme.success} size={16} />
+            <CheckCircleIcon color={theme.success} size={ICON_SIZE.sm} />
           </View>
         ) : null}
       </View>
@@ -130,15 +135,17 @@ export function LevelCell({
             accessibilityLabel={starsLabel}
             style={styles.starsRow}
           >
-            {[1, 2, 3].map((starIndex) => (
-              <StarIcon
-                key={starIndex}
-                filled={starIndex <= clampedStars}
-                color={theme.warning}
-                emptyColor={theme.borderStrong}
-                size={14}
-              />
-            ))}
+            {Array.from({ length: safeMaxStars }, (_, index) => index + 1).map(
+              (starIndex) => (
+                <StarIcon
+                  key={starIndex}
+                  filled={starIndex <= clampedStars}
+                  color={theme.warning}
+                  emptyColor={theme.borderStrong}
+                  size={ICON_SIZE.xs}
+                />
+              ),
+            )}
           </View>
         ) : null}
 

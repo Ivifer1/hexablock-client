@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { BlockIcon, type ModeIconComponent } from '../mode-icons';
+import { BRAND_COLOR } from '../theme';
 
-export const APP_LOGO_DEFAULT_COLOR = '#13968A';
+export const APP_LOGO_DEFAULT_COLOR = BRAND_COLOR.suiteMark;
 
 export interface AppLogoProps {
   readonly size?: number;

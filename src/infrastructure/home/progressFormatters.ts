@@ -1,5 +1,6 @@
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { HomeProgressDTO } from '../../application/value-objects';
+import type { HomeProgressDTO, I18nKeyDTO } from '../../application/value-objects';
+import { DEFAULT_LOCALES } from '../i18n/settingsTranslations';
 
 export type HomeProgressFormatter = (
   progress: HomeProgressDTO,
@@ -9,26 +10,31 @@ export type HomeProgressFormatter = (
 
 export type HomeProgressFormatterMap = Readonly<Record<string, HomeProgressFormatter>>;
 
-export const DEFAULT_HOME_PROGRESS_FORMATTERS: Readonly<
-  Record<HomeProgressDTO['kind'], HomeProgressFormatter>
-> = {
+function resolveNumberLocale(locale: SupportedLocale): string {
+  const descriptor = DEFAULT_LOCALES.find((entry) => entry.code === locale);
+  return descriptor?.numberLocale ?? locale;
+}
+
+export const DEFAULT_HOME_PROGRESS_FORMATTERS: HomeProgressFormatterMap = {
   LEVELS: (progress, textCatalog, locale) => {
-    if (progress.kind !== 'LEVELS') return null;
+    const p = progress as { readonly completed?: unknown; readonly total?: unknown };
+    if (typeof p.completed !== 'number' || typeof p.total !== 'number') return null;
     return textCatalog.resolve(
       {
         key: 'common.levels_progress',
-        parameters: { done: progress.completed, total: progress.total },
+        parameters: { done: p.completed, total: p.total },
       },
       locale,
     );
   },
   BEST: (progress, textCatalog, locale) => {
-    if (progress.kind !== 'BEST') return null;
-    const numberLocale = locale === 'es' ? 'es-ES' : 'en-US';
+    const p = progress as { readonly value?: unknown };
+    if (typeof p.value !== 'number') return null;
+    const numberLocale = resolveNumberLocale(locale);
     return textCatalog.resolve(
       {
         key: 'common.best_value',
-        parameters: { value: progress.value.toLocaleString(numberLocale) },
+        parameters: { value: p.value.toLocaleString(numberLocale) },
       },
       locale,
     );
@@ -38,8 +44,9 @@ export const DEFAULT_HOME_PROGRESS_FORMATTERS: Readonly<
   NONE: (_progress, textCatalog, locale) =>
     textCatalog.resolve('common.best_none', locale),
   CUSTOM: (progress, textCatalog, locale) => {
-    if (progress.kind !== 'CUSTOM') return null;
-    return textCatalog.resolve(progress.label, locale);
+    const p = progress as { readonly label?: I18nKeyDTO };
+    if (!p.label) return null;
+    return textCatalog.resolve(p.label, locale);
   },
 };
 
@@ -60,9 +67,13 @@ export function formatHomeProgress(
   }
 
   if (Object.prototype.hasOwnProperty.call(DEFAULT_HOME_PROGRESS_FORMATTERS, progress.kind)) {
-    const defaultFormatter =
-      DEFAULT_HOME_PROGRESS_FORMATTERS[progress.kind as HomeProgressDTO['kind']];
+    const defaultFormatter = DEFAULT_HOME_PROGRESS_FORMATTERS[progress.kind];
     return defaultFormatter(progress, textCatalog, locale);
+  }
+
+  const extensible = progress as { readonly label?: I18nKeyDTO };
+  if (extensible.label) {
+    return textCatalog.resolve(extensible.label, locale);
   }
 
   return textCatalog.resolve('common.best_none', locale);

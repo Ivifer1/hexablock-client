@@ -22,35 +22,93 @@ export const RADIUS = {
 } as const;
 
 export const BORDER_WIDTH = {
+  none: 0,
   thin: 1,
   thick: 2,
   chunky: 3,
+} as const;
+
+export const ICON_SIZE = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 32,
+  hero: 40,
+} as const;
+
+export const COMPONENT_SIZE = {
+  cardMaxWidth: 480,
+  emblemHalo: 80,
+  emblemBadge: 60,
+  emblemMiniBadge: 22,
+  hexTileHero: 84,
+  starLarge: 26,
+  starHero: 38,
+  statTileMinWidth: 112,
+  progressTrackHeight: 8,
+  progressDot: 10,
+  modeDot: 8,
+  footerSeparatorDot: 4,
+  confettiDotSm: 6,
+  confettiDotMd: 10,
+  tipIconBadge: 28,
+  dividerHeight: 1,
+} as const;
+
+export const TINT_RATIO = {
+  subtle: 0.1,
+  soft: 0.16,
+  medium: 0.24,
+  strong: 0.35,
+} as const;
+
+export const LETTER_SPACING = {
+  none: 0,
+  overline: 0.5,
+  wide: 1,
+} as const;
+
+export const BRAND_COLOR = {
+  suiteMark: '#13968A',
+} as const;
+
+export const MODE_PALETTE = {
+  cyan: '#0891B2',
+  emerald: '#059669',
+  violet: '#7C3AED',
+  amber: '#D97706',
 } as const;
 
 export type ButtonSize = 's' | 'm' | 'l';
 
 export interface ButtonSizeMetrics {
   readonly minHeight: number;
+  readonly minAllowedHeight: number;
   readonly fontSize: number;
   readonly lineHeight: number;
   readonly paddingHorizontal: number;
   readonly paddingVertical: number;
   readonly iconSize: number;
   readonly gap: number;
+  readonly hitSlop?: number;
 }
 
 export const BUTTON_SIZES: Readonly<Record<ButtonSize, ButtonSizeMetrics>> = {
   s: {
     minHeight: 34,
+    minAllowedHeight: 30,
     fontSize: 12,
     lineHeight: 16,
     paddingHorizontal: SPACING.s3,
     paddingVertical: 6,
     iconSize: 14,
     gap: 6,
+    hitSlop: 8,
   },
   m: {
     minHeight: SPACING.touchTargetMin,
+    minAllowedHeight: SPACING.touchTargetMin,
     fontSize: 14,
     lineHeight: 20,
     paddingHorizontal: SPACING.s4,
@@ -60,6 +118,7 @@ export const BUTTON_SIZES: Readonly<Record<ButtonSize, ButtonSizeMetrics>> = {
   },
   l: {
     minHeight: 48,
+    minAllowedHeight: SPACING.touchTargetMin,
     fontSize: 17,
     lineHeight: 22,
     paddingHorizontal: SPACING.s5,
@@ -71,16 +130,17 @@ export const BUTTON_SIZES: Readonly<Record<ButtonSize, ButtonSizeMetrics>> = {
 
 export function scaleButtonSize(size: ButtonSize, fontScale = 1): ButtonSizeMetrics {
   const base = BUTTON_SIZES[size];
-  const minAllowedHeight = size === 's' ? 30 : SPACING.touchTargetMin;
 
   return {
-    minHeight: Math.max(minAllowedHeight, Math.round(base.minHeight * fontScale)),
+    minHeight: Math.max(base.minAllowedHeight, Math.round(base.minHeight * fontScale)),
+    minAllowedHeight: base.minAllowedHeight,
     fontSize: Math.round(base.fontSize * fontScale),
     lineHeight: Math.round(base.lineHeight * fontScale),
     paddingHorizontal: Math.round(base.paddingHorizontal * fontScale),
     paddingVertical: Math.round(base.paddingVertical * fontScale),
     iconSize: Math.round(base.iconSize * fontScale),
     gap: base.gap,
+    ...(base.hitSlop !== undefined ? { hitSlop: base.hitSlop } : {}),
   };
 }
 
@@ -91,6 +151,11 @@ export const MOTION = {
 } as const;
 
 export const TYPOGRAPHY = {
+  scoreHero: {
+    fontSize: 36,
+    lineHeight: 42,
+    fontWeight: '800' as const,
+  },
   display: {
     fontSize: 32,
     lineHeight: 40,
@@ -160,6 +225,13 @@ export const LIGHT_THEME = {
   success: '#16A34A',
   danger: '#DC2626',
   warning: '#D97706',
+  backdrop: 'rgba(21, 24, 33, 0.55)',
+  modeAccents: {
+    cyan: '#0891B2',
+    emerald: '#059669',
+    violet: '#7C3AED',
+    amber: '#D97706',
+  } as Readonly<Record<string, string>>,
 
   shadowLow: {
     shadowColor: '#1E2229',
@@ -214,6 +286,13 @@ export const DARK_THEME = {
   success: '#22C55E',
   danger: '#EF4444',
   warning: '#F59E0B',
+  backdrop: 'rgba(10, 12, 18, 0.65)',
+  modeAccents: {
+    cyan: '#22D3EE',
+    emerald: '#34D399',
+    violet: '#A78BFA',
+    amber: '#F59E0B',
+  } as Readonly<Record<string, string>>,
 
   shadowLow: {
     shadowColor: '#000000',
@@ -246,3 +325,11 @@ export const DARK_THEME = {
 } as const;
 
 export type Theme = typeof LIGHT_THEME | typeof DARK_THEME;
+
+export function resolveAccentColor(accent: string | undefined, theme: Theme): string {
+  if (!accent) return theme.primary;
+  if (Object.prototype.hasOwnProperty.call(theme.modeAccents, accent)) {
+    return theme.modeAccents[accent];
+  }
+  return accent;
+}
