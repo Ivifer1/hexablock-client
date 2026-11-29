@@ -1,3 +1,14 @@
+import { BoardBuilder } from '../../../src/domain/board/board-builder';
+import { GameEngine } from '../../../src/domain/engine/game-engine';
+import type { BaseGameState } from '../../../src/domain/rules/game-state';
+import { GameStatus } from '../../../src/domain/rules/game-status';
+import type { IGameRules } from '../../../src/domain/rules/igame-rules';
+import type { IScoringPolicy } from '../../../src/domain/rules/iscoring-policy';
+import {
+  FakeTriangleCoord,
+  FakeTriangleDirection,
+  FakeTriangleGeometryFactory,
+} from '../../_support/board/fake-triangle-geometry';
 import { GenericBoardBuilderTestAPI } from '../../_support/board/generic-board-builder-test-api';
 
 describe('Generic Board, BoardBuilder & Remaining Engine Contracts (C-001, C-003, C-006)', () => {
@@ -117,6 +128,58 @@ describe('Generic Board, BoardBuilder & Remaining Engine Contracts (C-001, C-003
       expect(api.factoryEvaluatedGoalCompleted).toBe(true);
       expect(api.factoryEvaluatedStars).toBe(3);
       expect(api.factoryHasMoreUndoAfterSingleStep).toBe(false);
+    });
+
+    it('should_run_triangular_board_state_through_game_engine_when_extending_base_game_state', () => {
+      // Given (Arrange)
+      type TriState = BaseGameState<number, FakeTriangleCoord, FakeTriangleDirection>;
+      type TriMove = { readonly coord: FakeTriangleCoord; readonly value: number };
+
+      const board = BoardBuilder.create<number, FakeTriangleCoord, FakeTriangleDirection>()
+        .withGeometryFactory(new FakeTriangleGeometryFactory())
+        .withRegularShape(1)
+        .build();
+
+      const rules: IGameRules<number, TriMove, TriState> = {
+        isValidMove: (state, move) =>
+          state.board.hasCell(move.coord) && state.board.isEmpty(move.coord),
+        applyMove: (state, move) => ({
+          ...state,
+          board: state.board.setCell(move.coord, move.value),
+          moveCount: state.moveCount + 1,
+        }),
+        resolve: (state) => ({ nextState: state, events: [] }),
+        evaluateStatus: (state) =>
+          state.board.emptyCount === 0 ? GameStatus.WON : GameStatus.PLAYING,
+        hasValidMoves: (state) => state.board.emptyCount > 0,
+      };
+      const scoring: IScoringPolicy<TriState> = {
+        calculateTurnScore: ({ afterState }) => ({
+          pointsEarned: 10,
+          newTotalScore: afterState.score + 10,
+          multiplier: 1,
+          breakdown: { base: 10 },
+        }),
+      };
+
+      const engine = new GameEngine({ rules, scoring });
+      engine.start({
+        board,
+        score: 0,
+        moveCount: 0,
+        status: GameStatus.PLAYING,
+      });
+
+      // When (Act)
+      const outcome = engine.applyMove({
+        coord: new FakeTriangleCoord(0, 0),
+        value: 5,
+      });
+
+      // Then (Assert)
+      expect(outcome.success).toBe(true);
+      expect(outcome.state.score).toBe(10);
+      expect(outcome.state.board.getCell(new FakeTriangleCoord(0, 0))).toBe(5);
     });
   });
 });
