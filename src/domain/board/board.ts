@@ -1,36 +1,35 @@
 import type { IBoardShape } from '../topology/board-shape';
 import type { ICoord } from '../topology/icoord';
 import type { ITopology } from '../topology/itopology';
+import { BoardCell } from './board-cell';
+import type {
+  GenericBoardCellEntry,
+  GenericBoardCellQuery,
+  IBoard,
+} from './iboard';
 
-// Constraint `TCoord extends ICoord` guarantees every coordinate provides a
-// deterministic `key` for Map indexing without geometry-specific parsing.
-export interface GenericBoardCellEntry<TCell, TCoord extends ICoord> {
-  readonly coord: TCoord;
-  readonly content: TCell;
-}
-
-export interface GenericBoardCellQuery<TCell, TCoord extends ICoord> {
-  readonly coord: TCoord;
-  readonly content: TCell | undefined;
-}
+export type { GenericBoardCellEntry, GenericBoardCellQuery } from './iboard';
 
 /**
  * Board<TCell, TCoord, TDirection> (Generic Aggregate Root - DDD)
  *
- * Geometry-agnostic immutable game board supporting any regular or irregular
- * grid topology (hexagonal, triangular, square) via ICoord, IBoardShape, and ITopology.
+ * Geometry-agnostic immutable game board implementing IBoard and owning a
+ * collection of state-driven BoardCell<TCell, TCoord> instances (GoF State:
+ * EmptyCellState / OccupiedCellState).
  *
  * Invariants:
  * 1. Spatial boundary containment against IBoardShape<TCoord>.
- * 2. Mathematical occupancy consistency (occupiedCount + emptyCount = cellCount).
- * 3. Strict immutability (Object.freeze) for previews and Undo/Redo snapshots.
- * 4. Complete geometry and variant agnosticism via bounded generics.
+ * 2. Every coordinate in shape has an explicit BoardCell with a valid ICellState.
+ * 3. Mathematical occupancy consistency (occupiedCount + emptyCount = cellCount).
+ * 4. Strict immutability (Object.freeze) for previews and Undo/Redo snapshots.
  */
-export class Board<TCell, TCoord extends ICoord, TDirection> {
+export class Board<TCell, TCoord extends ICoord, TDirection>
+  implements IBoard<TCell, TCoord, TDirection>
+{
   public readonly shape: IBoardShape<TCoord>;
   public readonly topology: ITopology<TCoord, TDirection>;
-  protected readonly _cells: ReadonlyMap<string, TCell>;
-  private readonly _coordsByKey: ReadonlyMap<string, TCoord>;
+  private readonly _boardCells: ReadonlyMap<string, BoardCell<TCell, TCoord>>;
+  private readonly _occupiedCount: number;
 
   public constructor(
     shape: IBoardShape<TCoord>,
@@ -40,22 +39,29 @@ export class Board<TCell, TCoord extends ICoord, TDirection> {
     this.shape = shape;
     this.topology = topology;
 
-    const coordsByKey = new Map<string, TCoord>();
-    for (const coord of shape.allCoords()) {
-      coordsByKey.set(coord.key, coord);
-    }
-    this._coordsByKey = coordsByKey;
+    const initialPayload = new Map<string, TCell>(cells);
+    const boardCells = new Map<string, BoardCell<TCell, TCoord>>();
+    let occupied = 0;
 
-    const cellMap = new Map<string, TCell>(cells);
-    for (const key of cellMap.keys()) {
-      if (!coordsByKey.has(key)) {
+    for (const coord of shape.allCoords()) {
+      if (initialPayload.has(coord.key)) {
+        boardCells.set(coord.key, BoardCell.occupied(coord, initialPayload.get(coord.key)!));
+        occupied += 1;
+      } else {
+        boardCells.set(coord.key, BoardCell.empty(coord));
+      }
+    }
+
+    for (const key of initialPayload.keys()) {
+      if (!boardCells.has(key)) {
         throw new Error(
           `Cannot create board: cell coordinate (${key}) is outside the board shape.`,
         );
       }
     }
 
-    this._cells = Object.freeze(cellMap);
+    this._boardCells = Object.freeze(boardCells);
+    this._occupiedCount = occupied;
     Object.freeze(this);
   }
 
@@ -64,87 +70,107 @@ export class Board<TCell, TCoord extends ICoord, TDirection> {
   }
 
   public get occupiedCount(): number {
-    return this._cells.size;
+    return this._occupiedCount;
   }
 
   public get emptyCount(): number {
-    return this.cellCount - this.occupiedCount;
+    return this.cellCount - this._occupiedCount;
   }
 
   public hasCell(coord: TCoord | null | undefined): boolean {
     if (!coord) return false;
-    return this.shape.contains(coord);
+    return this._boardCells.has(coord.key);
+  }
+
+  public getBoardCell(coord: TCoord): BoardCell<TCell, TCoord> | undefined {
+    return this._boardCells.get(coord.key);
   }
 
   public getCell(coord: TCoord): TCell | undefined {
-    return this._cells.get(coord.key);
+    return this._boardCells.get(coord.key)?.content;
   }
 
   public isOccupied(coord: TCoord): boolean {
-    return this.hasCell(coord) && this._cells.has(coord.key);
+    return this._boardCells.get(coord.key)?.isOccupied() ?? false;
   }
 
   public isEmpty(coord: TCoord): boolean {
-    return this.hasCell(coord) && !this._cells.has(coord.key);
+    return this._boardCells.get(coord.key)?.isEmpty() ?? false;
   }
 
   public isFull(): boolean {
-    return this.occupiedCount === this.cellCount;
+    return this._occupiedCount === this.cellCount;
   }
 
   public getOccupiedCells(): readonly GenericBoardCellEntry<TCell, TCoord>[] {
     const entries: GenericBoardCellEntry<TCell, TCoord>[] = [];
-    for (const [key, content] of this._cells.entries()) {
-      const coord = this._coordsByKey.get(key);
-      if (coord) {
-        entries.push({ coord, content });
+    for (const cell of this._boardCells.values()) {
+      if (cell.isOccupied()) {
+        entries.push({ coord: cell.coord, content: cell.content as TCell });
       }
     }
     return Object.freeze(entries);
   }
 
   public getEmptyCoords(): readonly TCoord[] {
-    const empty = this.shape.allCoords().filter((coord) => !this._cells.has(coord.key));
+    const empty: TCoord[] = [];
+    for (const cell of this._boardCells.values()) {
+      if (cell.isEmpty()) {
+        empty.push(cell.coord);
+      }
+    }
     return Object.freeze(empty);
   }
 
   public setCell(coord: TCoord, content: TCell): this {
-    if (!this.hasCell(coord)) {
+    const existing = this._boardCells.get(coord.key);
+    if (!existing) {
       throw new Error(
         `Cannot place cell: coordinate ${coord.toString()} is outside the board shape.`,
       );
     }
 
-    const nextMap = new Map<string, TCell>(this._cells);
-    nextMap.set(coord.key, content);
-    return this.createNext(nextMap);
+    const updatedCell = existing.place(content);
+    const nextPayloads = this.extractOccupiedMap();
+    if (updatedCell.isOccupied()) {
+      nextPayloads.set(coord.key, updatedCell.content as TCell);
+    }
+    return this.createNext(nextPayloads);
   }
 
   public clearCell(coord: TCoord): this {
-    if (!this._cells.has(coord.key)) {
+    const existing = this._boardCells.get(coord.key);
+    if (!existing || existing.isEmpty()) {
       return this;
     }
 
-    const nextMap = new Map<string, TCell>(this._cells);
-    nextMap.delete(coord.key);
-    return this.createNext(nextMap);
+    const clearedCell = existing.clear();
+    const nextPayloads = this.extractOccupiedMap();
+    if (clearedCell.isEmpty()) {
+      nextPayloads.delete(coord.key);
+    }
+    return this.createNext(nextPayloads);
   }
 
   public setCells(entries: Iterable<[TCoord, TCell]>): this {
-    const nextMap = new Map<string, TCell>(this._cells);
+    const nextPayloads = this.extractOccupiedMap();
     for (const [coord, content] of entries) {
-      if (!this.hasCell(coord)) {
+      const existing = this._boardCells.get(coord.key);
+      if (!existing) {
         throw new Error(
           `Cannot place cell: coordinate ${coord.toString()} is outside the board shape.`,
         );
       }
-      nextMap.set(coord.key, content);
+      const updatedCell = existing.place(content);
+      if (updatedCell.isOccupied()) {
+        nextPayloads.set(coord.key, updatedCell.content as TCell);
+      }
     }
-    return this.createNext(nextMap);
+    return this.createNext(nextPayloads);
   }
 
   public clear(): this {
-    if (this._cells.size === 0) {
+    if (this._occupiedCount === 0) {
       return this;
     }
     return this.createNext(new Map<string, TCell>());
@@ -174,5 +200,15 @@ export class Board<TCell, TCoord extends ICoord, TDirection> {
    */
   protected createNext(cells: ReadonlyMap<string, TCell>): this {
     return new Board<TCell, TCoord, TDirection>(this.shape, this.topology, cells) as this;
+  }
+
+  private extractOccupiedMap(): Map<string, TCell> {
+    const occupied = new Map<string, TCell>();
+    for (const cell of this._boardCells.values()) {
+      if (cell.isOccupied()) {
+        occupied.set(cell.coord.key, cell.content as TCell);
+      }
+    }
+    return occupied;
   }
 }
