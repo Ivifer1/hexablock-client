@@ -1,4 +1,5 @@
 export { ObservableViewStore } from './ObservableViewStore';
+export { AuthOutputStore } from './AuthOutputStore';
 export { HomeOutputStore } from './HomeOutputStore';
 export { SettingsOutputStore } from './SettingsOutputStore';
 export { GameHudOutputStore } from './GameHudOutputStore';

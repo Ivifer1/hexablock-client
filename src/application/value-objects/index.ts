@@ -1,3 +1,11 @@
+export type {
+  AuthEntryOrigin,
+  AuthFieldErrorMap,
+  AuthFieldName,
+  AuthScreenMode,
+  AuthSubmissionStatus,
+  AuthViewDTO,
+} from './auth.dto';
 export type { DefeatAction, DefeatReason, DefeatViewDTO } from './defeat.dto';
 export type {
   GameControlAction,
