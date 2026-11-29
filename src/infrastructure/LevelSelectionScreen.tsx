@@ -26,7 +26,7 @@ import {
 } from './level-selection/LevelSelectionBanners';
 import { LevelSelectionHeader } from './level-selection/LevelSelectionHeader';
 import { LevelSelectionStateCard } from './level-selection/LevelSelectionStateCard';
-import { SPACING, useTheme } from './theme';
+import { SPACING, resolveAccentColor, useTheme } from './theme';
 import { MenuScreenShell } from './ui';
 
 const GRID_COLUMNS = 3;
@@ -77,7 +77,7 @@ export function LevelSelectionScreen({
     };
   }, [controller]);
 
-  const accentColor = view.accentColor ?? theme.primary;
+  const accentColor = resolveAccentColor(view.accentColor, theme);
   const rows = useMemo(() => chunkLevels(view.levels, GRID_COLUMNS), [view.levels]);
 
   const title = textCatalog.resolve(view.title, locale);

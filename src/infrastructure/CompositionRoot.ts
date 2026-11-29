@@ -20,6 +20,10 @@ import {
   DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
   DefaultLevelCatalogProvider,
+  DefaultOutcomeFixtureProvider,
+  DefaultOutcomeMetricsPolicy,
+  DefeatController,
+  DefeatPresenter,
   HomeController,
   HomePresenter,
   HomeSelectionPreference,
@@ -31,20 +35,29 @@ import {
   LevelSelectionController,
   LevelSelectionPresenter,
   LevelSelectionStateHolder,
+  LevelStarsMetricsPolicy,
   LocaleController,
   MockAuthGateway,
   NoopAudioEngine,
   NoopAuthGateway,
+  ObjectivesProgressMetricsPolicy,
+  OutcomeMetricsPolicyRegistry,
+  ScoreGapMetricsPolicy,
   SettingsAccountController,
   SettingsPreferencesController,
   SettingsPresenter,
   SettingsStateHolder,
   ThemeController,
   ToggleableAuthGateway,
+  VictoryController,
+  VictoryPresenter,
   type IAuthPresenter,
+  type IDefeatPresenter,
   type IHomePresenter,
   type ILevelSelectionPresenter,
   type ISettingsPresenter,
+  type IVictoryPresenter,
+  type OutcomeFixtureCatalog,
 } from '../adapters/presentation';
 import type { GameModeDescriptor } from '../application/modes';
 import type {
@@ -57,6 +70,8 @@ import type {
   IAuthValidationPolicy,
   IAudioEnginePort,
   IAudioSettingsPreference,
+  IDefeatController,
+  IDefeatNavigationPort,
   IGameModeRegistry,
   IHomeController,
   IHomeNavigationPort,
@@ -69,6 +84,9 @@ import type {
   ILocaleCatalog,
   ILocaleController,
   ILocalePreference,
+  IOutcomeFixtureProvider,
+  IOutcomeMetricsPolicy,
+  IOutcomeMetricsPolicyRegistry,
   ISessionActionsPort,
   ISettingsAccountController,
   ISettingsNavigationPort,
@@ -76,6 +94,8 @@ import type {
   ITextCatalog,
   IThemeController,
   IThemePreference,
+  IVictoryController,
+  IVictoryNavigationPort,
   LocaleCode,
   ThemeMode,
 } from '../application/ports';
@@ -111,6 +131,21 @@ const NOOP_LEVEL_SELECTION_NAVIGATOR: ILevelSelectionNavigationPort = {
   goBack: () => undefined,
 };
 
+const NOOP_VICTORY_NAVIGATOR: IVictoryNavigationPort = {
+  nextLevel: () => undefined,
+  replayLevel: () => undefined,
+  newGame: () => undefined,
+  keepPlaying: () => undefined,
+  goToLevels: () => undefined,
+  goHome: () => undefined,
+};
+
+const NOOP_DEFEAT_NAVIGATOR: IDefeatNavigationPort = {
+  retry: () => undefined,
+  goToLevels: () => undefined,
+  goHome: () => undefined,
+};
+
 export interface CompositionRootOptions {
   readonly progressProvider?: IHomeProgressProvider;
   readonly sessionReader?: IHomeSessionReader;
@@ -125,6 +160,12 @@ export interface CompositionRootOptions {
   readonly levelCatalogProvider?: ILevelCatalogProvider;
   readonly levelSelectionFixtures?: Readonly<Record<string, readonly LevelSelectionItemDTO[]>>;
   readonly levelSelectionNavigator?: ILevelSelectionNavigationPort;
+  readonly victoryNavigator?: IVictoryNavigationPort;
+  readonly defeatNavigator?: IDefeatNavigationPort;
+  readonly outcomeFixtureProvider?: IOutcomeFixtureProvider;
+  readonly outcomeFixtures?: OutcomeFixtureCatalog;
+  readonly outcomeMetricsPolicies?: Readonly<Record<string, IOutcomeMetricsPolicy>>;
+  readonly outcomeMetricsPolicyRegistry?: IOutcomeMetricsPolicyRegistry;
   readonly audioSettingsPreference?: IAudioSettingsPreference;
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
@@ -133,6 +174,24 @@ export interface CompositionRootOptions {
   readonly initialLocale?: LocaleCode;
   readonly appVersion?: string | null;
   readonly isAccountSectionEnabled?: boolean;
+}
+
+const DEFAULT_METRICS_POLICY_FACTORIES: Readonly<
+  Record<string, () => IOutcomeMetricsPolicy>
+> = {
+  level_stars: () => new LevelStarsMetricsPolicy(),
+  objectives: () => new ObjectivesProgressMetricsPolicy(),
+  score_gap: () => new ScoreGapMetricsPolicy(),
+  default: () => new DefaultOutcomeMetricsPolicy(),
+};
+
+function isMutableSessionReader(
+  reader: IHomeSessionReader,
+): reader is InMemoryHomeSessionReader {
+  return (
+    'setSnapshot' in reader &&
+    typeof (reader as { setSnapshot?: unknown }).setSnapshot === 'function'
+  );
 }
 
 function isModeRegistration(
@@ -181,6 +240,14 @@ export class CompositionRoot {
   public readonly levelSelectionNavigator: ILevelSelectionNavigationPort;
   public readonly levelSelectionPresenter: ILevelSelectionPresenter;
   public readonly levelSelectionController: ILevelSelectionController;
+  public readonly outcomeFixtureProvider: IOutcomeFixtureProvider;
+  public readonly outcomeMetricsPolicyRegistry: IOutcomeMetricsPolicyRegistry;
+  public readonly victoryNavigator: IVictoryNavigationPort;
+  public readonly victoryPresenter: IVictoryPresenter;
+  public readonly victoryController: IVictoryController;
+  public readonly defeatNavigator: IDefeatNavigationPort;
+  public readonly defeatPresenter: IDefeatPresenter;
+  public readonly defeatController: IDefeatController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
@@ -196,12 +263,25 @@ export class CompositionRoot {
     const descriptors: GameModeDescriptor[] = [];
     const iconEntries: Record<string, ModeIconComponent> = {};
     const previewEntries: Record<string, IHomePreview> = {};
+    const registeredPolicies: Record<string, IOutcomeMetricsPolicy> = {};
 
     for (const entry of modes) {
       if (isModeRegistration(entry)) {
         descriptors.push(entry.descriptor);
         iconEntries[entry.descriptor.iconKey] = entry.icon;
         previewEntries[entry.descriptor.previewKey] = entry.preview;
+        if (entry.metricsPolicy) {
+          registeredPolicies[entry.descriptor.id] = entry.metricsPolicy;
+        } else if (
+          entry.metricsPolicyKey &&
+          Object.prototype.hasOwnProperty.call(
+            DEFAULT_METRICS_POLICY_FACTORIES,
+            entry.metricsPolicyKey,
+          )
+        ) {
+          registeredPolicies[entry.descriptor.id] =
+            DEFAULT_METRICS_POLICY_FACTORIES[entry.metricsPolicyKey]();
+        }
       } else {
         descriptors.push(entry);
       }
@@ -220,15 +300,12 @@ export class CompositionRoot {
     this.defeatOutput = new DefeatOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
     this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
-    const defaultSessionReader = new InMemoryHomeSessionReader();
-    this.sessionReader = options.sessionReader ?? defaultSessionReader;
+    this.sessionReader = options.sessionReader ?? new InMemoryHomeSessionReader();
+    const mutableSession = isMutableSessionReader(this.sessionReader)
+      ? this.sessionReader
+      : undefined;
     this.sessionActions =
-      options.sessionActions ??
-      new InMemorySessionActions(
-        this.sessionReader instanceof InMemoryHomeSessionReader
-          ? this.sessionReader
-          : undefined,
-      );
+      options.sessionActions ?? new InMemorySessionActions(mutableSession);
     this.themePreference = options.themePreference ?? new InMemoryThemePreference();
     this.themeController =
       options.themeController ??
@@ -297,11 +374,7 @@ export class CompositionRoot {
     );
     this.authState = new AuthStateHolder();
     this.authMockModeController = new AuthMockModeController(false);
-    const defaultMockGateway = new MockAuthGateway(
-      this.sessionReader instanceof InMemoryHomeSessionReader
-        ? this.sessionReader
-        : undefined,
-    );
+    const defaultMockGateway = new MockAuthGateway(mutableSession);
     this.authGateway =
       options.authGateway ??
       new ToggleableAuthGateway(
@@ -342,6 +415,35 @@ export class CompositionRoot {
       state: this.levelSelectionState,
       presenter: this.levelSelectionPresenter,
     });
+    this.outcomeFixtureProvider =
+      options.outcomeFixtureProvider ??
+      new DefaultOutcomeFixtureProvider(options.outcomeFixtures);
+    this.outcomeMetricsPolicyRegistry =
+      options.outcomeMetricsPolicyRegistry ??
+      new OutcomeMetricsPolicyRegistry({
+        ...registeredPolicies,
+        ...options.outcomeMetricsPolicies,
+      });
+    this.victoryNavigator = options.victoryNavigator ?? NOOP_VICTORY_NAVIGATOR;
+    this.victoryPresenter = new VictoryPresenter(
+      this.victoryOutput,
+      this.modeRegistry,
+      this.outcomeMetricsPolicyRegistry,
+    );
+    this.victoryController = new VictoryController(
+      () => this.victoryOutput.current,
+      this.victoryNavigator,
+    );
+    this.defeatNavigator = options.defeatNavigator ?? NOOP_DEFEAT_NAVIGATOR;
+    this.defeatPresenter = new DefeatPresenter(
+      this.defeatOutput,
+      this.modeRegistry,
+      this.outcomeMetricsPolicyRegistry,
+    );
+    this.defeatController = new DefeatController(
+      () => this.defeatOutput.current,
+      this.defeatNavigator,
+    );
     this.textCatalog = textCatalog;
   }
 
@@ -379,5 +481,19 @@ export class CompositionRoot {
 
   public initializeLevelSelection(gameId: GameId): void {
     this.levelSelectionController.load(gameId);
+  }
+
+  public previewVictorySample(gameId: GameId): boolean {
+    const sample = this.outcomeFixtureProvider.getVictorySample(gameId);
+    if (!sample) return false;
+    this.victoryPresenter.present(sample);
+    return true;
+  }
+
+  public previewDefeatSample(gameId: GameId): boolean {
+    const sample = this.outcomeFixtureProvider.getDefeatSample(gameId);
+    if (!sample) return false;
+    this.defeatPresenter.present(sample);
+    return true;
   }
 }
