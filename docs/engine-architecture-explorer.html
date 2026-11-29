@@ -329,15 +329,23 @@
       /* ==================== TAB 1: DOMINIO ==================== */
       domain: {
         width: 1960,
-        height: 1120,
+        height: 1460,
         boundaries: [
           {
-            label: 'Frontera del Agregado · GameEngine',
+            label: 'Frontera del Agregado #1 · GameEngine',
             x: 40, y: 40, w: 720, h: 525, cls: ''
           },
           {
-            label: 'Frontera del Agregado · Board / HexBoard',
+            label: 'Frontera del Agregado #2 · Board / HexBoard',
             x: 820, y: 40, w: 720, h: 525, cls: ''
+          },
+          {
+            label: 'Frontera del Agregado #3 · GameProgress (src/domain/progress)',
+            x: 40, y: 1120, w: 860, h: 270, cls: ''
+          },
+          {
+            label: 'Frontera del Agregado #4 · Level (src/domain/level)',
+            x: 960, y: 1120, w: 940, h: 270, cls: ''
           }
         ],
         nodes: [
@@ -616,6 +624,74 @@
             summary: 'Servicio de dominio agnóstico a la geometría que valida si todas las coordenadas de una pieza caben en IBoard en estado EmptyCellState sin duplicados ni solapes.',
             invariants: ['Exactamente 1 método público: execute(board, targetCoords).', 'Compartido por Lines, Fit y Sort; funciona en hexágonos o triángulos.'],
             methods: ['execute(board, targetCoords): boolean']
+          },
+          {
+            id: 'LevelBoardInitService', x: 1120, y: 920, w: 390, kind: 'service',
+            title: 'LevelBoardInitializationService',
+            stereo: 'Domain Service (1 método)', pattern: 'execute()',
+            mini: 'Puente entre Agregado Level → Agregado Board vía BoardBuilder',
+            path: 'src/domain/services/level-board-initialization.service.ts',
+            patterns: ['Domain Service (DDD · 1 método público)'],
+            summary: 'Coordina el Agregado Level con ITopology y BoardBuilder para construir el Board inicial listo para jugar.',
+            invariants: ['Exactamente 1 método público: execute(level, topology).', 'Desacopla Level de Board e ITopology.'],
+            methods: ['execute(level, topology): Board']
+          },
+          // === AGGREGATE #3: GameProgress ===
+          {
+            id: 'DomGameProgress', x: 75, y: 1175, w: 280, kind: 'agg',
+            title: 'GameProgress',
+            stereo: 'Aggregate Root #3', pattern: 'Monotónico',
+            mini: 'withHighScore() · withCompletedLevel() · starsFor()',
+            path: 'src/domain/progress/game-progress.ts',
+            patterns: ['Aggregate Root (DDD)', 'Persistido vía IProgressRepository'],
+            summary: 'Agregado persistente por VariantId que protege los récords históricos, niveles completados y estrellas entre sesiones.',
+            invariants: ['HighScore y StarRating nunca decrecen.', 'Niveles completados únicos y ordenados.'],
+            methods: ['initial(variantId)', 'withHighScore()', 'withCompletedLevel()', 'starsFor()', 'hasCompleted()']
+          },
+          {
+            id: 'DomProgressVOs', x: 420, y: 1175, w: 440, kind: 'vo',
+            title: 'VariantId · HighScore · StarRating · LevelIndex',
+            stereo: 'Value Objects de Progreso', pattern: 'Cero primitivos',
+            mini: 'VariantId (no vacío) · HighScore (>=0) · StarRating (0..3) · LevelIndex (>=1)',
+            path: 'src/domain/progress/index.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Value Objects inmutables con Object.freeze y validación estricta en constructor.',
+            invariants: ['Sin primitivos sueltos; igualdad estructural equals().'],
+            methods: ['VariantId.of()', 'HighScore.of()', 'StarRating.of()', 'LevelIndex.of()']
+          },
+          // === AGGREGATE #4: Level ===
+          {
+            id: 'DomLevel', x: 995, y: 1175, w: 280, kind: 'agg',
+            title: 'Level<TCell, TPiece, TCoord>',
+            stereo: 'Aggregate Root #4', pattern: 'Plano inmutable',
+            mini: 'id · shape · initialCells · pieces · goals',
+            path: 'src/domain/level/level.ts',
+            patterns: ['Aggregate Root (DDD)', 'Cargado vía ILevelSource'],
+            summary: 'Plano inmutable y genérico de un nivel jugable (sirve para Hexa Fit, Hexa Sort o cualquier variante por niveles en hexágonos o triángulos).',
+            invariants: ['Toda celda inicial pertenece a shape sin duplicados.', 'Debe definir al menos 1 pieza o 1 meta.'],
+            methods: ['readonly id: LevelId', 'readonly shape', 'readonly initialCells', 'readonly pieces', 'readonly goals']
+          },
+          {
+            id: 'DomLevelVOs', x: 1320, y: 1175, w: 245, kind: 'vo',
+            title: 'LevelId & LevelGoal',
+            stereo: 'Value Objects de Nivel', pattern: 'Identidad + Meta',
+            mini: 'LevelId(variant#n) · LevelGoal(type, target>=1)',
+            path: 'src/domain/level/level-id.ts',
+            patterns: ['Value Object (DDD)'],
+            summary: 'Identidad compuesta del nivel y metas cuantificables inmutables.',
+            invariants: ['LevelGoal.type no vacío; targetCount entero >= 1.'],
+            methods: ['LevelId.of(variantId, levelIndex)', 'LevelGoal.of(type, targetCount)']
+          },
+          {
+            id: 'DomLevelBuilder', x: 1610, y: 1175, w: 255, kind: 'factory',
+            title: 'LevelBuilder<TCell, TPiece, TCoord>',
+            stereo: 'Builder', pattern: 'GoF Builder',
+            mini: 'withId() · withShape() · withInitialCell() · build()',
+            path: 'src/domain/level/level-builder.ts',
+            patterns: ['Builder (GoF)'],
+            summary: 'Construye niveles paso a paso validando LevelId, shape e invariantes del Aggregate Root.',
+            invariants: ['Exige LevelId y shape antes de build().'],
+            methods: ['create()', 'withId()', 'withShape()', 'withInitialCell()', 'withPieces()', 'withGoal()', 'build()']
           }
         ],
         edges: [
@@ -650,7 +726,12 @@
           { from: 'IGameVariantFactory', to: 'IGameRules', fromSide: 'bottom', toSide: 'bottom', via: [[1412, 855], [170, 855]], label: 'crea familia (reglas + puntaje)', style: 'dashed' },
           { from: 'TurnExecutionService', to: 'IGameRules', fromSide: 'top', toSide: 'bottom', fromOff: -60, via: [[230, 888], [130, 888]], label: 'coordina', style: 'solid' },
           { from: 'TurnExecutionService', to: 'IScoringPolicy', fromSide: 'top', toSide: 'bottom', fromOff: 80, via: [[370, 888], [467, 888]], label: 'puntúa', style: 'solid' },
-          { from: 'PiecePlacementValidationService', to: 'Board', fromSide: 'right', toSide: 'bottom', via: [[1080, 975], [1080, 610], [890, 610]], label: 'valida sobre IBoard', style: 'solid' }
+          { from: 'PiecePlacementValidationService', to: 'Board', fromSide: 'right', toSide: 'bottom', via: [[1080, 975], [1080, 610], [890, 610]], label: 'valida sobre IBoard', style: 'solid' },
+          { from: 'DomGameProgress', to: 'DomProgressVOs', fromSide: 'right', toSide: 'left', label: 'compuesto de', style: 'comp' },
+          { from: 'DomLevel', to: 'DomLevelVOs', fromSide: 'right', toSide: 'left', label: 'identidad/metas', style: 'comp' },
+          { from: 'DomLevelBuilder', to: 'DomLevel', fromSide: 'top', toSide: 'top', via: [[1737, 1142], [1135, 1142]], label: 'construye', style: 'dashed' },
+          { from: 'LevelBoardInitService', to: 'DomLevel', fromSide: 'bottom', toSide: 'top', via: [[1315, 1080], [1135, 1080]], label: 'lee Level', style: 'solid' },
+          { from: 'LevelBoardInitService', to: 'BoardBuilder', fromSide: 'right', toSide: 'right', via: [[1930, 975], [1930, 130]], label: 'construye Board', style: 'solid' }
         ]
       },
 

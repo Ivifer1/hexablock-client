@@ -1,11 +1,11 @@
+import { GameProgress } from '../../domain/progress/game-progress';
+import type { HighScore } from '../../domain/progress/high-score';
+import type { LevelIndex } from '../../domain/progress/level-index';
+import { StarRating } from '../../domain/progress/star-rating';
+import type { VariantId } from '../../domain/progress/variant-id';
 import { GameStatus } from '../../domain/rules/game-status';
 import type { IProgressRepository } from '../ports/IProgressRepository';
 import type { IUseCase } from '../ports/IUseCase';
-import { GameProgress } from '../value-objects/game-progress';
-import type { HighScore } from '../value-objects/high-score';
-import type { LevelIndex } from '../value-objects/level-index';
-import { StarRating } from '../value-objects/star-rating';
-import type { VariantId } from '../value-objects/variant-id';
 
 export interface RecordProgressRequest {
   readonly variantId: VariantId;

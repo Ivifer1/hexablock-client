@@ -9,7 +9,7 @@ import {
   ApplyMoveRequest,
   ApplyMoveUseCase,
 } from '../../../src/application/use-cases/apply-move.use-case';
-import { VariantId } from '../../../src/application/value-objects/variant-id';
+import { VariantId } from '../../../src/domain/progress/variant-id';
 import { GameEngine, MoveOutcome } from '../../../src/domain/engine';
 import { SeededRandom } from '../../../src/domain/random/seeded-random';
 import { GameStateMother } from '../engine/game-state-mother';

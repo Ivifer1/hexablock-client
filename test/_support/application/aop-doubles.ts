@@ -2,7 +2,7 @@ import type { IClockPort } from '../../../src/application/ports/IClockPort';
 import type { IErrorReporterPort } from '../../../src/application/ports/IErrorReporterPort';
 import type { IGameSessionStore } from '../../../src/application/ports/IGameSessionStore';
 import type { ILoggerPort } from '../../../src/application/ports/ILoggerPort';
-import type { VariantId } from '../../../src/application/value-objects/variant-id';
+import type { VariantId } from '../../../src/domain/progress/variant-id';
 
 export interface LoggedEntry {
   readonly level: 'info' | 'error';

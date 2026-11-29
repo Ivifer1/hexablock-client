@@ -1,6 +1,6 @@
 import type { IProgressRepository } from '../../../src/application/ports/IProgressRepository';
-import type { GameProgress } from '../../../src/application/value-objects/game-progress';
-import type { VariantId } from '../../../src/application/value-objects/variant-id';
+import type { GameProgress } from '../../../src/domain/progress/game-progress';
+import type { VariantId } from '../../../src/domain/progress/variant-id';
 
 /**
  * InMemoryProgressRepository (Layer 3 In-Memory Fake)

@@ -2,11 +2,11 @@ import {
   RecordProgressResponse,
   RecordProgressUseCase,
 } from '../../../src/application/use-cases/record-progress.use-case';
-import { GameProgress } from '../../../src/application/value-objects/game-progress';
-import { HighScore } from '../../../src/application/value-objects/high-score';
-import { LevelIndex } from '../../../src/application/value-objects/level-index';
-import { StarRating } from '../../../src/application/value-objects/star-rating';
-import { VariantId } from '../../../src/application/value-objects/variant-id';
+import { GameProgress } from '../../../src/domain/progress/game-progress';
+import { HighScore } from '../../../src/domain/progress/high-score';
+import { LevelIndex } from '../../../src/domain/progress/level-index';
+import { StarRating } from '../../../src/domain/progress/star-rating';
+import { VariantId } from '../../../src/domain/progress/variant-id';
 import { GameStatus } from '../../../src/domain/rules/game-status';
 import { InMemoryProgressRepository } from './in-memory-progress-repository';
 

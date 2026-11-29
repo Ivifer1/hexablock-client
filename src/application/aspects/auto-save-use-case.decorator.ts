@@ -1,6 +1,6 @@
 import type { IGameSessionStore } from '../ports/IGameSessionStore';
 import type { IUseCase } from '../ports/IUseCase';
-import type { VariantId } from '../value-objects/variant-id';
+import type { VariantId } from '../../domain/progress/variant-id';
 
 export interface AutoSaveUseCaseConfig<TRequest, TResponse, TState> {
   readonly inner: IUseCase<TRequest, TResponse>;

@@ -4,10 +4,10 @@ import { StarRating } from './star-rating';
 import type { VariantId } from './variant-id';
 
 /**
- * GameProgress (Value Object - DDD)
+ * GameProgress (Aggregate Root - DDD)
  *
- * Immutable snapshot of a player's accumulated progress for a single variant:
- * best score, completed levels, and best star ratings per level (UC-004).
+ * Persistent per-variant aggregate identified by VariantId, protecting monotonic
+ * HighScore and per-level StarRating invariants across game sessions (UC-004, FR-026).
  *
  * Invariants:
  * - HighScore only increases (never regresses).

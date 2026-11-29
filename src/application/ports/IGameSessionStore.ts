@@ -1,4 +1,4 @@
-import type { VariantId } from '../value-objects/variant-id';
+import type { VariantId } from '../../domain/progress/variant-id';
 
 /**
  * IGameSessionStore<TState> (Application Output Port - DIP)
