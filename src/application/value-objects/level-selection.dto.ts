@@ -17,10 +17,14 @@ export interface LevelSelectionViewDTO {
   readonly state: ScreenLoadState;
   readonly gameId: GameId;
   readonly title: I18nKeyDTO;
+  readonly subtitle?: I18nKeyDTO;
+  readonly backLabel?: I18nKeyDTO;
+  readonly accentColor?: string;
   readonly showsStars: boolean;
   readonly completedCount: number | null;
   readonly totalCount: number | null;
   readonly levels: readonly LevelSelectionItemDTO[];
   readonly isOffline: boolean;
+  readonly lockedHint?: I18nKeyDTO | null;
   readonly availableActions: readonly LevelSelectionAction[];
 }

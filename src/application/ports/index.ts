@@ -25,6 +25,9 @@ export type { HomeDestination, IHomeNavigationPort } from './IHomeNavigationPort
 export type { IHomeProgressProvider } from './IHomeProgressProvider';
 export type { IHomeSelectionPreference } from './IHomeSelectionPreference';
 export type { HomeSessionSnapshot, IHomeSessionReader } from './IHomeSessionReader';
+export type { ILevelCatalogProvider, LevelCatalogResult } from './ILevelCatalogProvider';
+export type { ILevelSelectionController } from './ILevelSelectionController';
+export type { ILevelSelectionNavigationPort } from './ILevelSelectionNavigationPort';
 export type { ILocaleCatalog, LocaleDescriptor } from './ILocaleCatalog';
 export type { ILocaleController } from './ILocaleController';
 export type { ILocalePreference } from './ILocalePreference';

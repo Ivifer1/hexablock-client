@@ -1,3 +1,5 @@
+import type { GameId } from '../value-objects';
+
 export type HomeDestination =
   | 'DIRECT'
   | 'LEVELS'
@@ -6,5 +8,5 @@ export type HomeDestination =
   | 'RANKING';
 
 export interface IHomeNavigationPort {
-  navigate(destination: HomeDestination): void;
+  navigate(destination: HomeDestination, modeId?: GameId): void;
 }

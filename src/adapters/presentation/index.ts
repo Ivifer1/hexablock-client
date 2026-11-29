@@ -35,6 +35,20 @@ export type { HomeDestination } from './HomeController';
 export { HomeController } from './HomeController';
 export { HomeSelectionPreference } from './HomeSelectionPreference';
 export { InMemoryThemePreference } from './InMemoryThemePreference';
+export { DefaultLevelCatalogProvider } from './DefaultLevelCatalogProvider';
+export {
+  LevelSelectionController,
+  type LevelSelectionControllerDeps,
+} from './LevelSelectionController';
+export {
+  LevelSelectionPresenter,
+  type ILevelSelectionPresenter,
+} from './LevelSelectionPresenter';
+export {
+  LevelSelectionStateHolder,
+  createInitialLevelSelectionSnapshot,
+  type LevelSelectionSnapshot,
+} from './LevelSelectionStateHolder';
 export { LocaleController } from './LocaleController';
 export { NoopAudioEngine } from './NoopAudioEngine';
 export { SettingsAccountController } from './SettingsAccountController';

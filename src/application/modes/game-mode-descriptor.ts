@@ -10,6 +10,7 @@ export interface GameModeDescriptor {
   readonly entryKind: GameEntryKind;
   readonly progressDescriptor: string;
   readonly totalLevels?: number;
+  readonly showsStars?: boolean;
   readonly previewKey: string;
   /** Key resolved by the home icon catalog to an SVG (or image) component. */
   readonly iconKey: string;
