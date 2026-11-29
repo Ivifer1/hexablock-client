@@ -199,13 +199,16 @@ classDiagram
         &lt;&lt;Aggregate Root&gt;&gt;
         -rules: IGameRules~TCell, TMove, TState~
         -scoring: IScoringPolicy~TState~
-        -pieceSource: IPieceSource~TPiece~
-        -state: TState
+        -random?: IRandom
         -history: MoveHistory~TMove, TState~
-        +start(initial: TState) void
-        +applyMove(move: TMove) MoveOutcome
-        +undo() MoveOutcome
-        +redo() MoveOutcome
+        -currentState?: TState
+        +start(initialState: TState) void
+        +applyMove(move: TMove) MoveOutcome~TState~
+        +undo() MoveOutcome~TState~
+        +redo() MoveOutcome~TState~
+        +getState() TState
+        +canUndo() boolean
+        +canRedo() boolean
     }
 
     class IPieceSource~TPiece~ {
@@ -254,12 +257,51 @@ classDiagram
     }
 
     class MoveHistory~TMove, TState~ {
+        &lt;&lt;Entity, Caretaker&gt;&gt;
+        -undoLimit: UndoLimit
+        -undoStack: MoveRecord[]
+        -redoStack: MoveRecord[]
+        +record(entry) void
+        +popUndo() MoveRecord
+        +popRedo() MoveRecord
+        +clear() void
+    }
+
+    class MoveOutcome~TState~ {
+        &lt;&lt;Value Object&gt;&gt;
+        +success: boolean
+        +state: TState
+        +events: GameEvent[]
+        +scoreResult?: ScoreResult
+        +failureReason?: MoveFailureReason
+    }
+
+    class MoveRecord~TMove, TState~ {
         &lt;&lt;Value Object, Memento&gt;&gt;
-        -undoStack: MoveCommand[]
-        -redoStack: MoveCommand[]
-        +push(command) void
-        +undo() MoveCommand
-        +redo() MoveCommand
+        +move: TMove
+        +beforeState: TState
+        +afterState: TState
+        +randomBefore?: RandomSnapshot
+        +randomAfter?: RandomSnapshot
+    }
+
+    class UndoLimit {
+        &lt;&lt;Value Object&gt;&gt;
+        +maxSteps: number
+        +unlimited() UndoLimit
+        +singleMove() UndoLimit
+        +disabled() UndoLimit
+    }
+
+    class RandomSnapshot {
+        &lt;&lt;Value Object&gt;&gt;
+        +value: number
+    }
+
+    class MoveFailureReason {
+        &lt;&lt;Value Object&gt;&gt;
+        +code: MoveFailureCode
+        +message: string
     }
 
     BaseGameState o-- GameStatus : contiene
@@ -269,8 +311,13 @@ classDiagram
     GameEngine o-- BaseGameState : gestiona
     GameEngine o-- IGameRules : estrategia reglas
     GameEngine o-- IScoringPolicy : estrategia puntaje
-    GameEngine o-- IPieceSource : generador piezas
+    GameEngine o-- IRandom : PRNG determinista
     GameEngine o-- MoveHistory : historial undo/redo
+    GameEngine ..> MoveOutcome : retorna
+    MoveOutcome o-- MoveFailureReason : motivo rechazo
+    MoveHistory o-- UndoLimit : política capacidad
+    MoveHistory o-- MoveRecord : pilas undo/redo
+    MoveRecord o-- RandomSnapshot : antitrampas PRNG
     RandomPieceSource ..|> IPieceSource : implementa
     PredefinedPieceSource ..|> IPieceSource : implementa
     RandomPieceSource o-- IRandom : consume
