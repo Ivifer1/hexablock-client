@@ -31,6 +31,7 @@ export type { ILevelSelectionNavigationPort } from './ILevelSelectionNavigationP
 export type { ILocaleCatalog, LocaleDescriptor } from './ILocaleCatalog';
 export type { ILocaleController } from './ILocaleController';
 export type { ILocalePreference } from './ILocalePreference';
+export type { IProgressRepository } from './IProgressRepository';
 export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';
 export type { ISettingsNavigationPort } from './ISettingsNavigationPort';
@@ -38,4 +39,5 @@ export type { ISettingsPreferencesController } from './ISettingsPreferencesContr
 export type { ITextCatalog, LocaleCode, SupportedLocale } from './ITextCatalog';
 export type { IThemeController } from './IThemeController';
 export type { IThemePreference, ThemeMode } from './IThemePreference';
+export type { IUseCase } from './IUseCase';
 export type { PreferenceSaveResult } from './PreferenceSaveResult';
