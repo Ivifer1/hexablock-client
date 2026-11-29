@@ -21,12 +21,8 @@
 - [ ] **AOP sin librerías:** Concerns transversales implementados mediante decoradores/proxies alrededor de los casos de uso.
 
 ## 3. Estándares de Testing
-- [ ] Metodología AAA (`// Arrange`, `// Act`, `// Assert`) con una sola intención por test.
-- [ ] Nomenclatura obligatoria: `should_<resultado_esperado>_when_<condicion>`.
-- [ ] *State over Interaction*: Aserciones sobre estado devuelto y propiedades públicas; mocks reservados solo para verificar comportamiento de decoradores AOP.
-- [ ] In-Memory Fakes: Uso de fakes basados en memoria (`Map`) para repositorios y gateways, sin dependencias de I/O.
-- [ ] El motor genérico se prueba con una celda ficticia (`FakeCell`), demostrando independencia de las 4 variantes.
-- [ ] Verificación de falla: Se comprobó que el test falla al romper la regla temporalmente.
+- [ ] Revisar los tests y sus helpers según la política única de `.agents/rules/testing.md`.
+- [ ] Registrar evidencia observada y brechas pendientes; no dar por migradas las suites existentes.
 
 ## 4. Verificación Automatizada
 - [ ] `npm run typecheck` pasa con 0 errores (TypeScript en modo estricto).

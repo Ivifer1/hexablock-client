@@ -19,7 +19,7 @@ Stack: Expo + React Native + TypeScript (strict), Jest (jest-expo), ESLint. Node
 2. **Open/Closed is tested live.** Adding a fifth variant or a scoring/board/piece rule must only add new classes or
    configuration. If your change edits `GameEngine` or an existing use case to support one variant, the design is wrong: stop and propose another.
 3. **Clean Architecture, dependency rule inwards:** `infrastructure → adapters → application → domain`.
-   Domain and application import no React, React Native, Expo or other framework, and no outer layer. Layer rules: `.claude/rules/`.
+   Domain and application import no React, React Native, Expo or other framework, and no outer layer. Layer rules: `.agents/rules/`.
 4. **SOLID everywhere**, and **GoF patterns** where they solve a real variability problem. Strategy and Abstract Factory
    (one factory per variant) are mandatory. Every pattern you introduce gets a justification in the change record.
 5. **Infrastructure is a detail.** Randomness, clock, logging, storage, network, audio and i18n are reached through ports
@@ -27,8 +27,8 @@ Stack: Expo + React Native + TypeScript (strict), Jest (jest-expo), ESLint. Node
    is injectable and seeded so every game is reproducible in tests.
 6. **AOP without libraries:** cross-cutting concerns (logging, timing, error handling, caching, auth) are decorators/proxies
    around the generic use case. Never put `console.log` or try/catch-retry logic inside business code.
-7. **Tests:** AAA, named `should_<expected>_when_<condition>`, behaviour not implementation. The engine is tested with a fake
-   cell type. Every business rule in a use case spec has a test. Seeded randomness in tests.
+7. **Tests:** `.agents/rules/testing.md` is the authoritative policy for the four pillars, public behaviour,
+   three-layer test architecture, Testing API/Builder, Object Mothers, Given/When/Then and isolated runners.
 8. **Git:** feature branch per change, Conventional Commits in English (`feat(hexa-sort): implement cascade transfer`), PR to `main`.
 9. **AI transparency:** every significant AI contribution is recorded (change record + `AI_USAGE.md`). The team must be able to
    explain every line in the defence, so prefer clear code over clever code.
@@ -68,10 +68,10 @@ Short, concrete, with class names. No marketing language.
 ## Where things are
 - Specs: `docs/specs/` · Architecture decisions: `docs/adr/` · Change records: `docs/ai/change-records/`
 - Extensibility guide (mandatory deliverable): `docs/EXTENSIBILITY.md` · Diagrams (source + PNG): `docs/diagrams/`
-- Layer rules load automatically from `.claude/rules/` when you touch those folders.
+- Read the applicable layer rules in `.agents/rules/` before changing those folders.
 
 ## Never
 - Commit or push to `main`, force-push, use `--no-verify`, or change git identity/config.
-- Edit the harness (`.claude/`, this file), lint rules, architecture tests or CI to make a check pass.
+- Edit the harness (`.agents/`, this file), lint rules, architecture tests or CI to make a check pass.
 - Disable a lint rule, skip a test, or weaken an assertion to go green. Fix the cause or ask.
 - Approve your own design proposal or mark a spec `Approved`.

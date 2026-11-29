@@ -26,3 +26,12 @@
 ## Critical Evaluation
 
 Fase 1 was largely AI-assisted and reviewed against the repository's Clean Architecture guard. The first validation exposed missing local dependencies and one incorrect type import; both were corrected before the final checks. The team must still decide the concrete mode descriptors and factories in the later integration phase. During the 2026-11-24 SOLID refactor, the new acyclic-dependency architecture gate caught a real circular barrel import (`value-objects/index.ts` ↔ `game-mode-descriptor.ts`), and the initial `max-lines` error threshold (250) was relaxed to `warn` (350) after human review. During the 2026-11-25 Settings Expo validation, live human review caught two UI consistency gaps in AI-generated screens—a missing hex background overlay in Settings and header/margin drift caused by rendering `SettingsHeader` inside `ScrollView`—which were resolved by extracting shared `MenuBackground` and `MenuScreenShell` primitives.
+
+## Testing harness policy update (2026-11-28)
+
+- Request: align the team testing harness with the classroom four pillars and three-layer testing architecture.
+- Assistance: extended the existing `.agents` policy, preserving state-over-interaction, in-memory fakes,
+  Testing APIs/Object Mothers and `test/_support/`; agents and checklist reference one authoritative policy.
+- Scope: instructions only; existing tests, production, runners and dependencies remain unchanged.
+- Verification: structural readback and instruction-content checks; no runtime behavior changed.
+- Publication targets `dev`; retired `.claude` files are not restored. Previous local work based on `main` is preserved separately.
