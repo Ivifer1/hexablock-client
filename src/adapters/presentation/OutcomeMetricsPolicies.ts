@@ -44,21 +44,25 @@ export class LevelStarsMetricsPolicy implements IOutcomeMetricsPolicy {
       };
     }
 
+    const result = view.result as {
+      readonly moves?: unknown;
+      readonly elapsedSeconds?: unknown;
+    };
     const derived: OutcomeStatDTO[] =
-      view.result.kind === 'LEVEL_STARS'
+      typeof result.moves === 'number' && typeof result.elapsedSeconds === 'number'
         ? [
             {
               key: 'moves',
               icon: 'MOVES',
               label: { key: 'common.moves' },
-              value: view.result.moves,
+              value: result.moves,
               format: 'NUMBER',
             },
             {
               key: 'time',
               icon: 'TIME',
               label: { key: 'common.time' },
-              value: view.result.elapsedSeconds,
+              value: result.elapsedSeconds,
               format: 'DURATION_SECONDS',
             },
           ]

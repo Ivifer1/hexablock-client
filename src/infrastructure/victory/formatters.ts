@@ -1,11 +1,12 @@
 import type { SupportedLocale } from '../../application/ports';
+import { DEFAULT_LOCALES } from '../i18n/settingsTranslations';
 
 /**
- * Formats integer scores/counts following the spec (10-textos.md rule 4):
- * space separator for Spanish ("31 420") and comma separator for English ("31,420").
+ * Formats integer scores/counts using the locale's configured thousands separator.
  */
 export function formatOutcomeNumber(value: number, locale: SupportedLocale): string {
-  const separator = locale === 'en' ? ',' : ' ';
+  const descriptor = DEFAULT_LOCALES.find((entry) => entry.code === locale);
+  const separator = descriptor?.thousandsSeparator ?? ' ';
   const rounded = Math.round(value);
   const sign = rounded < 0 ? '-' : '';
   const digits = Math.abs(rounded).toString();

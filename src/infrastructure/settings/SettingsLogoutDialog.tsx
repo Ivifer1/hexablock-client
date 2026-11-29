@@ -79,7 +79,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     backdrop: {
       flex: 1,
-      backgroundColor: 'rgba(21, 24, 33, 0.55)',
+      backgroundColor: theme.backdrop,
       alignItems: 'center',
       justifyContent: 'center',
       padding: SPACING.s6,

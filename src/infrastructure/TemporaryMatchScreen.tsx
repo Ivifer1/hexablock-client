@@ -24,6 +24,7 @@ import {
   TINT_RATIO,
   TYPOGRAPHY,
   blendHex,
+  resolveAccentColor,
   useTheme,
   type Theme,
 } from './theme';
@@ -83,7 +84,7 @@ export function TemporaryMatchScreen({
     };
   }, [onBack]);
 
-  const resolvedAccent = accentColor ?? theme.primary;
+  const resolvedAccent = resolveAccentColor(accentColor, theme);
   const styles = useMemo(() => createStyles(theme, resolvedAccent), [theme, resolvedAccent]);
 
   const backLabel = textCatalog.resolve('common.back', locale);

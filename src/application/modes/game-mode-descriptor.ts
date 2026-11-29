@@ -1,6 +1,6 @@
 import type { GameId } from '../value-objects/game-hud.dto';
 
-export type GameEntryKind = 'DIRECT' | 'LEVELS';
+export type GameEntryKind = string;
 
 export interface GameModeDescriptor {
   readonly id: GameId;
@@ -8,6 +8,7 @@ export interface GameModeDescriptor {
   readonly shortNameKey?: string;
   readonly descriptionKey: string;
   readonly entryKind: GameEntryKind;
+  readonly entryLabelKey?: string;
   readonly progressDescriptor: string;
   readonly totalLevels?: number;
   readonly showsStars?: boolean;

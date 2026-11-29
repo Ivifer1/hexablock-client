@@ -15,7 +15,7 @@ import type { DefeatViewDTO } from '../application/value-objects';
 import { DefeatActionStack } from './defeat/DefeatActionStack';
 import { DefeatHeroCard } from './defeat/DefeatHeroCard';
 import { computeHomeLayoutMetrics } from './homeLayout';
-import { SPACING, useTheme } from './theme';
+import { SPACING, resolveAccentColor, useTheme } from './theme';
 import { MenuScreenShell } from './ui';
 
 export interface DefeatScreenProps {
@@ -53,7 +53,7 @@ export function DefeatScreen({
     };
   }, [controller]);
 
-  const accentColor = view.accentColor ?? theme.primary;
+  const accentColor = resolveAccentColor(view.accentColor, theme);
 
   return (
     <MenuScreenShell

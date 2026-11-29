@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
 import type { DefeatViewDTO } from '../../application/value-objects';
@@ -24,12 +24,18 @@ import {
 import { formatOutcomeNumber } from '../victory/formatters';
 import { ModeContextPill, OutcomeStatGrid } from '../victory/OutcomeShared';
 
+export interface DefeatEmblemIconProps {
+  readonly color: string;
+  readonly size: number;
+}
+
 export interface DefeatHeroCardProps {
   readonly view: DefeatViewDTO;
   readonly accentColor: string;
   readonly theme: Theme;
   readonly textCatalog: ITextCatalog;
   readonly locale: SupportedLocale;
+  readonly emblemIconRenderer?: (props: DefeatEmblemIconProps) => ReactNode;
 }
 
 export function DefeatHeroCard({
@@ -38,6 +44,7 @@ export function DefeatHeroCard({
   theme,
   textCatalog,
   locale,
+  emblemIconRenderer,
 }: DefeatHeroCardProps) {
   const isNeutral = view.tone === 'NEUTRAL';
   const haloTint = isNeutral ? accentColor : theme.danger;
@@ -113,10 +120,18 @@ export function DefeatHeroCard({
         <View testID="defeat-emblem" style={styles.emblemHalo}>
           <View style={styles.emblemCircle}>
             {isNeutral ? (
-              <HexTileIcon color={accentColor} size={ICON_SIZE.lg} />
+              emblemIconRenderer ? (
+                emblemIconRenderer({ color: accentColor, size: ICON_SIZE.lg })
+              ) : (
+                <HexTileIcon color={accentColor} size={ICON_SIZE.lg} />
+              )
             ) : (
               <View style={styles.defeatHexWrap}>
-                <HexTileIcon color={theme.borderStrong} size={ICON_SIZE.xl} />
+                {emblemIconRenderer ? (
+                  emblemIconRenderer({ color: theme.borderStrong, size: ICON_SIZE.xl })
+                ) : (
+                  <HexTileIcon color={theme.borderStrong} size={ICON_SIZE.xl} />
+                )}
                 <View style={styles.defeatCenterBadge}>
                   <CloseMarkIcon color={theme.primaryFg} size={ICON_SIZE.xs} />
                 </View>

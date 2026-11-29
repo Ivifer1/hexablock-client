@@ -176,6 +176,24 @@ export interface CompositionRootOptions {
   readonly isAccountSectionEnabled?: boolean;
 }
 
+const DEFAULT_METRICS_POLICY_FACTORIES: Readonly<
+  Record<string, () => IOutcomeMetricsPolicy>
+> = {
+  level_stars: () => new LevelStarsMetricsPolicy(),
+  objectives: () => new ObjectivesProgressMetricsPolicy(),
+  score_gap: () => new ScoreGapMetricsPolicy(),
+  default: () => new DefaultOutcomeMetricsPolicy(),
+};
+
+function isMutableSessionReader(
+  reader: IHomeSessionReader,
+): reader is InMemoryHomeSessionReader {
+  return (
+    'setSnapshot' in reader &&
+    typeof (reader as { setSnapshot?: unknown }).setSnapshot === 'function'
+  );
+}
+
 function isModeRegistration(
   entry: GameModeDescriptor | GameModeRegistration,
 ): entry is GameModeRegistration {
@@ -245,12 +263,25 @@ export class CompositionRoot {
     const descriptors: GameModeDescriptor[] = [];
     const iconEntries: Record<string, ModeIconComponent> = {};
     const previewEntries: Record<string, IHomePreview> = {};
+    const registeredPolicies: Record<string, IOutcomeMetricsPolicy> = {};
 
     for (const entry of modes) {
       if (isModeRegistration(entry)) {
         descriptors.push(entry.descriptor);
         iconEntries[entry.descriptor.iconKey] = entry.icon;
         previewEntries[entry.descriptor.previewKey] = entry.preview;
+        if (entry.metricsPolicy) {
+          registeredPolicies[entry.descriptor.id] = entry.metricsPolicy;
+        } else if (
+          entry.metricsPolicyKey &&
+          Object.prototype.hasOwnProperty.call(
+            DEFAULT_METRICS_POLICY_FACTORIES,
+            entry.metricsPolicyKey,
+          )
+        ) {
+          registeredPolicies[entry.descriptor.id] =
+            DEFAULT_METRICS_POLICY_FACTORIES[entry.metricsPolicyKey]();
+        }
       } else {
         descriptors.push(entry);
       }
@@ -269,15 +300,12 @@ export class CompositionRoot {
     this.defeatOutput = new DefeatOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
     this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
-    const defaultSessionReader = new InMemoryHomeSessionReader();
-    this.sessionReader = options.sessionReader ?? defaultSessionReader;
+    this.sessionReader = options.sessionReader ?? new InMemoryHomeSessionReader();
+    const mutableSession = isMutableSessionReader(this.sessionReader)
+      ? this.sessionReader
+      : undefined;
     this.sessionActions =
-      options.sessionActions ??
-      new InMemorySessionActions(
-        this.sessionReader instanceof InMemoryHomeSessionReader
-          ? this.sessionReader
-          : undefined,
-      );
+      options.sessionActions ?? new InMemorySessionActions(mutableSession);
     this.themePreference = options.themePreference ?? new InMemoryThemePreference();
     this.themeController =
       options.themeController ??
@@ -346,11 +374,7 @@ export class CompositionRoot {
     );
     this.authState = new AuthStateHolder();
     this.authMockModeController = new AuthMockModeController(false);
-    const defaultMockGateway = new MockAuthGateway(
-      this.sessionReader instanceof InMemoryHomeSessionReader
-        ? this.sessionReader
-        : undefined,
-    );
+    const defaultMockGateway = new MockAuthGateway(mutableSession);
     this.authGateway =
       options.authGateway ??
       new ToggleableAuthGateway(
@@ -394,22 +418,10 @@ export class CompositionRoot {
     this.outcomeFixtureProvider =
       options.outcomeFixtureProvider ??
       new DefaultOutcomeFixtureProvider(options.outcomeFixtures);
-    const defaultPolicies: Record<string, IOutcomeMetricsPolicy> = {};
-    for (const descriptor of descriptors) {
-      if (descriptor.showsStars) {
-        defaultPolicies[descriptor.id] = new LevelStarsMetricsPolicy();
-      } else if (descriptor.entryKind === 'LEVELS') {
-        defaultPolicies[descriptor.id] = new ObjectivesProgressMetricsPolicy();
-      } else if (descriptor.progressDescriptor === 'best') {
-        defaultPolicies[descriptor.id] = new ScoreGapMetricsPolicy();
-      } else {
-        defaultPolicies[descriptor.id] = new DefaultOutcomeMetricsPolicy();
-      }
-    }
     this.outcomeMetricsPolicyRegistry =
       options.outcomeMetricsPolicyRegistry ??
       new OutcomeMetricsPolicyRegistry({
-        ...defaultPolicies,
+        ...registeredPolicies,
         ...options.outcomeMetricsPolicies,
       });
     this.victoryNavigator = options.victoryNavigator ?? NOOP_VICTORY_NAVIGATOR;

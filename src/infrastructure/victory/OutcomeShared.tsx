@@ -27,7 +27,7 @@ import {
   formatOutcomeNumber,
 } from './formatters';
 
-export type OutcomeStatIconRenderer = (color: string) => ReactNode;
+export type OutcomeStatIconRenderer = (color: string, theme?: Theme) => ReactNode;
 
 export type OutcomeStatValueFormatter = (
   value: number,
@@ -38,7 +38,9 @@ export const DEFAULT_STAT_ICON_RENDERERS: Readonly<
   Record<string, OutcomeStatIconRenderer>
 > = {
   MOVES: (color) => <MovesOutlineIcon color={color} size={ICON_SIZE.xs} />,
-  TIME: (color) => <ClockOutlineIcon color={color} size={ICON_SIZE.xs} />,
+  TIME: (color, theme) => (
+    <ClockOutlineIcon color={theme?.textSecondary ?? color} size={ICON_SIZE.xs} />
+  ),
   CLUSTER: (color) => <MergesDotsIcon color={color} size={ICON_SIZE.xs} />,
   GRID: (color) => <LinesGridIcon color={color} size={ICON_SIZE.xs} />,
   CHECK: (color) => <CheckCircleIcon color={color} size={ICON_SIZE.xs} />,
@@ -107,7 +109,6 @@ export function OutcomeStatGrid({
   return (
     <View testID={`${testIDPrefix}-stats-grid`} style={styles.statsRow}>
       {stats.map((stat) => {
-        const iconColor = stat.icon === 'TIME' ? theme.textSecondary : accentColor;
         const renderIcon = iconRenderers[stat.icon] ?? DEFAULT_STAT_ICON_RENDERERS.CHECK;
         const sublabelText = stat.sublabel
           ? textCatalog.resolve(stat.sublabel, locale)
@@ -120,7 +121,7 @@ export function OutcomeStatGrid({
             style={styles.statTile}
           >
             <View style={styles.statHeader}>
-              {renderIcon(iconColor)}
+              {renderIcon(accentColor, theme)}
               <Text style={styles.statLabel} numberOfLines={1}>
                 {textCatalog.resolve(stat.label, locale)}
               </Text>

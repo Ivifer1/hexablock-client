@@ -16,6 +16,7 @@ export class VictoryController implements IVictoryController {
   public constructor(
     private readonly readCurrentView: VictoryViewReader,
     private readonly navigation: IVictoryNavigationPort,
+    customHandlers: Readonly<Record<string, (gameId: GameId) => void>> = {},
   ) {
     this.handlers = {
       NEXT_LEVEL: (gameId) => this.navigation.nextLevel(gameId),
@@ -24,6 +25,7 @@ export class VictoryController implements IVictoryController {
       KEEP_PLAYING: (gameId) => this.navigation.keepPlaying(gameId),
       GO_TO_LEVELS: (gameId) => this.navigation.goToLevels(gameId),
       GO_HOME: () => this.navigation.goHome(),
+      ...customHandlers,
     };
   }
 
@@ -32,7 +34,10 @@ export class VictoryController implements IVictoryController {
     if (!view || !view.availableActions.includes(action)) {
       return;
     }
-    this.handlers[action](view.gameId);
+    const handler = Object.prototype.hasOwnProperty.call(this.handlers, action)
+      ? this.handlers[action]
+      : undefined;
+    handler?.(view.gameId);
   }
 
   public goBack(): void {

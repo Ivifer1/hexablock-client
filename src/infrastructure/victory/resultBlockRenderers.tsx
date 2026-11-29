@@ -22,39 +22,45 @@ import {
 } from '../ui-icons/OutcomeIcons';
 import { formatOutcomeNumber } from './formatters';
 
+export interface TargetBadgeRenderProps {
+  readonly fillColor: string;
+  readonly innerFillColor: string;
+  readonly strokeColor: string;
+  readonly size: number;
+}
+
 export interface VictoryResultRenderContext {
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly accentColor: string;
   readonly textCatalog: ITextCatalog;
   readonly locale: SupportedLocale;
+  readonly targetBadgeRenderer?: (props: TargetBadgeRenderProps) => ReactNode;
 }
 
-export type VictoryResultRenderer<
-  TKind extends VictoryResultSummary['kind'] = VictoryResultSummary['kind'],
-> = (
-  result: Extract<VictoryResultSummary, { readonly kind: TKind }>,
+export type VictoryResultRenderer = (
+  result: VictoryResultSummary,
   ctx: VictoryResultRenderContext,
 ) => ReactNode;
 
-export type VictoryResultRendererRegistry = {
-  readonly [K in VictoryResultSummary['kind']]: VictoryResultRenderer<K>;
-};
+export type VictoryResultRendererRegistry = Readonly<Record<string, VictoryResultRenderer>>;
 
-const MAX_STARS = 3;
+const DEFAULT_MAX_STARS = 3;
 
 function LevelStarsResultBlock({
   result,
   ctx,
 }: {
-  readonly result: Extract<VictoryResultSummary, { readonly kind: 'LEVEL_STARS' }>;
+  readonly result: { readonly stars: number; readonly maxStars?: number };
   readonly ctx: VictoryResultRenderContext;
 }) {
   const styles = useMemo(
     () => createStyles(ctx.theme, ctx.accentColor),
     [ctx.theme, ctx.accentColor],
   );
-  const clampedStars = Math.max(0, Math.min(MAX_STARS, result.stars));
+  const maxStars = Math.max(1, result.maxStars ?? DEFAULT_MAX_STARS);
+  const centerIndex = Math.floor(maxStars / 2);
+  const clampedStars = Math.max(0, Math.min(maxStars, result.stars));
   const starsAccessibility = ctx.textCatalog.resolve(
     { key: 'levels.stars', parameters: { n: clampedStars } },
     ctx.locale,
@@ -67,8 +73,8 @@ function LevelStarsResultBlock({
         accessibilityLabel={starsAccessibility}
         style={styles.starsRow}
       >
-        {Array.from({ length: MAX_STARS }).map((_, index) => {
-          const isCenter = index === 1;
+        {Array.from({ length: maxStars }).map((_, index) => {
+          const isCenter = maxStars % 2 === 1 && index === centerIndex;
           return (
             <View
               key={`victory-star-${index + 1}`}
@@ -92,7 +98,7 @@ function ObjectivesResultBlock({
   result,
   ctx,
 }: {
-  readonly result: Extract<VictoryResultSummary, { readonly kind: 'OBJECTIVES' }>;
+  readonly result: { readonly goalsCompleted: number; readonly goalsTotal: number };
   readonly ctx: VictoryResultRenderContext;
 }) {
   const styles = useMemo(
@@ -132,7 +138,7 @@ function TargetValueResultBlock({
   result,
   ctx,
 }: {
-  readonly result: Extract<VictoryResultSummary, { readonly kind: 'TARGET_VALUE' }>;
+  readonly result: { readonly targetTileValue: number };
   readonly ctx: VictoryResultRenderContext;
 }) {
   const styles = useMemo(
@@ -147,16 +153,21 @@ function TargetValueResultBlock({
     },
     ctx.locale,
   );
+  const badgeProps: TargetBadgeRenderProps = {
+    fillColor: ctx.theme.primary,
+    innerFillColor: blendHex(ctx.theme.primary, ctx.theme.primaryFg, TINT_RATIO.subtle),
+    strokeColor: blendHex(ctx.theme.primary, ctx.theme.primaryHover, TINT_RATIO.medium),
+    size: COMPONENT_SIZE.hexTileHero,
+  };
 
   return (
     <View testID="victory-result-target-value" style={styles.targetBlock}>
       <View style={styles.hexHeroWrap}>
-        <HexHeroBadgeSvg
-          fillColor={ctx.theme.primary}
-          innerFillColor={blendHex(ctx.theme.primary, ctx.theme.primaryFg, TINT_RATIO.subtle)}
-          strokeColor={blendHex(ctx.theme.primary, ctx.theme.primaryHover, TINT_RATIO.medium)}
-          size={COMPONENT_SIZE.hexTileHero}
-        />
+        {ctx.targetBadgeRenderer ? (
+          ctx.targetBadgeRenderer(badgeProps)
+        ) : (
+          <HexHeroBadgeSvg {...badgeProps} />
+        )}
         <View style={styles.hexHeroContent}>
           <Text style={styles.hexHeroValue}>{result.targetTileValue}</Text>
           <SparkleBadgeIcon color={ctx.theme.primaryFg} size={ICON_SIZE.xs} />
@@ -173,7 +184,7 @@ function CustomResultBlock({
   result,
   ctx,
 }: {
-  readonly result: Extract<VictoryResultSummary, { readonly kind: 'CUSTOM' }>;
+  readonly result: { readonly metrics: readonly { readonly key: string; readonly label: import('../../application/value-objects').I18nKeyDTO; readonly value: number }[] };
   readonly ctx: VictoryResultRenderContext;
 }) {
   const styles = useMemo(
@@ -205,11 +216,39 @@ function CustomResultBlock({
 }
 
 export const DEFAULT_VICTORY_RESULT_RENDERERS: VictoryResultRendererRegistry = {
-  LEVEL_STARS: (result, ctx) => <LevelStarsResultBlock result={result} ctx={ctx} />,
-  OBJECTIVES: (result, ctx) => <ObjectivesResultBlock result={result} ctx={ctx} />,
-  TARGET_VALUE: (result, ctx) => <TargetValueResultBlock result={result} ctx={ctx} />,
+  LEVEL_STARS: (result, ctx) => (
+    <LevelStarsResultBlock
+      result={result as { readonly stars: number; readonly maxStars?: number }}
+      ctx={ctx}
+    />
+  ),
+  OBJECTIVES: (result, ctx) => (
+    <ObjectivesResultBlock
+      result={result as { readonly goalsCompleted: number; readonly goalsTotal: number }}
+      ctx={ctx}
+    />
+  ),
+  TARGET_VALUE: (result, ctx) => (
+    <TargetValueResultBlock
+      result={result as { readonly targetTileValue: number }}
+      ctx={ctx}
+    />
+  ),
   SCORE_ONLY: () => null,
-  CUSTOM: (result, ctx) => <CustomResultBlock result={result} ctx={ctx} />,
+  CUSTOM: (result, ctx) => (
+    <CustomResultBlock
+      result={
+        result as {
+          readonly metrics: readonly {
+            readonly key: string;
+            readonly label: import('../../application/value-objects').I18nKeyDTO;
+            readonly value: number;
+          }[];
+        }
+      }
+      ctx={ctx}
+    />
+  ),
 };
 
 export function renderVictoryResultSummary(
@@ -217,8 +256,19 @@ export function renderVictoryResultSummary(
   ctx: VictoryResultRenderContext,
   registry: VictoryResultRendererRegistry = DEFAULT_VICTORY_RESULT_RENDERERS,
 ): ReactNode {
-  const renderer = registry[result.kind] as VictoryResultRenderer<typeof result.kind>;
-  return renderer(result as never, ctx);
+  const renderer = Object.prototype.hasOwnProperty.call(registry, result.kind)
+    ? registry[result.kind]
+    : Object.prototype.hasOwnProperty.call(DEFAULT_VICTORY_RESULT_RENDERERS, result.kind)
+      ? DEFAULT_VICTORY_RESULT_RENDERERS[result.kind]
+      : undefined;
+  if (renderer) {
+    return renderer(result, ctx);
+  }
+  const withMetrics = result as { readonly metrics?: readonly unknown[] };
+  if (Array.isArray(withMetrics.metrics) && withMetrics.metrics.length > 0) {
+    return DEFAULT_VICTORY_RESULT_RENDERERS.CUSTOM(result, ctx);
+  }
+  return null;
 }
 
 function createStyles(theme: Theme, accentColor: string) {

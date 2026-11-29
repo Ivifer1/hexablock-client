@@ -5,8 +5,8 @@ import { LEVEL_SELECTION_TEXT_CATALOG } from './levelSelectionTranslations';
 import { OUTCOME_TEXT_CATALOG } from './outcomeTranslations';
 
 export const DEFAULT_LOCALES: readonly LocaleDescriptor[] = [
-  { code: 'es', nativeName: 'Español' },
-  { code: 'en', nativeName: 'English' },
+  { code: 'es', nativeName: 'Español', numberLocale: 'es-ES', thousandsSeparator: ' ' },
+  { code: 'en', nativeName: 'English', numberLocale: 'en-US', thousandsSeparator: ',' },
 ];
 
 export const SETTINGS_TEXT_CATALOG: Readonly<

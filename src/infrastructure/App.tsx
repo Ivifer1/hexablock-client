@@ -71,18 +71,29 @@ const navigationHandlers: {
   onGoBackHome: () => undefined,
 };
 
+const HOME_DESTINATION_HANDLERS: Readonly<
+  Record<string, (targetGameId: GameId | null) => void>
+> = {
+  SETTINGS: () => navigationHandlers.onOpenSettings(),
+  LOGIN: () => navigationHandlers.onOpenAuth('HOME'),
+  LEVELS: (targetGameId) => {
+    if (targetGameId) navigationHandlers.onOpenLevels(targetGameId);
+  },
+  DIRECT: (targetGameId) => {
+    if (targetGameId) navigationHandlers.onOpenTempMatch(targetGameId, null, 'HOME');
+  },
+};
+
 const homeNavigator: IHomeNavigationPort = {
   navigate: (destination, modeId) => {
     const targetGameId = modeId ?? compositionRoot.homeSelectionPreference.load();
-    if (destination === 'SETTINGS') {
-      navigationHandlers.onOpenSettings();
-    } else if (destination === 'LOGIN') {
-      navigationHandlers.onOpenAuth('HOME');
-    } else if (destination === 'LEVELS' && targetGameId) {
-      navigationHandlers.onOpenLevels(targetGameId);
-    } else if (destination === 'DIRECT' && targetGameId) {
-      navigationHandlers.onOpenTempMatch(targetGameId, null, 'HOME');
-    }
+    const handler = Object.prototype.hasOwnProperty.call(
+      HOME_DESTINATION_HANDLERS,
+      destination,
+    )
+      ? HOME_DESTINATION_HANDLERS[destination]
+      : undefined;
+    handler?.(targetGameId);
   },
 };
 
