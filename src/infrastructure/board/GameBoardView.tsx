@@ -11,6 +11,7 @@ import { LIGHT_THEME, resolveAccentColor, type Theme } from '../theme';
 import { BoardCellView } from './BoardCellView';
 import { computeBoardViewport, screenPointToBoardPoint } from './BoardViewportMath';
 import { DefaultCellContentRenderer } from './DefaultCellContentRenderer';
+import type { IBoardOverlayRenderer } from './IBoardOverlayRenderer';
 import type { ICellContentRenderer } from './ICellContentRenderer';
 import type { ICellShapeRenderer } from './ICellShapeRenderer';
 import { PolygonCellShapeRenderer } from './PolygonCellShapeRenderer';
@@ -21,6 +22,8 @@ export interface GameBoardViewProps<TCellVisual = unknown> {
   readonly accentColor?: string;
   readonly shapeRenderer?: ICellShapeRenderer;
   readonly contentRenderer?: ICellContentRenderer<TCellVisual>;
+  readonly backgroundOverlay?: IBoardOverlayRenderer<TCellVisual>;
+  readonly foregroundOverlay?: IBoardOverlayRenderer<TCellVisual>;
   readonly paddingRatio?: number;
   readonly width?: number;
   readonly height?: number;
@@ -47,6 +50,8 @@ export function GameBoardView<TCellVisual = unknown>({
   accentColor,
   shapeRenderer = DEFAULT_SHAPE_RENDERER,
   contentRenderer = DEFAULT_CONTENT_RENDERER as ICellContentRenderer<TCellVisual>,
+  backgroundOverlay,
+  foregroundOverlay,
   paddingRatio,
   width,
   height,
@@ -116,6 +121,11 @@ export function GameBoardView<TCellVisual = unknown>({
         viewBox={viewport.viewBox}
         preserveAspectRatio="xMidYMid meet"
       >
+        {backgroundOverlay?.renderOverlay({
+          board,
+          theme,
+          accentColor: resolvedAccent,
+        })}
         {board.cells.map((cell) => (
           <BoardCellView
             key={cell.coordKey}
@@ -127,6 +137,11 @@ export function GameBoardView<TCellVisual = unknown>({
             onPress={onCellPress}
           />
         ))}
+        {foregroundOverlay?.renderOverlay({
+          board,
+          theme,
+          accentColor: resolvedAccent,
+        })}
       </Svg>
     </View>
   );
