@@ -31,7 +31,14 @@ Introduce a geometry-agnostic board projection pipeline in `application` and `ad
 | `ICellContentRenderer<TCellVisual>` | Interface (Strategy) | Infrastructure (`src/infrastructure/board/ICellContentRenderer.ts`) | Renders variant-specific visual content inside a cell's SVG group (color fill, piece id, color stack, number tile) without modifying `BoardCellView` or `GameBoardView`. |
 | `DefaultCellContentRenderer` | Class (Strategy) | Infrastructure (`src/infrastructure/board/DefaultCellContentRenderer.ts`) | Minimal fallback content renderer for occupied cells when no variant-specific renderer is supplied. |
 | `BoardCellView<TCellVisual>` | React Native SVG component | Infrastructure (`src/infrastructure/board/BoardCellView.tsx`) | Dedicated visual component for a single logical cell (`BoardCellViewDTO`), delegating shape and content rendering to `ICellShapeRenderer` and `ICellContentRenderer` and forwarding tap intents. |
-| `GameBoardView<TCellVisual>` | React Native component | Infrastructure (`src/infrastructure/board/GameBoardView.tsx`) | Shared dumb SVG board component that fits any `BoardViewDTO` to the viewport and renders a `BoardCellView` per cell. |
+| `GameBoardView<TCellVisual>` | React Native component | Infrastructure (`src/infrastructure/board/GameBoardView.tsx`) | Shared dumb SVG board component that fits any `BoardViewDTO` to the viewport and renders a `BoardCellView` per cell, plus optional background/foreground overlays. |
+| `CellVisualSurface` | Structural contract | Infrastructure (`src/infrastructure/board/PolygonCellShapeRenderer.tsx`) | Optional `fill`/`stroke`/`strokeWidth`/`opacity` a variant's `cell.visual` may carry so the shape renderer paints per-cell colors without knowing the variant. |
+| `IBoardOverlayRenderer<TCellVisual>` | Interface (Strategy) | Infrastructure (`src/infrastructure/board/IBoardOverlayRenderer.ts`) | Renders optional SVG layers in board space behind or above the cells (silhouettes, piece connectors). |
+| `BoardSurfaceCard` | React Native component | Infrastructure (`src/infrastructure/board/BoardSurfaceCard.tsx`) | Themed 2D Flat card around the board with optional header (dot, title, badge), matching Stitch 09a-09d. |
+| `SolidTileContentRenderer` | Class (Strategy) | Infrastructure (`src/infrastructure/board/renderers/`) | Center pip on occupied solid tiles (Lines look, Stitch 09a). |
+| `NumericTileContentRenderer` + `NUMERIC_TILE_PALETTE` | Class (Strategy) + palette | Infrastructure (`src/infrastructure/board/renderers/`) | Centered value label with power-of-2 color scale (Merge look, Stitch 09d). |
+| `StackedTileContentRenderer` | Class (Strategy) | Infrastructure (`src/infrastructure/board/renderers/`) | Offset polygon layers plus count badge (Sort look, Stitch 09c). |
+| `ConnectedPieceOverlayRenderer` | Class (Strategy) | Infrastructure (`src/infrastructure/board/renderers/`) | Links and center nodes between adjacent cells of the same `pieceId` (Fit look, Stitch 09b). |
 
 ## Clean Architecture
 - **Dependency directions (all inwards):**
@@ -56,7 +63,7 @@ Introduce a geometry-agnostic board projection pipeline in `application` and `ad
 | Pattern | Participants (role → class) | Problem it solves here | Simpler alternative rejected and why |
 | --- | --- | --- | --- |
 | **Bridge** | Abstraction → `BoardPresenter` & `GameBoardView`; Implementor → `IBoardGridLayout<TCoord>`; Concrete Implementor → `HexGridLayout` (future: `TriangleGridLayout`, `SquareGridLayout`). | Decouples two independent axes of change: *board presentation / variant visuals* and *grid geometry*. Prevents combinatorial explosion (`HexLinesBoard`, `TriangleLinesBoard`, `HexMergeBoard`, …). | Embedding axial hex math directly inside `GameBoardView` or `BoardPresenter` would hardcode hexagons into the shared UI and require duplicating the entire board component for non-hexagonal grids. |
-| **Strategy** | Context → `GameBoardView` & `BoardPresenter`; Strategies → `ICellShapeRenderer` (`PolygonCellShapeRenderer`), `ICellContentRenderer` (`DefaultCellContentRenderer` + per-variant renderers), `ICellVisualMapper`. | Allows swapping cell contour style (sharp vs. rounded polygon) and variant cell contents (color, stack, number, piece id) without `switch(variant)` conditionals. | Passing `variantId` and branching with `switch` inside `GameBoardView` violates OCP and `.agents/rules` UI directives. |
+| **Strategy** | Context → `GameBoardView` & `BoardPresenter`; Strategies → `ICellShapeRenderer` (`PolygonCellShapeRenderer`), `ICellContentRenderer` (`DefaultCellContentRenderer`, `SolidTile`, `NumericTile`, `StackedTile`), `IBoardOverlayRenderer` (`ConnectedPieceOverlayRenderer`), `ICellVisualMapper`. | Allows swapping cell contour style (sharp vs. rounded polygon) and variant cell contents (color, stack, number, piece id) without `switch(variant)` conditionals. | Passing `variantId` and branching with `switch` inside `GameBoardView` violates OCP and `.agents/rules` UI directives. |
 
 ## Extensibility and infrastructure independence
 - **To add a triangular or square board:** Implement `IBoardGridLayout<TriangleCoord>` (e.g., `TriangleGridLayout` returning 3 vertices per cell with up/down parity). `BoardPresenter`, `BoardViewDTO`, `PolygonCellShapeRenderer`, and `GameBoardView` work out of the box.
@@ -82,6 +89,14 @@ Introduce a geometry-agnostic board projection pipeline in `application` and `ad
 | Viewport fitting & inverse transform | `should_center_board_and_invert_screen_points_accurately_when_viewport_aspect_differs` | unit (`test/infrastructure/board/board-viewport-math.test.ts`) |
 | Shared SVG board rendering | `should_render_all_cells_and_forward_cell_press_when_given_board_view_dto` | UI (`test/infrastructure/board/game-board-view.test.tsx`) |
 | Pluggable shape & content strategies | `should_delegate_cell_shape_and_content_rendering_to_injected_strategies` | UI (`test/infrastructure/board/game-board-view.test.tsx`) |
+| Empty-cell center dot | `should_render_empty_center_dot_only_on_empty_cells_by_default` | UI (`game-board-view.test.tsx`) |
+| Per-cell colors and line glow | `should_apply_per_cell_visual_surface_colors_and_line_glow_highlight` | UI (`game-board-view.test.tsx`) |
+| Background/foreground overlays | `should_render_background_and_foreground_svg_overlays_when_provided` | UI (`game-board-view.test.tsx`) |
+| Board card with header | `should_render_board_surface_card_with_optional_header_and_board_child` | UI (`game-board-view.test.tsx`) |
+| Solid pip only when occupied | `should_render_solid_tile_center_pip_only_for_occupied_cells` | UI (`test/infrastructure/board/board-content-renderers.test.tsx`) |
+| Numeric palette and labels | `should_render_numeric_tiles_with_power_of_two_palette_and_centered_labels` | UI (`board-content-renderers.test.tsx`) |
+| Stack layers capped plus badge | `should_render_stacked_polygon_layers_capped_at_max_visible_and_count_badge` | UI (`board-content-renderers.test.tsx`) |
+| Piece connectors | `should_connect_adjacent_cells_of_same_piece_and_skip_non_adjacent_cells` | UI (`board-content-renderers.test.tsx`) |
 
 ## Open questions for the team
 1. **Hex orientation default:** Should `HexGridLayout` default to `'pointy-top'` (matching standard Hexa Lines / Hexa Merge boards and `HexShowcaseFrame`) with `'flat-top'` supported via constructor option?
@@ -92,14 +107,18 @@ Introduce a geometry-agnostic board projection pipeline in `application` and `ad
 - Implemented `IBoardGridLayout<TCoord>`, `HexGridLayout` (supporting `'pointy-top'` and `'flat-top'` orientations with axial rounding hit-testing), `ICellVisualMapper`, `IdentityCellVisualMapper`, `BoardPresenter`, and `BoardOutputStore` in `src/adapters/`.
 - Implemented `BoardViewportMath` (aspect-preserving `viewBox`, inverse screen-to-board transforms, and generic rounded-polygon SVG path builder), `ICellShapeRenderer`, `PolygonCellShapeRenderer`, `ICellContentRenderer`, `DefaultCellContentRenderer`, `BoardCellView`, and `GameBoardView` in `src/infrastructure/board/`.
 - Added `cellState: CellState` (open string union) on `BoardCellViewDTO` so the teammate's upcoming cell State pattern plugs cleanly via `ICellVisualMapper` without touching UI components.
+- Visual pass aligned with Stitch screens 09a-09d (2D Flat): `PolygonCellShapeRenderer` now draws an empty-cell center dot, reads optional per-cell `CellVisualSurface` colors, supports a `line-glow` highlight and uses a 1.5px stroke; `GameBoardView` accepts `backgroundOverlay`/`foregroundOverlay`; `BoardSurfaceCard` frames the board.
+- Added four injectable renderers (`SolidTile`, `NumericTile`, `StackedTile`, `ConnectedPieceOverlay`) under `src/infrastructure/board/renderers/`, with no mode conditionals.
+- Not wired into `TemporaryMatchScreen`/`App.tsx` yet by team decision, so the board is not visible in the app; it is covered by unit/UI tests only.
 
 ## Verification
 - `npm run lint` (`eslint .`): 0 errors, 0 warnings.
 - `npm run typecheck` (`tsc --noEmit`): 0 errors.
 - `npm run test:arch` (`jest test/architecture`): 3/3 suites passed (61/61 tests — `layer-boundaries`, `solid-architecture`, `lsp-contracts`).
-- `npm test` (`jest`): 40/40 suites passed (358/358 tests), including 4 new suites (`hex-grid-layout.test.ts`, `board-presenter.test.ts`, `board-viewport-math.test.ts`, `game-board-view.test.tsx`) proving both hexagonal and triangular board projection/rendering.
+- `npm test` (`jest`): 41/41 suites passed (366/366 tests), including the new board suites (`hex-grid-layout.test.ts`, `board-presenter.test.ts`, `board-viewport-math.test.ts`, `game-board-view.test.tsx`, `board-content-renderers.test.tsx`) proving hexagonal and triangular projection and the four variant renderers.
 
 ## AI usage
 - Tool/model: Antigravity (Gemini 4 Neon).
 - Prompts: Reviewed 1.5 variability dimensions against engine core; discussed decoupling cell logic, cell State pattern, and geometric rendering (hexagons vs. triangles/squares); designed and implemented the shared geometry-agnostic board renderer (`BoardCellView`, `GameBoardView`, `IBoardGridLayout`, `HexGridLayout`, `BoardPresenter`).
 - Team modifications / decisions: Human aligned on keeping `Board<TCell>` generic, separating `BoardCellView` as the visual counterpart of a logical cell, adding an open `cellState` field for the teammate's State pattern, and approved the change record before implementation.
+- Second pass (2D Flat visuals, 2026-11-29): Antigravity (Claude Sonnet 5.5) inspected the Stitch 09a-09d mockups and implemented the shape-painting upgrades, overlays, `BoardSurfaceCard` and the four content renderers in two gated steps, pushing after step 1 as the team requested. Team decision: keep the board out of the app wiring for now.
