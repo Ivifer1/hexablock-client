@@ -1,3 +1,23 @@
+export {
+  AuthActionController,
+  type AuthActionControllerDeps,
+} from './AuthActionController';
+export { AuthFormController } from './AuthFormController';
+export { AuthMockModeController } from './AuthMockModeController';
+export { AuthPresenter, type IAuthPresenter } from './AuthPresenter';
+export {
+  AuthStateHolder,
+  createInitialAuthSnapshot,
+  EMPTY_AUTH_FIELD_ERRORS,
+  type AuthSnapshot,
+} from './AuthStateHolder';
+export {
+  DefaultAuthValidationPolicy,
+  DEFAULT_MIN_PASSWORD_LENGTH,
+} from './DefaultAuthValidationPolicy';
+export { MockAuthGateway } from './MockAuthGateway';
+export { NoopAuthGateway } from './NoopAuthGateway';
+export { ToggleableAuthGateway } from './ToggleableAuthGateway';
 export type {
   HomePresentationInput,
   IHomePresenter,
