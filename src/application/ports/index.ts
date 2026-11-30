@@ -20,6 +20,8 @@ export type {
   IAudioSettingsPreference,
 } from './IAudioSettingsPreference';
 export type { IClockPort } from './IClockPort';
+export type { IDefeatController } from './IDefeatController';
+export type { IDefeatNavigationPort } from './IDefeatNavigationPort';
 export type { IErrorReporterPort } from './IErrorReporterPort';
 export type { IGameModeCatalog, IGameModeRegistry } from './IGameModeRegistry';
 export type { IGameSessionStore } from './IGameSessionStore';
@@ -36,6 +38,13 @@ export type { ILocaleCatalog, LocaleDescriptor } from './ILocaleCatalog';
 export type { ILocaleController } from './ILocaleController';
 export type { ILocalePreference } from './ILocalePreference';
 export type { ILoggerPort } from './ILoggerPort';
+export type { IOutcomeFixtureProvider } from './IOutcomeFixtureProvider';
+export type {
+  DefeatMetricsEvaluation,
+  IOutcomeMetricsPolicy,
+  IOutcomeMetricsPolicyRegistry,
+  VictoryMetricsEvaluation,
+} from './IOutcomeMetricsPolicy';
 export type { IProgressRepository } from './IProgressRepository';
 export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';
@@ -45,4 +54,6 @@ export type { ITextCatalog, LocaleCode, SupportedLocale } from './ITextCatalog';
 export type { IThemeController } from './IThemeController';
 export type { IThemePreference, ThemeMode } from './IThemePreference';
 export type { IUseCase } from './IUseCase';
+export type { IVictoryController } from './IVictoryController';
+export type { IVictoryNavigationPort } from './IVictoryNavigationPort';
 export type { PreferenceSaveResult } from './PreferenceSaveResult';

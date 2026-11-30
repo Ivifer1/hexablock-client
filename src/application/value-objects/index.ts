@@ -6,7 +6,15 @@ export type {
   AuthSubmissionStatus,
   AuthViewDTO,
 } from './auth.dto';
-export type { DefeatAction, DefeatReason, DefeatViewDTO } from './defeat.dto';
+export type {
+  BoardBounds,
+  BoardCellViewDTO,
+  BoardViewDTO,
+  CellHighlightState,
+  CellState,
+  Point2D,
+} from './board-view.dto';
+export type { DefeatAction, DefeatReason, DefeatTone, DefeatViewDTO } from './defeat.dto';
 export type {
   GameControlAction,
   GameControlDTO,
@@ -35,6 +43,9 @@ export type {
 } from './settings.dto';
 export { HistoryDirection } from './history-direction';
 export type {
+  OutcomeStatDTO,
+  OutcomeStatFormatKey,
+  OutcomeStatIconKey,
   VictoryAction,
   VictoryMetricDTO,
   VictoryResultSummary,

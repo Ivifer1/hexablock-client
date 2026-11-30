@@ -1,12 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { RADIUS, withAlpha, type Theme } from '../theme';
+
+export interface MenuBackgroundPatternProps {
+  readonly color: string;
+  readonly isDark: boolean;
+}
 
 export interface MenuBackgroundProps {
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly testID?: string;
+  readonly patternRenderer?: (props: MenuBackgroundPatternProps) => ReactNode;
 }
 
 export function buildMenuHexPatternSvg(color: string, isDark: boolean): string {
@@ -31,6 +37,7 @@ export function MenuBackground({
   theme,
   isDark,
   testID = 'menu-background',
+  patternRenderer,
 }: MenuBackgroundProps) {
   const patternSvg = useMemo(
     () => buildMenuHexPatternSvg(theme.primary, isDark),
@@ -54,7 +61,11 @@ export function MenuBackground({
         ]}
       />
       <View testID={`${testID}-hex-pattern`} style={styles.hexOverlay}>
-        <SvgXml xml={patternSvg} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
+        {patternRenderer ? (
+          patternRenderer({ color: theme.primary, isDark })
+        ) : (
+          <SvgXml xml={patternSvg} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
+        )}
       </View>
     </View>
   );

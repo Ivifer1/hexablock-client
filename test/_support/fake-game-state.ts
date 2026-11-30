@@ -1,7 +1,8 @@
+import { Board } from '../../src/domain/board/board';
 import { BaseGameState } from '../../src/domain/rules/game-state';
 import { GameStatus } from '../../src/domain/rules/game-status';
-import { HexBoard } from '../../src/domain/board/hex-board';
 import { HexCoord } from '../../src/domain/topology/hex-coord';
+import { HexDirection } from '../../src/domain/topology/hex-direction';
 import { FakeCell } from './fake-cell';
 
 export interface FakeMove {
@@ -9,13 +10,13 @@ export interface FakeMove {
   readonly cell: FakeCell;
 }
 
-export interface FakeGameState extends BaseGameState<FakeCell> {
+export interface FakeGameState extends BaseGameState<FakeCell, HexCoord, HexDirection> {
   readonly targetScore?: number;
   readonly extraFlag?: string;
 }
 
 export function createFakeGameState(params: {
-  board: HexBoard<FakeCell>;
+  board: Board<FakeCell, HexCoord, HexDirection>;
   score?: number;
   moveCount?: number;
   status?: GameStatus;

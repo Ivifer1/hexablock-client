@@ -1,4 +1,5 @@
 export type { IAuthOutputPort } from './IAuthOutputPort';
+export type { IBoardOutputPort } from './IBoardOutputPort';
 export type { IDefeatOutputPort } from './IDefeatOutputPort';
 export type { IGameControlsOutputPort } from './IGameControlsOutputPort';
 export type { IGameHudOutputPort } from './IGameHudOutputPort';

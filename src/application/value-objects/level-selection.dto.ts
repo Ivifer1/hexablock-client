@@ -2,7 +2,7 @@ import type { I18nKeyDTO } from './i18n-key.dto';
 import type { ScreenLoadState } from './screen-load-state';
 import type { GameId, LevelNumber } from './game-hud.dto';
 
-export type LevelStatus = 'LOCKED' | 'AVAILABLE' | 'COMPLETED';
+export type LevelStatus = string;
 
 export interface LevelSelectionItemDTO {
   readonly levelNumber: LevelNumber;
@@ -11,7 +11,7 @@ export interface LevelSelectionItemDTO {
   readonly bestScore: number | null;
 }
 
-export type LevelSelectionAction = 'RETRY';
+export type LevelSelectionAction = string;
 
 export interface LevelSelectionViewDTO {
   readonly state: ScreenLoadState;
@@ -21,6 +21,7 @@ export interface LevelSelectionViewDTO {
   readonly backLabel?: I18nKeyDTO;
   readonly accentColor?: string;
   readonly showsStars: boolean;
+  readonly maxStars?: number;
   readonly completedCount: number | null;
   readonly totalCount: number | null;
   readonly levels: readonly LevelSelectionItemDTO[];
