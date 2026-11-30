@@ -18,7 +18,7 @@ import type {
   IThemeController,
   SupportedLocale,
 } from '../application/ports';
-import type { AuthViewDTO } from '../application/value-objects';
+import type { AuthViewDTO } from '../application/dtos';
 import { AuthErrorBanner } from './auth/AuthErrorBanner';
 import { AuthHeader } from './auth/AuthHeader';
 import { AuthTextField } from './auth/AuthTextField';

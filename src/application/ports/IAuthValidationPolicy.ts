@@ -1,4 +1,4 @@
-import type { AuthFieldName, AuthScreenMode } from '../value-objects';
+import type { AuthFieldName, AuthScreenMode } from '../dtos';
 
 export interface AuthFormFields {
   readonly identifier: string;

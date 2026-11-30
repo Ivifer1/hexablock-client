@@ -10,7 +10,7 @@ import type {
   AuthEntryOrigin,
   AuthScreenMode,
   AuthViewDTO,
-} from '../../src/application/value-objects';
+} from '../../src/application/dtos';
 import { AuthScreen } from '../../src/infrastructure/AuthScreen';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 

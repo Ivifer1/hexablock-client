@@ -1,5 +1,5 @@
 import type { ISettingsOutputPort } from '../../application/ports/output';
-import type { SettingsViewDTO } from '../../application/value-objects';
+import type { SettingsViewDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class SettingsOutputStore implements ISettingsOutputPort {

@@ -1,5 +1,5 @@
 export { Level } from './level';
 export type { LevelParams } from './level';
 export { LevelBuilder } from './level-builder';
-export { LevelGoal } from './level-goal';
-export { LevelId } from './level-id';
+export { createLevelGoal, levelGoalEquals, type LevelGoal } from './level-goal';
+export { createLevelId, levelIdEquals, levelIdKey, type LevelId } from './level-id';

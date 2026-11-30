@@ -16,7 +16,7 @@ import type {
 import type {
   LevelSelectionItemDTO,
   LevelSelectionViewDTO,
-} from '../application/value-objects';
+} from '../application/dtos';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import { LevelCell } from './level-selection/LevelCell';
 import { LevelProgressSummary } from './level-selection/LevelProgressSummary';

@@ -1,5 +1,5 @@
 /**
- * ITopology<TCoord, TDirection> (Domain Strategy / Abstraction - GoF & DDD)
+ * ITopology<TCoord, TDirection> (GoF Strategy)
  *
  * Defines the generic interface contract for spatial navigation, neighbor queries,
  * distance metrics, and line projection across ANY regular or irregular grid topology

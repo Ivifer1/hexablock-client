@@ -9,7 +9,6 @@ import {
   ApplyMoveRequest,
   ApplyMoveUseCase,
 } from '../../../src/application/use-cases/apply-move.use-case';
-import { VariantId } from '../../../src/domain/progress/variant-id';
 import { GameEngine, MoveOutcome } from '../../../src/domain/engine';
 import { SeededRandom } from '../../../src/domain/random/seeded-random';
 import { GameStateMother } from '../engine/game-state-mother';
@@ -44,7 +43,7 @@ export class AopAspectsTestAPI {
   private decoratedUseCase?: IUseCase<ApplyMoveRequest<FakeMove>, MoveOutcome<FakeGameState>>;
   private lastOutcome?: MoveOutcome<FakeGameState>;
   private capturedError?: Error;
-  private variantId = VariantId.of('mode-alpha');
+  private variantId = 'mode-alpha';
 
   private constructor() {}
 
@@ -94,7 +93,7 @@ export class AopAspectsTestAPI {
   }
 
   public givenAutoSavedApplyMove(variant = 'mode-alpha'): this {
-    this.variantId = VariantId.of(variant);
+    this.variantId = variant;
     const base = this.buildStartedBaseUseCase();
     this.decoratedUseCase = new AutoSaveUseCaseDecorator({
       inner: base,
@@ -110,7 +109,7 @@ export class AopAspectsTestAPI {
     endMillis: number,
     variant = 'mode-alpha',
   ): this {
-    this.variantId = VariantId.of(variant);
+    this.variantId = variant;
     this.clock = new FakeClock([startMillis, endMillis]);
     const operation = 'ApplyMove';
     const base = this.buildStartedBaseUseCase();

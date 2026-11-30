@@ -6,7 +6,7 @@ import type { ICoord } from '../../domain/topology/icoord';
 /**
  * ILevelSource<TCell, TPiece, TCoord> (Application Output Port - DIP)
  *
- * Intent-based catalog/repository port for loading Level Aggregate Roots
+ * Intent-based catalog/repository port for loading Level blueprints
  * without coupling to JSON files, local storage, or remote HTTP APIs.
  */
 export interface ILevelSource<TCell, TPiece, TCoord extends ICoord> {

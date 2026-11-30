@@ -2,7 +2,7 @@ import type {
   IAuthFormController,
   IAuthValidationPolicy,
 } from '../../application/ports';
-import type { AuthFieldName } from '../../application/value-objects';
+import type { AuthFieldName } from '../../application/dtos';
 import type { IAuthPresenter } from './AuthPresenter';
 import type { AuthStateHolder } from './AuthStateHolder';
 

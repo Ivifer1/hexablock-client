@@ -1,6 +1,6 @@
 import type { GameModeDescriptor } from '../../application/modes';
 import type { ILevelCatalogProvider, LevelCatalogResult } from '../../application/ports';
-import type { LevelSelectionItemDTO } from '../../application/value-objects';
+import type { LevelSelectionItemDTO } from '../../application/dtos';
 
 export class DefaultLevelCatalogProvider implements ILevelCatalogProvider {
   public constructor(

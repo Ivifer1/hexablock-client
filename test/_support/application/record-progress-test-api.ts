@@ -2,11 +2,13 @@ import {
   RecordProgressResponse,
   RecordProgressUseCase,
 } from '../../../src/application/use-cases/record-progress.use-case';
-import { GameProgress } from '../../../src/domain/progress/game-progress';
-import { HighScore } from '../../../src/domain/progress/high-score';
-import { LevelIndex } from '../../../src/domain/progress/level-index';
-import { StarRating } from '../../../src/domain/progress/star-rating';
-import { VariantId } from '../../../src/domain/progress/variant-id';
+import {
+  GameProgress,
+  validateHighScore,
+  validateLevelIndex,
+  validateStarRating,
+  validateVariantId,
+} from '../../../src/domain/progress';
 import { GameStatus } from '../../../src/domain/rules/game-status';
 import { InMemoryProgressRepository } from './in-memory-progress-repository';
 
@@ -14,7 +16,7 @@ import { InMemoryProgressRepository } from './in-memory-progress-repository';
  * RecordProgressTestAPI (Layer 2 Testing API)
  *
  * Encapsulates RecordProgressUseCase (UC-004), InMemoryProgressRepository,
- * and application progress Value Objects for clean Layer 1 tests.
+ * and progress data types for clean Layer 1 tests.
  */
 export class RecordProgressTestAPI {
   private readonly repository = new InMemoryProgressRepository();
@@ -34,14 +36,9 @@ export class RecordProgressTestAPI {
     completedLevel?: number;
     stars?: number;
   }): this {
-    let progress = GameProgress.initial(VariantId.of(params.variant)).withHighScore(
-      HighScore.of(params.bestScore),
-    );
+    let progress = GameProgress.initial(params.variant).withHighScore(params.bestScore);
     if (params.completedLevel !== undefined) {
-      progress = progress.withCompletedLevel(
-        LevelIndex.of(params.completedLevel),
-        StarRating.of(params.stars ?? 0),
-      );
+      progress = progress.withCompletedLevel(params.completedLevel, params.stars ?? 0);
     }
     this.repository.seed(progress);
     return this;
@@ -55,7 +52,7 @@ export class RecordProgressTestAPI {
   public whenCreatingInvalidVariantId(raw: string): this {
     this.capturedError = undefined;
     try {
-      VariantId.of(raw);
+      validateVariantId(raw);
     } catch (err) {
       this.capturedError = err as Error;
     }
@@ -65,7 +62,7 @@ export class RecordProgressTestAPI {
   public whenCreatingInvalidHighScore(raw: number): this {
     this.capturedError = undefined;
     try {
-      HighScore.of(raw);
+      validateHighScore(raw);
     } catch (err) {
       this.capturedError = err as Error;
     }
@@ -75,7 +72,7 @@ export class RecordProgressTestAPI {
   public whenCreatingInvalidStarRating(raw: number): this {
     this.capturedError = undefined;
     try {
-      StarRating.of(raw);
+      validateStarRating(raw);
     } catch (err) {
       this.capturedError = err as Error;
     }
@@ -85,7 +82,7 @@ export class RecordProgressTestAPI {
   public whenCreatingInvalidLevelIndex(raw: number): this {
     this.capturedError = undefined;
     try {
-      LevelIndex.of(raw);
+      validateLevelIndex(raw);
     } catch (err) {
       this.capturedError = err as Error;
     }
@@ -126,7 +123,7 @@ export class RecordProgressTestAPI {
   }
 
   public get responseBestScore(): number | undefined {
-    return this.lastResponse?.progress.bestScore.value;
+    return this.lastResponse?.progress.bestScore;
   }
 
   public get responseCompletedCount(): number | undefined {
@@ -134,19 +131,15 @@ export class RecordProgressTestAPI {
   }
 
   public responseStarsForLevel(level: number): number | undefined {
-    return this.lastResponse?.progress.starsFor(LevelIndex.of(level))?.value;
+    return this.lastResponse?.progress.starsByLevel[level];
   }
 
   public storedBestScoreFor(variant: string): number | undefined {
-    return this.repository.getStored(VariantId.of(variant))?.bestScore.value;
+    return this.repository.getStored(variant)?.bestScore;
   }
 
   public storedHasCompletedLevel(variant: string, level: number): boolean {
-    return (
-      this.repository
-        .getStored(VariantId.of(variant))
-        ?.hasCompleted(LevelIndex.of(level)) ?? false
-    );
+    return this.repository.getStored(variant)?.hasCompleted(level) ?? false;
   }
 
   public get repositoryWriteCount(): number {
@@ -165,11 +158,11 @@ export class RecordProgressTestAPI {
     this.lastResponse = undefined;
     try {
       this.lastResponse = await this.useCase.execute({
-        variantId: VariantId.of(params.variant),
+        variantId: params.variant,
         status,
-        score: HighScore.of(params.score),
-        level: params.level !== undefined ? LevelIndex.of(params.level) : undefined,
-        stars: params.stars !== undefined ? StarRating.of(params.stars) : undefined,
+        score: params.score,
+        level: params.level,
+        stars: params.stars,
       });
     } catch (err) {
       this.capturedError = err as Error;

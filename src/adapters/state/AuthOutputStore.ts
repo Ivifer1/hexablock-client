@@ -1,5 +1,5 @@
 import type { IAuthOutputPort } from '../../application/ports/output';
-import type { AuthViewDTO } from '../../application/value-objects';
+import type { AuthViewDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class AuthOutputStore

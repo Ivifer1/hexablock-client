@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { SettingsSessionDTO } from '../../application/value-objects';
+import type { SettingsSessionDTO } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   RADIUS,

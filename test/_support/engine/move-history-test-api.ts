@@ -1,9 +1,9 @@
 import {
+  createRandomSnapshot,
   MoveFailureCode,
   MoveFailureReason,
   MoveHistory,
   MoveRecord,
-  RandomSnapshot,
   UndoLimit,
 } from '../../../src/domain/engine';
 import type { ScoreResult } from '../../../src/domain/rules/iscoring-policy';
@@ -66,7 +66,7 @@ export class MoveHistoryTestAPI {
   public whenCreatingRandomSnapshot(value: number): this {
     this.capturedError = undefined;
     try {
-      RandomSnapshot.of(value);
+      createRandomSnapshot(value);
     } catch (err) {
       this.capturedError = err as Error;
     }
@@ -89,7 +89,8 @@ export class MoveHistoryTestAPI {
   }
 
   public whenComparingIdenticalRandomSnapshots(value: number): this {
-    this.valueObjectsEqual = RandomSnapshot.of(value).equals(RandomSnapshot.of(value));
+    this.valueObjectsEqual =
+      createRandomSnapshot(value).value === createRandomSnapshot(value).value;
     return this;
   }
 
@@ -106,8 +107,8 @@ export class MoveHistoryTestAPI {
       afterState,
       events: [],
       scoreResult: ZERO_SCORE_RESULT,
-      randomBefore: randomBefore !== undefined ? RandomSnapshot.of(randomBefore) : undefined,
-      randomAfter: randomAfter !== undefined ? RandomSnapshot.of(randomAfter) : undefined,
+      randomBefore: randomBefore !== undefined ? createRandomSnapshot(randomBefore) : undefined,
+      randomAfter: randomAfter !== undefined ? createRandomSnapshot(randomAfter) : undefined,
     });
     this.requireHistory().record(record);
     return this;

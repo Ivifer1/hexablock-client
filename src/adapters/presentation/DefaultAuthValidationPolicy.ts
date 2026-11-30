@@ -3,7 +3,7 @@ import type {
   AuthFormFields,
   IAuthValidationPolicy,
 } from '../../application/ports';
-import type { AuthFieldName, AuthScreenMode } from '../../application/value-objects';
+import type { AuthFieldName, AuthScreenMode } from '../../application/dtos';
 
 export const DEFAULT_MIN_PASSWORD_LENGTH = 8;
 

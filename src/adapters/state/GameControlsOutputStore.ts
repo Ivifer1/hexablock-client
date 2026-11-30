@@ -1,5 +1,5 @@
 import type { IGameControlsOutputPort } from '../../application/ports/output';
-import type { GameControlsDTO } from '../../application/value-objects';
+import type { GameControlsDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class GameControlsOutputStore implements IGameControlsOutputPort {

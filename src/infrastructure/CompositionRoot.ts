@@ -1,5 +1,12 @@
 import { StaticAssetResolver } from '../adapters/assets';
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
+import {
+  HttpAuthGateway,
+  HttpClient,
+  HttpLevelCatalogProvider,
+  InMemoryTokenStore,
+  type HttpFetch,
+} from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   AuthOutputStore,
@@ -106,7 +113,7 @@ import type {
   LevelSelectionItemDTO,
   ScreenLoadState,
   SettingsEntryOrigin,
-} from '../application/value-objects';
+} from '../application/dtos';
 import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
@@ -174,6 +181,8 @@ export interface CompositionRootOptions {
   readonly initialLocale?: LocaleCode;
   readonly appVersion?: string | null;
   readonly isAccountSectionEnabled?: boolean;
+  readonly apiBaseUrl?: string;
+  readonly fetchFn?: HttpFetch;
 }
 
 const DEFAULT_METRICS_POLICY_FACTORIES: Readonly<
@@ -300,12 +309,30 @@ export class CompositionRoot {
     this.defeatOutput = new DefeatOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
     this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
-    this.sessionReader = options.sessionReader ?? new InMemoryHomeSessionReader();
+    const defaultSessionReader = new InMemoryHomeSessionReader();
+    const tokenStore = new InMemoryTokenStore();
+    const resolvedApiBaseUrl = (
+      options.apiBaseUrl ??
+      process.env.EXPO_PUBLIC_API_URL ??
+      ''
+    ).trim();
+    const httpClient =
+      resolvedApiBaseUrl.length > 0
+        ? new HttpClient({
+            baseUrl: resolvedApiBaseUrl,
+            getToken: () => tokenStore.getToken(),
+            fetchFn: options.fetchFn,
+          })
+        : undefined;
+    this.sessionReader = options.sessionReader ?? defaultSessionReader;
     const mutableSession = isMutableSessionReader(this.sessionReader)
       ? this.sessionReader
       : undefined;
+    const mutableSessionReader =
+      this.sessionReader instanceof InMemoryHomeSessionReader ? this.sessionReader : undefined;
     this.sessionActions =
-      options.sessionActions ?? new InMemorySessionActions(mutableSession);
+      options.sessionActions ??
+      new InMemorySessionActions(mutableSession, () => tokenStore.clear());
     this.themePreference = options.themePreference ?? new InMemoryThemePreference();
     this.themeController =
       options.themeController ??
@@ -375,12 +402,19 @@ export class CompositionRoot {
     this.authState = new AuthStateHolder();
     this.authMockModeController = new AuthMockModeController(false);
     const defaultMockGateway = new MockAuthGateway(mutableSession);
+    const liveAuthGateway: IAuthGatewayPort = httpClient
+      ? new HttpAuthGateway({
+          httpClient,
+          tokenStore,
+          sessionReader: mutableSessionReader,
+        })
+      : new NoopAuthGateway();
     this.authGateway =
       options.authGateway ??
       new ToggleableAuthGateway(
         this.authMockModeController,
         defaultMockGateway,
-        new NoopAuthGateway(),
+        liveAuthGateway,
       );
     this.authValidationPolicy =
       options.authValidationPolicy ?? new DefaultAuthValidationPolicy();
@@ -399,9 +433,12 @@ export class CompositionRoot {
       presenter: this.authPresenter,
     });
     this.levelSelectionState = new LevelSelectionStateHolder();
+    const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
-      new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
+      (httpClient
+        ? new HttpLevelCatalogProvider({ httpClient, fallback: fallbackLevelCatalog })
+        : fallbackLevelCatalog);
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
     this.levelSelectionPresenter = new LevelSelectionPresenter(

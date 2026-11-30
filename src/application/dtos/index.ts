@@ -33,6 +33,7 @@ export type {
   LevelSelectionViewDTO,
   LevelStatus,
 } from './level-selection.dto';
+export type { GameProgressDTO } from './progress.dto';
 export type { ScreenLoadState } from './screen-load-state';
 export type {
   LocaleCode,

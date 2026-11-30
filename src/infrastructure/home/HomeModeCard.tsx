@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import type { IAssetResolver, ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { I18nKeyDTO } from '../../application/value-objects';
+import type { I18nKeyDTO } from '../../application/dtos';
 import type { HomeLayoutMetrics } from '../homeLayout';
 import type { ModeIconComponent } from '../mode-icons';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';

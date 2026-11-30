@@ -1,11 +1,12 @@
 import { Board } from '../../../src/domain/board/board';
 import {
+  createLevelGoal,
+  createLevelId,
   Level,
   LevelBuilder,
-  LevelGoal,
-  LevelId,
+  levelIdEquals,
+  levelIdKey,
 } from '../../../src/domain/level';
-import { LevelIndex, VariantId } from '../../../src/domain/progress';
 import { LevelBoardInitializationService } from '../../../src/domain/services/level-board-initialization.service';
 import { BoardShape } from '../../../src/domain/topology/board-shape';
 import { HexCoord } from '../../../src/domain/topology/hex-coord';
@@ -55,16 +56,16 @@ export class LevelTestAPI {
   }
 
   public whenComparingIdenticalLevelIds(variant: string, levelNumber: number): this {
-    const a = LevelId.of(VariantId.of(variant), LevelIndex.of(levelNumber));
-    const b = LevelId.of(VariantId.of(variant), LevelIndex.of(levelNumber));
-    this.idsEqual = a.equals(b);
+    const a = createLevelId(variant, levelNumber);
+    const b = createLevelId(variant, levelNumber);
+    this.idsEqual = levelIdEquals(a, b);
     return this;
   }
 
   public whenCreatingInvalidGoal(type: string, targetCount: number): this {
     this.capturedError = undefined;
     try {
-      LevelGoal.of(type, targetCount);
+      createLevelGoal(type, targetCount);
     } catch (err) {
       this.capturedError = err as Error;
     }
@@ -74,12 +75,12 @@ export class LevelTestAPI {
   public whenBuildingHexLevelAndInitializingBoard(): this {
     this.capturedError = undefined;
     this.builtHexLevel = LevelBuilder.create<FakeCell, string, HexCoord>()
-      .withId(VariantId.of('mode-puzzle'), LevelIndex.of(3))
+      .withId('mode-puzzle', 3)
       .withShape(BoardShape.hexagonal(2))
       .withInitialCell(HexCoord.ORIGIN, createFakeCell('seed-1', 10))
       .withInitialCell(new HexCoord(1, 0), createFakeCell('seed-2', 20))
       .withPieces(['piece-a', 'piece-b'])
-      .withGoal(LevelGoal.of('CLEAR_STACKS', 5))
+      .withGoal(createLevelGoal('CLEAR_STACKS', 5))
       .build();
 
     this.initializedHexBoard = this.hexInitializer.execute(
@@ -93,10 +94,10 @@ export class LevelTestAPI {
     this.capturedError = undefined;
     const factory = new FakeTriangleGeometryFactory();
     const triangleLevel = LevelBuilder.create<FakeCell, string, FakeTriangleCoord>()
-      .withId(VariantId.of('mode-tri'), LevelIndex.of(1))
+      .withId('mode-tri', 1)
       .withShape(factory.createRegularShape(2))
       .withInitialCell(new FakeTriangleCoord(0, 0), createFakeCell('apex', 99))
-      .withGoal(LevelGoal.of('COVER_ALL', 6))
+      .withGoal(createLevelGoal('COVER_ALL', 6))
       .build();
 
     this.initializedTriangleBoard = this.triangleInitializer.execute(
@@ -110,7 +111,7 @@ export class LevelTestAPI {
     this.capturedError = undefined;
     try {
       LevelBuilder.create<FakeCell, string, HexCoord>()
-        .withId(VariantId.of('mode-puzzle'), LevelIndex.of(1))
+        .withId('mode-puzzle', 1)
         .withShape(BoardShape.hexagonal(2))
         .build();
     } catch (err) {
@@ -123,10 +124,10 @@ export class LevelTestAPI {
     this.capturedError = undefined;
     try {
       LevelBuilder.create<FakeCell, string, HexCoord>()
-        .withId(VariantId.of('mode-puzzle'), LevelIndex.of(1))
+        .withId('mode-puzzle', 1)
         .withShape(BoardShape.hexagonal(2))
         .withInitialCell(new HexCoord(9, 9), createFakeCell('bad', 1))
-        .withGoal(LevelGoal.of('WIN', 1))
+        .withGoal(createLevelGoal('WIN', 1))
         .build();
     } catch (err) {
       this.capturedError = err as Error;
@@ -138,11 +139,11 @@ export class LevelTestAPI {
     this.capturedError = undefined;
     try {
       LevelBuilder.create<FakeCell, string, HexCoord>()
-        .withId(VariantId.of('mode-puzzle'), LevelIndex.of(1))
+        .withId('mode-puzzle', 1)
         .withShape(BoardShape.hexagonal(2))
         .withInitialCell(HexCoord.ORIGIN, createFakeCell('c1', 1))
         .withInitialCell(HexCoord.ORIGIN, createFakeCell('c2', 2))
-        .withGoal(LevelGoal.of('WIN', 1))
+        .withGoal(createLevelGoal('WIN', 1))
         .build();
     } catch (err) {
       this.capturedError = err as Error;
@@ -155,7 +156,7 @@ export class LevelTestAPI {
   }
 
   public get levelKey(): string | undefined {
-    return this.builtHexLevel?.id.key;
+    return this.builtHexLevel ? levelIdKey(this.builtHexLevel.id) : undefined;
   }
 
   public get levelPieceCount(): number | undefined {

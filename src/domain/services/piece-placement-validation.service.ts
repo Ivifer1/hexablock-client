@@ -2,9 +2,9 @@ import type { IBoard } from '../board/iboard';
 import type { ICoord } from '../topology/icoord';
 
 /**
- * PiecePlacementValidationService<TCell, TCoord, TDirection> (Domain Service - DDD)
+ * PiecePlacementValidationService<TCell, TCoord, TDirection> (Stateless Service)
  *
- * Stateless, geometry-agnostic domain service with a single public method (`execute`)
+ * Stateless, geometry-agnostic service with a single public method (`execute`)
  * that coordinates IBoard, IBoardShape, and BoardCell/ICellState to validate whether
  * a piece footprint (set of target coordinates) fits completely inside the board
  * with no out-of-bounds cells, no duplicate coordinates, and no occupied overlaps.

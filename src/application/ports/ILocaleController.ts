@@ -1,4 +1,4 @@
-import type { LocaleCode } from '../value-objects/settings.dto';
+import type { LocaleCode } from '../dtos/settings.dto';
 import type { LocaleDescriptor } from './ILocaleCatalog';
 import type { PreferenceSaveResult } from './PreferenceSaveResult';
 

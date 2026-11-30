@@ -13,7 +13,7 @@ export type BoardCellEntry<TCell> = GenericBoardCellEntry<TCell, HexCoord>;
 export type BoardCellQuery<TCell> = GenericBoardCellQuery<TCell, HexCoord>;
 
 /**
- * HexBoard<TCell> (Hexagonal Specialization of Board Aggregate Root - DDD)
+ * HexBoard<TCell> (Hexagonal Specialization of Board)
  *
  * Specializes the generic Board<TCell, TCoord, TDirection> for hexagonal axial
  * geometry (HexCoord, HexDirection, HexTopology) and adds 3-axis line extraction

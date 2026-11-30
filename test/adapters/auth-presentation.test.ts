@@ -16,7 +16,7 @@ import type {
   IAuthGatewayPort,
   IAuthNavigationPort,
 } from '../../src/application/ports';
-import type { AuthEntryOrigin, AuthScreenMode } from '../../src/application/value-objects';
+import type { AuthEntryOrigin, AuthScreenMode } from '../../src/application/dtos';
 
 interface AuthTestHarness {
   readonly output: AuthOutputStore;

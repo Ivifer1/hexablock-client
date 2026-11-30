@@ -1,4 +1,4 @@
-import type { LocaleCode } from '../value-objects/settings.dto';
+import type { LocaleCode } from '../dtos/settings.dto';
 
 export interface ISettingsPreferencesController {
   setMusicEnabled(enabled: boolean): void;

@@ -1,5 +1,5 @@
 import type { IGameHudOutputPort } from '../../application/ports/output';
-import type { GameHudDTO } from '../../application/value-objects';
+import type { GameHudDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class GameHudOutputStore implements IGameHudOutputPort {

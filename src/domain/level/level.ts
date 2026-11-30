@@ -1,8 +1,8 @@
 import type { GenericBoardCellEntry } from '../board/iboard';
 import type { IBoardShape } from '../topology/board-shape';
 import type { ICoord } from '../topology/icoord';
-import type { LevelGoal } from './level-goal';
-import type { LevelId } from './level-id';
+import { createLevelGoal, type LevelGoal } from './level-goal';
+import { createLevelId, levelIdKey, type LevelId } from './level-id';
 
 export interface LevelParams<TCell, TPiece, TCoord extends ICoord> {
   readonly id: LevelId;
@@ -13,16 +13,10 @@ export interface LevelParams<TCell, TPiece, TCoord extends ICoord> {
 }
 
 /**
- * Level<TCell, TPiece, TCoord> (Aggregate Root - DDD)
+ * Level<TCell, TPiece, TCoord>
  *
  * Geometry- and variant-agnostic immutable blueprint for a playable level
  * (e.g. Hexa Fit, Hexa Sort, or any future level-based variant).
- *
- * Invariants:
- * 1. Uniquely identified by LevelId (VariantId + LevelIndex).
- * 2. Every initialCell coordinate must lie inside shape and be unique.
- * 3. A level must define at least one piece or at least one goal.
- * 4. Strictly immutable after construction (Object.freeze).
  */
 // Constraint `TCoord extends ICoord` guarantees initialCells can be indexed
 // and validated against any grid geometry (hexagonal, triangular, square).
@@ -34,13 +28,15 @@ export class Level<TCell, TPiece, TCoord extends ICoord> {
   public readonly goals: readonly LevelGoal[];
 
   public constructor(params: LevelParams<TCell, TPiece, TCoord>) {
+    const validatedId = createLevelId(params.id.variantId, params.id.levelIndex);
+    const idText = levelIdKey(validatedId);
     const initialCells = params.initialCells ? [...params.initialCells] : [];
     const pieces = params.pieces ? [...params.pieces] : [];
-    const goals = params.goals ? [...params.goals] : [];
+    const goals = (params.goals ?? []).map((goal) => createLevelGoal(goal.type, goal.targetCount));
 
     if (pieces.length === 0 && goals.length === 0) {
       throw new Error(
-        `Level ${params.id.key} must define at least one piece or at least one goal.`,
+        `Level ${idText} must define at least one piece or at least one goal.`,
       );
     }
 
@@ -48,18 +44,18 @@ export class Level<TCell, TPiece, TCoord extends ICoord> {
     for (const entry of initialCells) {
       if (!params.shape.contains(entry.coord)) {
         throw new Error(
-          `Level ${params.id.key} initial cell ${entry.coord.toString()} is outside the board shape.`,
+          `Level ${idText} initial cell ${entry.coord.toString()} is outside the board shape.`,
         );
       }
       if (seenKeys.has(entry.coord.key)) {
         throw new Error(
-          `Level ${params.id.key} contains duplicate initial cell at ${entry.coord.toString()}.`,
+          `Level ${idText} contains duplicate initial cell at ${entry.coord.toString()}.`,
         );
       }
       seenKeys.add(entry.coord.key);
     }
 
-    this.id = params.id;
+    this.id = validatedId;
     this.shape = params.shape;
     this.initialCells = Object.freeze(initialCells);
     this.pieces = Object.freeze(pieces);

@@ -16,7 +16,7 @@ export interface MoveRecordParams<TMove, TState extends BaseGameState<unknown>> 
 }
 
 /**
- * MoveRecord<TMove, TState> (Value Object - DDD / Memento & Command Record - GoF)
+ * MoveRecord<TMove, TState> (GoF Memento & Command Record)
  *
  * Captures the immutable before/after snapshots, emitted domain events, score
  * result, and PRNG snapshots for a single executed turn.

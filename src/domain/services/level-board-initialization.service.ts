@@ -5,10 +5,10 @@ import type { ICoord } from '../topology/icoord';
 import type { ITopology } from '../topology/itopology';
 
 /**
- * LevelBoardInitializationService<TCell, TPiece, TCoord, TDirection> (Domain Service - DDD)
+ * LevelBoardInitializationService<TCell, TPiece, TCoord, TDirection> (Stateless Service)
  *
- * Stateless domain service with a single public method (`execute`) that bridges
- * the Level Aggregate Root and the Board Aggregate Root: takes a Level blueprint
+ * Stateless service with a single public method (`execute`) that bridges
+ * a Level blueprint and a Board instance: takes a Level blueprint
  * and an ITopology, and builds the initial immutable Board via BoardBuilder.
  */
 export class LevelBoardInitializationService<

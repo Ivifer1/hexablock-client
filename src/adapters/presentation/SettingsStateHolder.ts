@@ -1,4 +1,4 @@
-import type { LocaleCode, SettingsEntryOrigin } from '../../application/value-objects';
+import type { LocaleCode, SettingsEntryOrigin } from '../../application/dtos';
 
 export interface SettingsSnapshot {
   readonly origin: SettingsEntryOrigin;

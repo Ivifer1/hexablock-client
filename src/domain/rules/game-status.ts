@@ -1,5 +1,5 @@
 /**
- * GameStatus (Value Object / Domain Enum)
+ * GameStatus (Enum)
  *
  * Represents the lifecycle status of an active or concluded game session.
  */

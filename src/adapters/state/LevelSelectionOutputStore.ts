@@ -1,5 +1,5 @@
 import type { ILevelSelectionOutputPort } from '../../application/ports/output';
-import type { LevelSelectionViewDTO } from '../../application/value-objects';
+import type { LevelSelectionViewDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class LevelSelectionOutputStore implements ILevelSelectionOutputPort {

@@ -12,9 +12,9 @@ export interface TurnExecutionResult<TState extends BaseGameState<unknown>> {
 }
 
 /**
- * TurnExecutionService<TCell, TMove, TState> (Domain Service - DDD)
+ * TurnExecutionService<TCell, TMove, TState> (Stateless Service / GoF Template Method)
  *
- * Stateless domain service with a single public method (`execute`) that
+ * Stateless service with a single public method (`execute`) that
  * coordinates TState/Board, IGameRules, and IScoringPolicy across the
  * 4 transformation phases of a turn:
  * Execution -> Resolution -> Scoring -> Evaluation.

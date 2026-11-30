@@ -1,5 +1,5 @@
 /**
- * HistoryDirection (Value Object / Enum)
+ * HistoryDirection (Enum)
  *
  * Expresses the player's intent when navigating move history (UC-003).
  */

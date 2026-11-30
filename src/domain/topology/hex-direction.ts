@@ -1,7 +1,7 @@
 import { HexCoord } from './hex-coord';
 
 /**
- * HexDirection (Value Object / Domain Enum)
+ * HexDirection (Enum)
  *
  * Represents one of the 6 hexagonal neighbor directions on a grid.
  * Ordered in a 60-degree cyclical progression:
@@ -17,7 +17,7 @@ export enum HexDirection {
 }
 
 /**
- * HexAxis (Value Object / Domain Enum)
+ * HexAxis (Enum)
  *
  * Represents one of the 3 line axes of a hexagonal grid.
  * - Q_AXIS: Constant r line (e.g. EAST / WEST).
@@ -67,7 +67,7 @@ const DIRECTION_AXES: Readonly<Record<HexDirection, HexAxis>> = Object.freeze({
 });
 
 /**
- * Domain service helpers for HexDirection calculations.
+ * Geometry helpers for HexDirection calculations.
  */
 export class HexDirections {
   public static readonly ALL: readonly HexDirection[] = DIRECTION_CYCLE;

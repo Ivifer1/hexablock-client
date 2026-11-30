@@ -3,7 +3,7 @@ import type { ICoord } from '../topology/icoord';
 import type { GameStatus } from './game-status';
 
 /**
- * BaseGameState<TCell, TCoord, TDirection> (Value Object / Interface)
+ * BaseGameState<TCell, TCoord, TDirection> (Data Interface)
  *
  * The foundational contract that EVERY game state snapshot shares across all variants
  * and grid geometries (hexagonal, triangular, square, etc.).

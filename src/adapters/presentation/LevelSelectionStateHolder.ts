@@ -3,7 +3,7 @@ import type {
   LevelNumber,
   LevelSelectionItemDTO,
   ScreenLoadState,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 export interface LevelSelectionSnapshot {
   readonly gameId: GameId;

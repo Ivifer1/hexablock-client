@@ -11,7 +11,7 @@ import { MoveFailureReason } from './move-failure-reason';
 import { MoveHistory } from './move-history';
 import { MoveOutcome } from './move-outcome';
 import { MoveRecord } from './move-record';
-import { RandomSnapshot } from './random-snapshot';
+import { createRandomSnapshot, type RandomSnapshot } from './random-snapshot';
 import { UndoLimit } from './undo-limit';
 
 // Constraint `TState extends BaseGameState<TCell>` guarantees every variant state
@@ -29,7 +29,7 @@ export interface GameEngineConfig<
 }
 
 /**
- * GameEngine<TCell, TMove, TState> (Aggregate Root - DDD / Template Method & Strategy - GoF)
+ * GameEngine<TCell, TMove, TState> (Facade, Template Method & Strategy - GoF)
  *
  * Generic, variant-agnostic orchestrator for any hexagonal puzzle game session.
  * Enforces session preconditions, delegates turn transformation phases to
@@ -185,7 +185,7 @@ export class GameEngine<
     if (!this.random) {
       return undefined;
     }
-    return RandomSnapshot.of(this.random.snapshot());
+    return createRandomSnapshot(this.random.snapshot());
   }
 
   private restoreRandomSnapshot(snapshot?: RandomSnapshot): void {

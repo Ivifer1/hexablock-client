@@ -7,7 +7,7 @@ import type {
   ILevelSelectionNavigationPort,
   LocaleCode,
 } from '../../src/application/ports';
-import type { LevelSelectionItemDTO } from '../../src/application/value-objects';
+import type { LevelSelectionItemDTO } from '../../src/application/dtos';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from '../../src/infrastructure/homeModeRegistrations';
 import { APP_TEXT_CATALOG } from '../../src/infrastructure/i18n/settingsTranslations';

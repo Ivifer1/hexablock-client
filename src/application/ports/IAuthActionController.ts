@@ -1,4 +1,4 @@
-import type { AuthScreenMode } from '../value-objects';
+import type { AuthScreenMode } from '../dtos';
 
 export interface IAuthActionController {
   submit(): Promise<void>;

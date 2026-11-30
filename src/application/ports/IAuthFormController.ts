@@ -1,4 +1,4 @@
-import type { AuthFieldName } from '../value-objects';
+import type { AuthFieldName } from '../dtos';
 
 export interface IAuthFormController {
   setIdentifier(value: string): void;

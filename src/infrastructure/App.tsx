@@ -19,7 +19,7 @@ import type {
   LevelSelectionViewDTO,
   SettingsViewDTO,
   VictoryViewDTO,
-} from '../application/value-objects';
+} from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';

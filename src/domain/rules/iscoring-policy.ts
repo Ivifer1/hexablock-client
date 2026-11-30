@@ -2,7 +2,7 @@ import { BaseGameState } from './game-state';
 import { GameEvent } from './game-event';
 
 /**
- * TurnScoreContext<TState> (Value Object)
+ * TurnScoreContext<TState> (Data Type)
  *
  * Encapsulates the complete context of a turn transition for scoring calculation.
  */
@@ -20,7 +20,7 @@ export interface TurnScoreContext<TState> {
 }
 
 /**
- * ScoreResult (Value Object)
+ * ScoreResult (Data Type)
  *
  * Encapsulates points, multipliers, and star ratings earned from a turn transition.
  */
