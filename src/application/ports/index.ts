@@ -33,6 +33,7 @@ export type { HomeSessionSnapshot, IHomeSessionReader } from './IHomeSessionRead
 export type { ILevelCatalogProvider, LevelCatalogResult } from './ILevelCatalogProvider';
 export type { ILevelSelectionController } from './ILevelSelectionController';
 export type { ILevelSelectionNavigationPort } from './ILevelSelectionNavigationPort';
+export type { ILevelSource } from './ILevelSource';
 export type { ILocaleCatalog, LocaleDescriptor } from './ILocaleCatalog';
 export type { ILocaleController } from './ILocaleController';
 export type { ILocalePreference } from './ILocalePreference';

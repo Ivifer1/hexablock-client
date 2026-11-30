@@ -1,5 +1,5 @@
-import type { GameProgress } from '../value-objects/game-progress';
-import type { VariantId } from '../value-objects/variant-id';
+import type { GameProgress } from '../../domain/progress/game-progress';
+import type { VariantId } from '../../domain/progress/variant-id';
 
 /**
  * IProgressRepository (Application Output Port - Clean Architecture / DIP)
