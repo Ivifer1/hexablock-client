@@ -1,9 +1,13 @@
 import type { LocaleDescriptor } from '../../application/ports';
+import { AUTH_TEXT_CATALOG } from './authTranslations';
 import { HOME_TEXT_CATALOG } from './homeTranslations';
+import { LEVEL_SELECTION_TEXT_CATALOG } from './levelSelectionTranslations';
+import { OUTCOME_TEXT_CATALOG } from './outcomeTranslations';
+import { PAUSE_TEXT_CATALOG } from './pauseTranslations';
 
 export const DEFAULT_LOCALES: readonly LocaleDescriptor[] = [
-  { code: 'es', nativeName: 'Español' },
-  { code: 'en', nativeName: 'English' },
+  { code: 'es', nativeName: 'Español', numberLocale: 'es-ES', thousandsSeparator: ' ' },
+  { code: 'en', nativeName: 'English', numberLocale: 'en-US', thousandsSeparator: ',' },
 ];
 
 export const SETTINGS_TEXT_CATALOG: Readonly<
@@ -38,4 +42,8 @@ export const APP_TEXT_CATALOG: Readonly<
 > = {
   ...HOME_TEXT_CATALOG,
   ...SETTINGS_TEXT_CATALOG,
+  ...AUTH_TEXT_CATALOG,
+  ...LEVEL_SELECTION_TEXT_CATALOG,
+  ...OUTCOME_TEXT_CATALOG,
+  ...PAUSE_TEXT_CATALOG,
 };

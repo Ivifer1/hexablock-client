@@ -14,6 +14,7 @@ export interface MenuScreenShellProps {
   readonly bottomMenu?: ReactNode;
   readonly overlay?: ReactNode;
   readonly scrollable?: boolean;
+  readonly centerBody?: boolean;
   readonly bodyPaddingTop?: number;
   readonly bodyPaddingBottom?: number;
 }
@@ -33,6 +34,7 @@ export function MenuScreenShell({
   bottomMenu,
   overlay,
   scrollable = false,
+  centerBody = false,
   bodyPaddingTop,
   bodyPaddingBottom,
 }: MenuScreenShellProps) {
@@ -54,7 +56,7 @@ export function MenuScreenShell({
             },
           ]}
         >
-          <View style={styles.headerInner}>{header}</View>
+          {header ? <View style={styles.headerInner}>{header}</View> : null}
         </View>
 
         {scrollable ? (
@@ -65,6 +67,7 @@ export function MenuScreenShell({
             automaticallyAdjustContentInsets={false}
             contentContainerStyle={[
               styles.scrollContent,
+              centerBody && styles.scrollContentCentered,
               {
                 paddingHorizontal: horizontalPadding,
                 paddingTop: bodyPaddingTop ?? SPACING.s4,
@@ -80,6 +83,7 @@ export function MenuScreenShell({
             testID="menu-screen-body"
             style={[
               styles.fixedBody,
+              centerBody && styles.fixedBodyCentered,
               {
                 paddingHorizontal: horizontalPadding,
                 paddingTop: bodyPaddingTop ?? 0,
@@ -87,7 +91,11 @@ export function MenuScreenShell({
               },
             ]}
           >
-            {children}
+            {centerBody ? (
+              <View style={styles.fixedBodyInner}>{children}</View>
+            ) : (
+              children
+            )}
           </View>
         )}
 
@@ -127,6 +135,9 @@ function createStyles(theme: Theme) {
     scrollContent: {
       flexGrow: 1,
     },
+    scrollContentCentered: {
+      justifyContent: 'center',
+    },
     scrollInner: {
       width: '100%',
       maxWidth: 480,
@@ -137,6 +148,15 @@ function createStyles(theme: Theme) {
       flex: 1,
       width: '100%',
       overflow: 'hidden',
+    },
+    fixedBodyCentered: {
+      justifyContent: 'center',
+    },
+    fixedBodyInner: {
+      width: '100%',
+      maxWidth: 480,
+      alignSelf: 'center',
+      gap: SPACING.s3,
     },
   });
 }

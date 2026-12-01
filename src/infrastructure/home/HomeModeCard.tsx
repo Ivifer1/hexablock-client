@@ -50,7 +50,7 @@ export function HomeModeCard({
     progressFormatters,
   );
   const resolvedError =
-    errorMessage ?? (mode.progress.kind === 'ERROR' ? mode.progress.message : null);
+    errorMessage ?? (mode.progress.kind === 'ERROR' ? (mode.progress.message ?? null) : null);
 
   return (
     <AnimatedFade

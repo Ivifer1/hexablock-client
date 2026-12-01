@@ -1,10 +1,7 @@
-export type HomeDestination =
-  | 'DIRECT'
-  | 'LEVELS'
-  | 'SETTINGS'
-  | 'LOGIN'
-  | 'RANKING';
+import type { GameId } from '../value-objects';
+
+export type HomeDestination = string;
 
 export interface IHomeNavigationPort {
-  navigate(destination: HomeDestination): void;
+  navigate(destination: HomeDestination, modeId?: GameId): void;
 }

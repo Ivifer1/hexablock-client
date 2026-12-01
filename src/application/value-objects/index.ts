@@ -1,4 +1,20 @@
-export type { DefeatAction, DefeatReason, DefeatViewDTO } from './defeat.dto';
+export type {
+  AuthEntryOrigin,
+  AuthFieldErrorMap,
+  AuthFieldName,
+  AuthScreenMode,
+  AuthSubmissionStatus,
+  AuthViewDTO,
+} from './auth.dto';
+export type {
+  BoardBounds,
+  BoardCellViewDTO,
+  BoardViewDTO,
+  CellHighlightState,
+  CellState,
+  Point2D,
+} from './board-view.dto';
+export type { DefeatAction, DefeatReason, DefeatTone, DefeatViewDTO } from './defeat.dto';
 export type {
   GameControlAction,
   GameControlDTO,
@@ -17,6 +33,11 @@ export type {
   LevelSelectionViewDTO,
   LevelStatus,
 } from './level-selection.dto';
+export type {
+  PauseConfirmationDTO,
+  PauseConfirmationKind,
+  PauseViewDTO,
+} from './pause.dto';
 export type { ScreenLoadState } from './screen-load-state';
 export type {
   LocaleCode,
@@ -25,7 +46,11 @@ export type {
   SettingsSessionDTO,
   SettingsViewDTO,
 } from './settings.dto';
+export { HistoryDirection } from './history-direction';
 export type {
+  OutcomeStatDTO,
+  OutcomeStatFormatKey,
+  OutcomeStatIconKey,
   VictoryAction,
   VictoryMetricDTO,
   VictoryResultSummary,

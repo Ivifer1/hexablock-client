@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,6 +10,16 @@ import { AnimatedPulse, MOTION_SPRINGS, SwipeableSurface } from '../motion';
 import { BORDER_WIDTH, RADIUS, type Theme } from '../theme';
 import { ChevronIcon } from '../ui-icons/MenuIcons';
 import { withAlpha } from './shared';
+
+export interface ShowcaseFrameRenderProps {
+  readonly size: number;
+  readonly theme: Theme;
+}
+
+export interface ShowcaseFallbackRenderProps {
+  readonly size: number;
+  readonly color: string;
+}
 
 export interface HexShowcaseFrameProps {
   readonly showcaseSize: number;
@@ -25,6 +35,8 @@ export interface HexShowcaseFrameProps {
   readonly isDark: boolean;
   readonly onPrevMode: () => void;
   readonly onNextMode: () => void;
+  readonly frameRenderer?: (props: ShowcaseFrameRenderProps) => ReactNode;
+  readonly fallbackPreviewRenderer?: (props: ShowcaseFallbackRenderProps) => ReactNode;
 }
 
 const HEX_PATH =
@@ -34,6 +46,7 @@ function buildHexShowcaseFrameSvg(
   fillColor: string,
   primaryColor: string,
   highlightColor: string,
+  axisLineColor: string,
 ): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220" fill="none">
     <defs>
@@ -45,7 +58,7 @@ function buildHexShowcaseFrameSvg(
     </defs>
     <path d="${HEX_PATH}" stroke="${primaryColor}" stroke-opacity="0.28" stroke-width="8" stroke-linejoin="round"/>
     <path d="${HEX_PATH}" fill="${fillColor}" stroke="url(#hexBorderGrad)" stroke-width="4" stroke-linejoin="round"/>
-    <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+    <g stroke="${axisLineColor}" stroke-opacity="0.06" stroke-width="1">
       <line x1="110" y1="28" x2="110" y2="192"/>
       <line x1="38" y1="70" x2="182" y2="150"/>
       <line x1="182" y1="70" x2="38" y2="150"/>
@@ -74,18 +87,27 @@ export function HexShowcaseFrame({
   isDark,
   onPrevMode,
   onNextMode,
+  frameRenderer,
+  fallbackPreviewRenderer,
 }: HexShowcaseFrameProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const frameSvg = useMemo(
-    () => buildHexShowcaseFrameSvg(theme.centerSurface, theme.primary, theme.primaryHover),
-    [theme.centerSurface, theme.primary, theme.primaryHover],
+    () =>
+      buildHexShowcaseFrameSvg(
+        theme.centerSurface,
+        theme.primary,
+        theme.primaryHover,
+        theme.primaryFg,
+      ),
+    [theme.centerSurface, theme.primary, theme.primaryHover, theme.primaryFg],
   );
+  const fallbackSize = Math.round(showcaseSize * 0.45);
   const fallbackSvg = useMemo(
-    () => buildFallbackPreviewSvg(theme.primary, Math.round(showcaseSize * 0.45)),
-    [theme.primary, showcaseSize],
+    () => buildFallbackPreviewSvg(theme.primary, fallbackSize),
+    [theme.primary, fallbackSize],
   );
 
-  const arrowSurface = isDark ? withAlpha(theme.surface, 'E6') : theme.surface;
+  const arrowSurface = theme.surface;
 
   return (
     <View style={[styles.row, { gap: arrowGap }]}>
@@ -134,7 +156,11 @@ export function HexShowcaseFrame({
           ]}
         />
         <View pointerEvents="none" style={styles.frameSvgLayer}>
-          <SvgXml xml={frameSvg} width={showcaseSize} height={showcaseSize} />
+          {frameRenderer ? (
+            frameRenderer({ size: showcaseSize, theme })
+          ) : (
+            <SvgXml xml={frameSvg} width={showcaseSize} height={showcaseSize} />
+          )}
         </View>
 
         <AnimatedPulse
@@ -150,11 +176,15 @@ export function HexShowcaseFrame({
               testID="home-center-preview"
               reduceMotion={reduceMotion}
             />
+          ) : fallbackPreviewRenderer ? (
+            <View testID="home-center-preview">
+              {fallbackPreviewRenderer({ size: fallbackSize, color: theme.primary })}
+            </View>
           ) : (
             <SvgXml
               xml={fallbackSvg}
-              width={Math.round(showcaseSize * 0.45)}
-              height={Math.round(showcaseSize * 0.45)}
+              width={fallbackSize}
+              height={fallbackSize}
               testID="home-center-preview"
             />
           )}

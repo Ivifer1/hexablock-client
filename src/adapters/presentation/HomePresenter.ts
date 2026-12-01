@@ -25,18 +25,26 @@ export interface IHomePresenter {
   present(input: HomePresentationInput): void;
 }
 
-const ENTRY_KIND_LABEL_KEYS: Readonly<Record<GameEntryKind, string>> = {
+const DEFAULT_ENTRY_KIND_LABEL_KEYS: Readonly<Record<GameEntryKind, string>> = {
   DIRECT: 'home.entry_direct',
   LEVELS: 'home.entry_levels',
 };
 
 export class HomePresenter implements IHomePresenter {
+  private readonly entryKindLabelKeys: Readonly<Record<string, string>>;
+
   public constructor(
     private readonly output: IHomeOutputPort,
     private readonly catalog: IGameModeCatalog,
     private readonly progressProvider: IHomeProgressProvider = new DefaultHomeProgressProvider(),
     private readonly sessionReader: IHomeSessionReader = new InMemoryHomeSessionReader(),
-  ) {}
+    entryKindLabelKeys: Readonly<Record<string, string>> = {},
+  ) {
+    this.entryKindLabelKeys = {
+      ...DEFAULT_ENTRY_KIND_LABEL_KEYS,
+      ...entryKindLabelKeys,
+    };
+  }
 
   public present(input: HomePresentationInput): void {
     const descriptors = this.catalog.findAll();
@@ -88,7 +96,12 @@ export class HomePresenter implements IHomePresenter {
       ...(descriptor.shortNameKey ? { shortName: { key: descriptor.shortNameKey } } : {}),
       description: { key: descriptor.descriptionKey },
       entryKind: descriptor.entryKind,
-      entryKindLabel: { key: ENTRY_KIND_LABEL_KEYS[descriptor.entryKind] ?? 'home.entry_direct' },
+      entryKindLabel: {
+        key:
+          descriptor.entryLabelKey ??
+          this.entryKindLabelKeys[descriptor.entryKind] ??
+          'home.entry_direct',
+      },
       progress: this.progressFor(descriptor, state),
       previewKey: descriptor.previewKey,
       iconKey: descriptor.iconKey,

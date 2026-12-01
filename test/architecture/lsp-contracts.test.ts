@@ -5,13 +5,20 @@ import { StaticAssetResolver } from '../../src/adapters/assets';
 import { GameModeRegistry } from '../../src/adapters/GameModeRegistry';
 import { StaticTextCatalog } from '../../src/adapters/i18n';
 import {
+  AuthMockModeController,
+  DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
+  DefaultLevelCatalogProvider,
   HomeSelectionPreference,
   InMemoryHomeSessionReader,
   InMemoryThemePreference,
+  MockAuthGateway,
+  NoopAuthGateway,
   ThemeController,
+  ToggleableAuthGateway,
 } from '../../src/adapters/presentation';
 import {
+  AuthOutputStore,
   DefeatOutputStore,
   GameControlsOutputStore,
   GameHudOutputStore,
@@ -22,16 +29,20 @@ import {
 import type { GameModeDescriptor } from '../../src/application/modes';
 import type {
   IAssetResolver,
+  IAuthGatewayPort,
+  IAuthValidationPolicy,
   IGameModeRegistry,
   IHomeProgressProvider,
   IHomeSelectionPreference,
   IHomeSessionReader,
+  ILevelCatalogProvider,
   ITextCatalog,
   IThemeController,
   IThemePreference,
   ThemeMode,
 } from '../../src/application/ports';
 import type {
+  AuthViewDTO,
   DefeatViewDTO,
   GameControlsDTO,
   GameHudDTO,
@@ -130,6 +141,39 @@ describe('LSP contract suites', () => {
   }
 
   const outputStoreHarnesses: readonly OutputStoreHarness<unknown>[] = [
+    {
+      name: 'AuthOutputStore',
+      create: () => {
+        const store = new AuthOutputStore();
+        return {
+          get current() {
+            return store.current;
+          },
+          present: (view) => store.presentAuth(view as AuthViewDTO),
+          subscribe: (listener) => store.subscribe(listener as (view: AuthViewDTO) => void),
+        };
+      },
+      sampleView: {
+        mode: 'LOGIN',
+        origin: 'HOME',
+        title: { key: 'login.title' },
+        backLabel: { key: 'common.back' },
+        identifier: '',
+        password: '',
+        confirmPassword: '',
+        isPasswordVisible: false,
+        isConfirmPasswordVisible: false,
+        status: 'IDLE',
+        canSubmit: false,
+        submitLabel: { key: 'login.submit' },
+        switchModeLabel: { key: 'login.register_link' },
+        guestLabel: { key: 'login.guest' },
+        showGuestAction: true,
+        passwordHint: null,
+        fieldErrors: { identifier: null, password: null, confirmPassword: null },
+        formError: null,
+      } satisfies AuthViewDTO,
+    },
     {
       name: 'HomeOutputStore',
       create: () => {
@@ -398,6 +442,89 @@ describe('LSP contract suites', () => {
       expect(toggled).toBe('dark');
       expect(controller.getMode()).toBe('dark');
       expect(observed).toEqual(['dark', 'light']);
+    });
+  });
+
+  describe.each<{ name: string; create: () => IAuthValidationPolicy }>([
+    { name: 'DefaultAuthValidationPolicy', create: () => new DefaultAuthValidationPolicy() },
+  ])('IAuthValidationPolicy contract: $name', ({ create }) => {
+    it('should_validate_login_and_register_fields_without_throwing', () => {
+      // Arrange
+      const policy = create();
+
+      // Act
+      const emptyLogin = policy.validateForm('LOGIN', {
+        identifier: '',
+        password: '',
+        confirmPassword: '',
+      });
+      const validRegister = policy.validateForm('REGISTER', {
+        identifier: 'player',
+        password: 'password123',
+        confirmPassword: 'password123',
+      });
+
+      // Assert
+      expect(emptyLogin.identifier).toBeTruthy();
+      expect(emptyLogin.password).toBeTruthy();
+      expect(emptyLogin.confirmPassword).toBeNull();
+      expect(validRegister).toEqual({
+        identifier: null,
+        password: null,
+        confirmPassword: null,
+      });
+    });
+  });
+
+  describe.each<{ name: string; create: () => IAuthGatewayPort }>([
+    { name: 'NoopAuthGateway', create: () => new NoopAuthGateway() },
+    { name: 'MockAuthGateway', create: () => new MockAuthGateway() },
+    {
+      name: 'ToggleableAuthGateway',
+      create: () =>
+        new ToggleableAuthGateway(
+          new AuthMockModeController(false),
+          new MockAuthGateway(),
+          new NoopAuthGateway(),
+        ),
+    },
+  ])('IAuthGatewayPort contract: $name', ({ create }) => {
+    it('should_resolve_typed_results_for_login_and_register_without_throwing', async () => {
+      // Arrange
+      const gateway = create();
+
+      // Act
+      const loginRes = await gateway.login({ identifier: 'a', password: 'password123' });
+      const registerRes = await gateway.register({ identifier: 'a', password: 'password123' });
+
+      // Assert
+      expect(typeof loginRes.ok).toBe('boolean');
+      expect(typeof registerRes.ok).toBe('boolean');
+    });
+  });
+
+  describe.each<{ name: string; create: () => ILevelCatalogProvider }>([
+    { name: 'DefaultLevelCatalogProvider', create: () => new DefaultLevelCatalogProvider() },
+  ])('ILevelCatalogProvider contract: $name', ({ create }) => {
+    it('should_return_typed_level_catalog_result_for_any_mode_descriptor', async () => {
+      // Arrange
+      const provider = create();
+      const levelMode: GameModeDescriptor = {
+        ...sampleDescriptor,
+        entryKind: 'LEVELS',
+        progressDescriptor: 'levels',
+        totalLevels: 5,
+      };
+
+      // Act
+      const result = await provider.loadLevels(levelMode);
+
+      // Assert
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.levels).toHaveLength(5);
+        expect(result.levels[0].status).toBe('AVAILABLE');
+      }
     });
   });
 });

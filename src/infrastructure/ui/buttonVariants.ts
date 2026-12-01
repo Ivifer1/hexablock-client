@@ -1,5 +1,5 @@
 import type { ViewStyle } from 'react-native';
-import { BORDER_WIDTH, withAlpha, type Theme } from '../theme';
+import { BORDER_WIDTH, blendHex, withAlpha, type Theme } from '../theme';
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 
@@ -45,7 +45,7 @@ export const APP_BUTTON_VARIANTS: Readonly<
     shadowStyle: theme.shadowLow,
   }),
   outline: (theme, isDark) => ({
-    backgroundColor: isDark ? withAlpha(theme.primary, '12') : theme.surface,
+    backgroundColor: isDark ? blendHex(theme.surface, theme.primary, 0.1) : theme.surface,
     borderColor: withAlpha(isDark ? theme.primaryHover : theme.primary, '88'),
     borderWidth: 1.5,
     textColor: theme.textPrimary,

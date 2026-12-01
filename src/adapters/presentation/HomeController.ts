@@ -11,18 +11,26 @@ import type { IHomePresenter } from './HomePresenter';
 
 export type { HomeDestination };
 
-const ENTRY_DESTINATION_MAP: Readonly<Record<GameEntryKind, HomeDestination>> = {
+const DEFAULT_ENTRY_DESTINATION_MAP: Readonly<Record<GameEntryKind, HomeDestination>> = {
   DIRECT: 'DIRECT',
   LEVELS: 'LEVELS',
 };
 
 export class HomeController implements IHomeController {
+  private readonly entryDestinations: Readonly<Record<string, HomeDestination>>;
+
   public constructor(
     private readonly catalog: IGameModeCatalog,
     private readonly navigator: IHomeNavigationPort,
     private readonly preference?: IHomeSelectionPreference,
     private readonly presenter?: IHomePresenter,
-  ) {}
+    entryDestinations: Readonly<Record<string, HomeDestination>> = {},
+  ) {
+    this.entryDestinations = {
+      ...DEFAULT_ENTRY_DESTINATION_MAP,
+      ...entryDestinations,
+    };
+  }
 
   public selectMode(modeId: GameId): void {
     const descriptor = this.catalog.findById(modeId);
@@ -37,11 +45,12 @@ export class HomeController implements IHomeController {
   public play(modeId: GameId): void {
     const descriptor = this.catalog.findById(modeId);
     if (!descriptor) return;
-    if (!Object.prototype.hasOwnProperty.call(ENTRY_DESTINATION_MAP, descriptor.entryKind)) {
+    if (!Object.prototype.hasOwnProperty.call(this.entryDestinations, descriptor.entryKind)) {
       return;
     }
-    const destination = ENTRY_DESTINATION_MAP[descriptor.entryKind];
-    this.navigator.navigate(destination);
+    const destination = this.entryDestinations[descriptor.entryKind];
+    if (!destination) return;
+    this.navigator.navigate(destination, modeId);
   }
 
   public openSettings(): void {

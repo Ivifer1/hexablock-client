@@ -1,5 +1,8 @@
 export { ObservableViewStore } from './ObservableViewStore';
+export { AuthOutputStore } from './AuthOutputStore';
+export { BoardOutputStore } from './BoardOutputStore';
 export { HomeOutputStore } from './HomeOutputStore';
+export { PauseOutputStore } from './PauseOutputStore';
 export { SettingsOutputStore } from './SettingsOutputStore';
 export { GameHudOutputStore } from './GameHudOutputStore';
 export { GameControlsOutputStore } from './GameControlsOutputStore';

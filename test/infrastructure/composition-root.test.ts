@@ -140,4 +140,82 @@ describe('CompositionRoot', () => {
     });
     expect(root.settingsOutput.current?.locales).toHaveLength(3);
   });
+
+  it('should_wire_auth_controllers_with_toggleable_mock_gateway_defaulting_off', async () => {
+    // Arrange
+    const defaultRoot = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS);
+    defaultRoot.initializeAuth('LOGIN', 'HOME');
+    defaultRoot.authFormController.setIdentifier('leo@hexablock.app');
+    defaultRoot.authFormController.setPassword('password123');
+
+    // Act 1: mock OFF by default -> shows network error
+    await defaultRoot.authActionController.submit();
+    expect(defaultRoot.authMockModeController.isMockEnabled()).toBe(false);
+    expect(defaultRoot.authOutput.current?.formError?.key).toBe('login.error_network');
+    expect(defaultRoot.sessionReader.getSnapshot().isAuthenticated).toBe(false);
+
+    // Act 2: toggle mock ON -> authenticates against mock and updates session
+    defaultRoot.authMockModeController.toggleMock();
+    await defaultRoot.authActionController.submit();
+
+    // Assert
+    expect(defaultRoot.authMockModeController.isMockEnabled()).toBe(true);
+    expect(defaultRoot.sessionReader.getSnapshot()).toEqual({
+      isAuthenticated: true,
+      displayName: 'leo',
+    });
+
+    // Arrange (swappable custom gateway via DIP)
+    const returnedOrigins: string[] = [];
+    const customRoot = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS, undefined, undefined, {
+      authGateway: {
+        login: async () => ({ ok: true, displayName: 'custom' }),
+        register: async () => ({ ok: true, displayName: 'custom' }),
+      },
+      authNavigator: {
+        returnToOrigin: (origin) => returnedOrigins.push(origin),
+        continueAsGuest: () => undefined,
+      },
+    });
+    customRoot.initializeAuth('LOGIN', 'SETTINGS');
+    customRoot.authFormController.setIdentifier('player');
+    customRoot.authFormController.setPassword('password123');
+
+    // Act
+    await customRoot.authActionController.submit();
+
+    // Assert
+    expect(returnedOrigins).toEqual(['SETTINGS']);
+  });
+
+  it('should_wire_level_selection_controller_and_allow_custom_provider_injection', () => {
+    // Arrange
+    const opened: { gameId: string; levelNumber: number }[] = [];
+    const root = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS, undefined, undefined, {
+      levelSelectionNavigator: {
+        openLevel: (gameId, levelNumber) => opened.push({ gameId, levelNumber }),
+        goBack: () => undefined,
+      },
+      levelCatalogProvider: {
+        loadLevels: () => ({
+          ok: true,
+          levels: [
+            { levelNumber: 1, status: 'COMPLETED', stars: 3, bestScore: 100 },
+            { levelNumber: 2, status: 'AVAILABLE', stars: 0, bestScore: null },
+          ],
+          isOffline: false,
+        }),
+      },
+    });
+
+    // Act
+    root.initializeLevelSelection('fit');
+    root.levelSelectionController.selectLevel(2);
+
+    // Assert
+    expect(root.levelSelectionOutput.current?.showsStars).toBe(true);
+    expect(root.levelSelectionOutput.current?.completedCount).toBe(1);
+    expect(root.levelSelectionOutput.current?.totalCount).toBe(2);
+    expect(opened).toEqual([{ gameId: 'fit', levelNumber: 2 }]);
+  });
 });
