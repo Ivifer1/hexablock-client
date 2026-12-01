@@ -5,6 +5,7 @@ export { HomeOutputStore } from './HomeOutputStore';
 export { SettingsOutputStore } from './SettingsOutputStore';
 export { GameHudOutputStore } from './GameHudOutputStore';
 export { GameControlsOutputStore } from './GameControlsOutputStore';
+export { GamePlayOutputStore } from './GamePlayOutputStore';
 export { LevelSelectionOutputStore } from './LevelSelectionOutputStore';
 export { VictoryOutputStore } from './VictoryOutputStore';
 export { DefeatOutputStore } from './DefeatOutputStore';

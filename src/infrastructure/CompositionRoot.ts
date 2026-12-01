@@ -4,6 +4,7 @@ import {
   HttpAuthGateway,
   HttpClient,
   HttpLevelCatalogProvider,
+  HttpProgressRepository,
   InMemoryTokenStore,
   type HttpFetch,
 } from '../adapters/http';
@@ -13,6 +14,7 @@ import {
   DefeatOutputStore,
   GameControlsOutputStore,
   GameHudOutputStore,
+  GamePlayOutputStore,
   HomeOutputStore,
   LevelSelectionOutputStore,
   SettingsOutputStore,
@@ -27,11 +29,8 @@ import {
   DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
   DefaultLevelCatalogProvider,
-  DefaultOutcomeFixtureProvider,
-  DefaultOutcomeMetricsPolicy,
-  DefeatController,
-  DefeatPresenter,
   HomeController,
+  type MatchCompletedSummary,
   HomePresenter,
   HomeSelectionPreference,
   InMemoryAudioSettingsPreference,
@@ -80,6 +79,8 @@ import type {
   IDefeatController,
   IDefeatNavigationPort,
   IGameModeRegistry,
+  IGamePieceActionsController,
+  IGamePlayController,
   IHomeController,
   IHomeNavigationPort,
   IHomeProgressProvider,
@@ -183,6 +184,7 @@ export interface CompositionRootOptions {
   readonly isAccountSectionEnabled?: boolean;
   readonly apiBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
+  readonly onExitGameToHome?: () => void;
 }
 
 const DEFAULT_METRICS_POLICY_FACTORIES: Readonly<
@@ -218,6 +220,7 @@ export class CompositionRoot {
   public readonly authOutput: AuthOutputStore;
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
+  public readonly gamePlayOutput: GamePlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -249,19 +252,14 @@ export class CompositionRoot {
   public readonly levelSelectionNavigator: ILevelSelectionNavigationPort;
   public readonly levelSelectionPresenter: ILevelSelectionPresenter;
   public readonly levelSelectionController: ILevelSelectionController;
-  public readonly outcomeFixtureProvider: IOutcomeFixtureProvider;
-  public readonly outcomeMetricsPolicyRegistry: IOutcomeMetricsPolicyRegistry;
-  public readonly victoryNavigator: IVictoryNavigationPort;
-  public readonly victoryPresenter: IVictoryPresenter;
-  public readonly victoryController: IVictoryController;
-  public readonly defeatNavigator: IDefeatNavigationPort;
-  public readonly defeatPresenter: IDefeatPresenter;
-  public readonly defeatController: IDefeatController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
   private readonly authState: AuthStateHolder;
   private readonly levelSelectionState: LevelSelectionStateHolder;
+  private readonly sessionBestScores = new Map<GameId, number>();
+  private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
+  private readonly progressRepository?: HttpProgressRepository;
 
   public constructor(
     modes: readonly (GameModeDescriptor | GameModeRegistration)[] = [],
@@ -304,6 +302,7 @@ export class CompositionRoot {
     this.authOutput = new AuthOutputStore();
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
+    this.gamePlayOutput = new GamePlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
@@ -452,35 +451,6 @@ export class CompositionRoot {
       state: this.levelSelectionState,
       presenter: this.levelSelectionPresenter,
     });
-    this.outcomeFixtureProvider =
-      options.outcomeFixtureProvider ??
-      new DefaultOutcomeFixtureProvider(options.outcomeFixtures);
-    this.outcomeMetricsPolicyRegistry =
-      options.outcomeMetricsPolicyRegistry ??
-      new OutcomeMetricsPolicyRegistry({
-        ...registeredPolicies,
-        ...options.outcomeMetricsPolicies,
-      });
-    this.victoryNavigator = options.victoryNavigator ?? NOOP_VICTORY_NAVIGATOR;
-    this.victoryPresenter = new VictoryPresenter(
-      this.victoryOutput,
-      this.modeRegistry,
-      this.outcomeMetricsPolicyRegistry,
-    );
-    this.victoryController = new VictoryController(
-      () => this.victoryOutput.current,
-      this.victoryNavigator,
-    );
-    this.defeatNavigator = options.defeatNavigator ?? NOOP_DEFEAT_NAVIGATOR;
-    this.defeatPresenter = new DefeatPresenter(
-      this.defeatOutput,
-      this.modeRegistry,
-      this.outcomeMetricsPolicyRegistry,
-    );
-    this.defeatController = new DefeatController(
-      () => this.defeatOutput.current,
-      this.defeatNavigator,
-    );
     this.textCatalog = textCatalog;
   }
 
@@ -520,17 +490,5 @@ export class CompositionRoot {
     this.levelSelectionController.load(gameId);
   }
 
-  public previewVictorySample(gameId: GameId): boolean {
-    const sample = this.outcomeFixtureProvider.getVictorySample(gameId);
-    if (!sample) return false;
-    this.victoryPresenter.present(sample);
-    return true;
-  }
-
-  public previewDefeatSample(gameId: GameId): boolean {
-    const sample = this.outcomeFixtureProvider.getDefeatSample(gameId);
-    if (!sample) return false;
-    this.defeatPresenter.present(sample);
-    return true;
   }
 }

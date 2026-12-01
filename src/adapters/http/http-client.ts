@@ -34,8 +34,12 @@ export class HttpClient {
     return this.request<T>('POST', path, body);
   }
 
+  public put<T>(path: string, body: unknown): Promise<HttpResponse<T>> {
+    return this.request<T>('PUT', path, body);
+  }
+
   private async request<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     path: string,
     body?: unknown,
   ): Promise<HttpResponse<T>> {

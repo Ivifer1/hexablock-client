@@ -2,9 +2,11 @@ import {
   HttpAuthGateway,
   HttpClient,
   HttpLevelCatalogProvider,
+  HttpProgressRepository,
   InMemoryTokenStore,
   type HttpFetch,
 } from '../../src/adapters/http';
+import { GameProgress } from '../../src/domain/progress';
 import {
   DefaultLevelCatalogProvider,
   InMemoryHomeSessionReader,
@@ -184,5 +186,49 @@ describe('HttpLevelCatalogProvider', () => {
       expect(result.isOffline).toBe(true);
       expect(result.levels).toHaveLength(3);
     }
+  });
+});
+
+describe('HttpProgressRepository', () => {
+  it('should_load_and_sync_progress_using_remote_game_id_mapping', async () => {
+    const fetchFn: jest.MockedFunction<HttpFetch> = jest
+      .fn()
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, {
+          gameId: 'hexa-lines',
+          bestScore: 720,
+          levels: {},
+          updatedAt: '2026-12-01T12:00:00.000Z',
+        }),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, {
+          gameId: 'hexa-lines',
+          bestScore: 950,
+          levels: {},
+          updatedAt: '2026-12-01T12:05:00.000Z',
+        }),
+      );
+    const repo = new HttpProgressRepository({
+      httpClient: new HttpClient({ baseUrl: 'http://localhost:3000', fetchFn }),
+      remoteGameIdMap: { lines: 'hexa-lines' },
+    });
+
+    const loaded = await repo.findByVariant('lines');
+    expect(loaded?.bestScore).toBe(720);
+    expect(fetchFn).toHaveBeenCalledWith(
+      'http://localhost:3000/api/v1/progress/hexa-lines',
+      expect.objectContaining({ method: 'GET' }),
+    );
+
+    const updated = GameProgress.initial('lines').withHighScore(950);
+    await repo.save(updated);
+    expect(fetchFn).toHaveBeenCalledWith(
+      'http://localhost:3000/api/v1/progress/hexa-lines',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ bestScore: 950, levels: {} }),
+      }),
+    );
   });
 });

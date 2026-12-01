@@ -21,6 +21,13 @@ export type {
   GameControlsDTO,
 } from './game-controls.dto';
 export type { GameHudDTO, GameId, LevelNumber } from './game-hud.dto';
+export type {
+  BoardCellViewDTO,
+  CellPreviewState,
+  GamePlayViewDTO,
+  TrayCellOffsetDTO,
+  TrayPieceViewDTO,
+} from './gameplay.dto';
 export type { I18nKeyDTO } from './i18n-key.dto';
 export type {
   HomeModeDTO,

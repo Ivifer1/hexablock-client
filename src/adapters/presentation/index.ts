@@ -23,10 +23,12 @@ export type {
   IHomePresenter,
 } from './HomePresenter';
 export { HomePresenter } from './HomePresenter';
+export { DefaultHomeProgressProvider, type HomeProgressMapper } from './DefaultHomeProgressProvider';
 export {
-  DefaultHomeProgressProvider,
-  type HomeProgressMapper,
-} from './DefaultHomeProgressProvider';
+  HexaLinesGameController,
+  type HexaLinesGameControllerConfig,
+  type MatchCompletedSummary,
+} from './HexaLinesGameController';
 export { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 export { InMemoryAudioSettingsPreference } from './InMemoryAudioSettingsPreference';
 export { InMemoryLocalePreference } from './InMemoryLocalePreference';

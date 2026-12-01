@@ -1,4 +1,4 @@
-import type { Board } from '../board/board';
+import type { IBoard } from '../board/iboard';
 import type { ICoord } from '../topology/icoord';
 import type { GameStatus } from './game-status';
 
@@ -16,7 +16,7 @@ export interface BaseGameState<
   TDirection = any,
 > {
   /** The immutable geometry-agnostic board state. */
-  readonly board: Board<TCell, TCoord, TDirection>;
+  readonly board: IBoard<TCell, TCoord, TDirection>;
   /** The cumulative score in the current session. */
   readonly score: number;
   /** The total number of executed moves. */
