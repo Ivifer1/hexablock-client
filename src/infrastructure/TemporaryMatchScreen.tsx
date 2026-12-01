@@ -13,7 +13,7 @@ import type {
   IThemeController,
   SupportedLocale,
 } from '../application/ports';
-import type { LevelNumber } from '../application/value-objects';
+import type { LevelNumber } from '../application/dtos';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import {
   BORDER_WIDTH,

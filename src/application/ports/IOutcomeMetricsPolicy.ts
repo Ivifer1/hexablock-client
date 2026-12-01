@@ -4,7 +4,7 @@ import type {
   I18nKeyDTO,
   OutcomeStatDTO,
   VictoryViewDTO,
-} from '../value-objects';
+} from '../dtos';
 
 export interface VictoryMetricsEvaluation {
   readonly secondaryStats: readonly OutcomeStatDTO[];

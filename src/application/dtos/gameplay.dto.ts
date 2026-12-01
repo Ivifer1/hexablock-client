@@ -2,7 +2,7 @@ import type { GameId } from './game-hud.dto';
 
 export type CellPreviewState = 'NONE' | 'VALID' | 'INVALID';
 
-export interface BoardCellViewDTO {
+export interface GamePlayCellDTO {
   readonly key: string;
   readonly q: number;
   readonly r: number;
@@ -34,7 +34,7 @@ export interface GamePlayViewDTO {
   readonly isPaused: boolean;
   readonly isGameOver: boolean;
   readonly isNewBest: boolean;
-  readonly cells: readonly BoardCellViewDTO[];
+  readonly cells: readonly GamePlayCellDTO[];
   readonly tray: readonly (TrayPieceViewDTO | null)[];
   readonly selectedTrayIndex: number | null;
   readonly lastPointsEarned: number | null;

@@ -1,7 +1,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { VictoryAction } from '../../application/value-objects';
+import type { VictoryAction } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   COMPONENT_SIZE,

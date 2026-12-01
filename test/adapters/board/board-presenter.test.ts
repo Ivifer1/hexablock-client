@@ -1,5 +1,5 @@
 import type { ICellVisualMapper } from '../../../src/adapters/board';
-import type { CellHighlightState } from '../../../src/application/value-objects/board-view.dto';
+import type { CellHighlightState } from '../../../src/application/dtos/board-view.dto';
 import {
   BoardPresenterTestAPI,
   BoardRendererMother,

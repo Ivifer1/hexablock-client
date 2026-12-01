@@ -1,4 +1,4 @@
-import type { BoardBounds, Point2D } from '../../application/value-objects/board-view.dto';
+import type { BoardBounds, Point2D } from '../../application/dtos/board-view.dto';
 
 export interface BoardViewportMetrics {
   readonly viewBox: string;

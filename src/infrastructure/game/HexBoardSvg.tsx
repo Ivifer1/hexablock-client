@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
-import type { BoardCellViewDTO } from '../../application/dtos';
+import type { GamePlayCellDTO } from '../../application/dtos';
 
 export const CELL_COLOR_PALETTE: Readonly<Record<string, string>> = {
   cyan: '#06B6D4',
@@ -58,7 +58,7 @@ export function hexPolygonPoints(cx: number, cy: number, radius: number): string
 }
 
 interface HexBoardSvgProps {
-  readonly cells: readonly BoardCellViewDTO[];
+  readonly cells: readonly GamePlayCellDTO[];
   readonly moveCount: number;
   readonly isDark: boolean;
   readonly onCellPress: (q: number, r: number) => void;

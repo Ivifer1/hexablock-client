@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { VictoryViewDTO } from '../../application/value-objects';
+import type { VictoryViewDTO } from '../../application/dtos';
 import {
   COMPONENT_SIZE,
   ICON_SIZE,

@@ -7,7 +7,7 @@ import type {
   DefeatViewDTO,
   OutcomeStatDTO,
   VictoryViewDTO,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 /**
  * Fallback pass-through strategy: preserves any precomputed metrics on the DTO

@@ -3,7 +3,7 @@ import type {
   IOutcomeMetricsPolicyRegistry,
 } from '../../application/ports';
 import type { IDefeatOutputPort } from '../../application/ports/output';
-import type { DefeatViewDTO } from '../../application/value-objects';
+import type { DefeatViewDTO } from '../../application/dtos';
 import { OutcomeMetricsPolicyRegistry } from './OutcomeMetricsPolicyRegistry';
 
 export interface IDefeatPresenter {

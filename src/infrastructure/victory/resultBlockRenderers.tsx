@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { VictoryResultSummary } from '../../application/value-objects';
+import type { VictoryResultSummary } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   COMPONENT_SIZE,
@@ -184,7 +184,7 @@ function CustomResultBlock({
   result,
   ctx,
 }: {
-  readonly result: { readonly metrics: readonly { readonly key: string; readonly label: import('../../application/value-objects').I18nKeyDTO; readonly value: number }[] };
+  readonly result: { readonly metrics: readonly { readonly key: string; readonly label: import('../../application/dtos').I18nKeyDTO; readonly value: number }[] };
   readonly ctx: VictoryResultRenderContext;
 }) {
   const styles = useMemo(
@@ -241,7 +241,7 @@ export const DEFAULT_VICTORY_RESULT_RENDERERS: VictoryResultRendererRegistry = {
         result as {
           readonly metrics: readonly {
             readonly key: string;
-            readonly label: import('../../application/value-objects').I18nKeyDTO;
+            readonly label: import('../../application/dtos').I18nKeyDTO;
             readonly value: number;
           }[];
         }

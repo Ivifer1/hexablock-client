@@ -6,7 +6,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import Svg from 'react-native-svg';
-import type { BoardViewDTO, Point2D } from '../../application/value-objects/board-view.dto';
+import type { BoardViewDTO, Point2D } from '../../application/dtos/board-view.dto';
 import { LIGHT_THEME, resolveAccentColor, type Theme } from '../theme';
 import { BoardCellView } from './BoardCellView';
 import { computeBoardViewport, screenPointToBoardPoint } from './BoardViewportMath';

@@ -1,7 +1,7 @@
 import type {
-  BoardCellViewDTO,
   CellPreviewState,
   GameId,
+  GamePlayCellDTO,
   GamePlayViewDTO,
   TrayPieceViewDTO,
 } from '../../application/dtos';
@@ -381,7 +381,7 @@ export class HexaLinesGameController
   private presentCurrentState(): void {
     if (!this.engine) return;
     const state = this.engine.getState();
-    const cells: BoardCellViewDTO[] = state.board.shape.allCoords().map((coord) => ({
+    const cells: GamePlayCellDTO[] = state.board.shape.allCoords().map((coord) => ({
       key: coord.key,
       q: coord.q,
       r: coord.r,

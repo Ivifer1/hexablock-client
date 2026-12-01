@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { OutcomeStatDTO } from '../../application/value-objects';
+import type { OutcomeStatDTO } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   COMPONENT_SIZE,

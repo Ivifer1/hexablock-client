@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Circle, G, Path, Text as SvgText } from 'react-native-svg';
-import type { Point2D } from '../../../application/value-objects/board-view.dto';
+import type { Point2D } from '../../../application/dtos/board-view.dto';
 import { blendHex } from '../../theme';
 import { buildRoundedPolygonPath } from '../BoardViewportMath';
 import type { CellContentRenderContext, ICellContentRenderer } from '../ICellContentRenderer';

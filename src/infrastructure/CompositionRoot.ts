@@ -29,6 +29,11 @@ import {
   DefaultAuthValidationPolicy,
   DefaultHomeProgressProvider,
   DefaultLevelCatalogProvider,
+  DefaultOutcomeFixtureProvider,
+  DefaultOutcomeMetricsPolicy,
+  DefeatController,
+  DefeatPresenter,
+  HexaLinesGameController,
   HomeController,
   type MatchCompletedSummary,
   HomePresenter,
@@ -252,6 +257,16 @@ export class CompositionRoot {
   public readonly levelSelectionNavigator: ILevelSelectionNavigationPort;
   public readonly levelSelectionPresenter: ILevelSelectionPresenter;
   public readonly levelSelectionController: ILevelSelectionController;
+  public readonly outcomeFixtureProvider: IOutcomeFixtureProvider;
+  public readonly outcomeMetricsPolicyRegistry: IOutcomeMetricsPolicyRegistry;
+  public readonly victoryNavigator: IVictoryNavigationPort;
+  public readonly victoryPresenter: IVictoryPresenter;
+  public readonly victoryController: IVictoryController;
+  public readonly defeatNavigator: IDefeatNavigationPort;
+  public readonly defeatPresenter: IDefeatPresenter;
+  public readonly defeatController: IDefeatController;
+  public readonly gamePlayController: IGamePlayController;
+  public readonly gamePieceActions: IGamePieceActionsController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
@@ -451,6 +466,63 @@ export class CompositionRoot {
       state: this.levelSelectionState,
       presenter: this.levelSelectionPresenter,
     });
+    this.outcomeFixtureProvider =
+      options.outcomeFixtureProvider ??
+      new DefaultOutcomeFixtureProvider(options.outcomeFixtures);
+    this.outcomeMetricsPolicyRegistry =
+      options.outcomeMetricsPolicyRegistry ??
+      new OutcomeMetricsPolicyRegistry({
+        ...registeredPolicies,
+        ...options.outcomeMetricsPolicies,
+      });
+    this.victoryNavigator = options.victoryNavigator ?? NOOP_VICTORY_NAVIGATOR;
+    this.victoryPresenter = new VictoryPresenter(
+      this.victoryOutput,
+      this.modeRegistry,
+      this.outcomeMetricsPolicyRegistry,
+    );
+    this.victoryController = new VictoryController(
+      () => this.victoryOutput.current,
+      this.victoryNavigator,
+    );
+    this.defeatNavigator = options.defeatNavigator ?? NOOP_DEFEAT_NAVIGATOR;
+    this.defeatPresenter = new DefeatPresenter(
+      this.defeatOutput,
+      this.modeRegistry,
+      this.outcomeMetricsPolicyRegistry,
+    );
+    this.defeatController = new DefeatController(
+      () => this.defeatOutput.current,
+      this.defeatNavigator,
+    );
+    const remoteGameIdMap: Record<string, string> = {};
+    for (const desc of descriptors) {
+      if (desc.remoteGameId) {
+        remoteGameIdMap[desc.id] = desc.remoteGameId;
+      }
+    }
+    const progressRepository = httpClient
+      ? new HttpProgressRepository({ httpClient, remoteGameIdMap })
+      : undefined;
+    this.progressRepository = progressRepository;
+    const linesController = new HexaLinesGameController({
+      output: this.gamePlayOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+      onMatchCompleted: (summary) => {
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+      },
+    });
+    this.gamePlayController = linesController;
+    this.gamePieceActions = linesController;
     this.textCatalog = textCatalog;
   }
 
@@ -490,5 +562,62 @@ export class CompositionRoot {
     this.levelSelectionController.load(gameId);
   }
 
+  public previewVictorySample(gameId: GameId): boolean {
+    const sample = this.outcomeFixtureProvider.getVictorySample(gameId);
+    if (!sample) return false;
+    this.victoryPresenter.present(sample);
+    return true;
+  }
+
+  public previewDefeatSample(gameId: GameId): boolean {
+    const sample = this.outcomeFixtureProvider.getDefeatSample(gameId);
+    if (!sample) return false;
+    this.defeatPresenter.present(sample);
+    return true;
+  }
+
+  public initializeGame(gameId: GameId): void {
+    void this.gamePlayController.start(gameId);
+  }
+
+  public async loadPointsSummary(): Promise<
+    readonly {
+      readonly gameId: GameId;
+      readonly nameKey: string;
+      readonly accentColor: string;
+      readonly bestScore: number;
+      readonly completedLevels: number;
+      readonly totalLevels: number | null;
+      readonly history: readonly MatchCompletedSummary[];
+    }[]
+  > {
+    const modes = this.modeRegistry.findAll();
+    const results = await Promise.all(
+      modes.map(async (mode) => {
+        let bestScore = this.sessionBestScores.get(mode.id) ?? 0;
+        let completedLevels = 0;
+        if (this.progressRepository && this.sessionReader.getSnapshot().isAuthenticated) {
+          try {
+            const remote = await this.progressRepository.findByVariant(mode.id);
+            if (remote) {
+              bestScore = Math.max(bestScore, remote.bestScore);
+              completedLevels = remote.completedCount;
+            }
+          } catch {
+            // Keep local session best score on network error.
+          }
+        }
+        return {
+          gameId: mode.id,
+          nameKey: mode.nameKey,
+          accentColor: mode.accentColor,
+          bestScore,
+          completedLevels,
+          totalLevels: mode.totalLevels ?? null,
+          history: this.matchHistoryByGameId.get(mode.id) ?? [],
+        };
+      }),
+    );
+    return results;
   }
 }

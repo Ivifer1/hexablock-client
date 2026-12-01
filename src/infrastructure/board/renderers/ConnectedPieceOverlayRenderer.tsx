@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Circle, G, Line } from 'react-native-svg';
-import type { BoardCellViewDTO } from '../../../application/value-objects/board-view.dto';
+import type { BoardCellViewDTO } from '../../../application/dtos/board-view.dto';
 import { TINT_RATIO, blendHex } from '../../theme';
 import type { BoardOverlayRenderContext, IBoardOverlayRenderer } from '../IBoardOverlayRenderer';
 import type { CellVisualSurface } from '../PolygonCellShapeRenderer';

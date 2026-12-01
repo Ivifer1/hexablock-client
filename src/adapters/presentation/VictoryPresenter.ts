@@ -3,7 +3,7 @@ import type {
   IOutcomeMetricsPolicyRegistry,
 } from '../../application/ports';
 import type { IVictoryOutputPort } from '../../application/ports/output';
-import type { VictoryViewDTO } from '../../application/value-objects';
+import type { VictoryViewDTO } from '../../application/dtos';
 import { OutcomeMetricsPolicyRegistry } from './OutcomeMetricsPolicyRegistry';
 
 export interface IVictoryPresenter {

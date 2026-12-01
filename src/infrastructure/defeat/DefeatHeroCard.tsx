@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { DefeatViewDTO } from '../../application/value-objects';
+import type { DefeatViewDTO } from '../../application/dtos';
 import {
   COMPONENT_SIZE,
   ICON_SIZE,
