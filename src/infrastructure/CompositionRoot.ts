@@ -17,6 +17,7 @@ import {
   GamePlayOutputStore,
   HomeOutputStore,
   LevelSelectionOutputStore,
+  PauseOutputStore,
   SettingsOutputStore,
   VictoryOutputStore,
 } from '../adapters/state';
@@ -53,6 +54,9 @@ import {
   NoopAuthGateway,
   ObjectivesProgressMetricsPolicy,
   OutcomeMetricsPolicyRegistry,
+  PauseController,
+  PausePresenter,
+  PauseStateHolder,
   ScoreGapMetricsPolicy,
   SettingsAccountController,
   SettingsPreferencesController,
@@ -66,6 +70,7 @@ import {
   type IDefeatPresenter,
   type IHomePresenter,
   type ILevelSelectionPresenter,
+  type IPausePresenter,
   type ISettingsPresenter,
   type IVictoryPresenter,
   type OutcomeFixtureCatalog,
@@ -100,6 +105,8 @@ import type {
   IOutcomeFixtureProvider,
   IOutcomeMetricsPolicy,
   IOutcomeMetricsPolicyRegistry,
+  IPauseController,
+  IPauseNavigationPort,
   ISessionActionsPort,
   ISettingsAccountController,
   ISettingsNavigationPort,
@@ -159,6 +166,13 @@ const NOOP_DEFEAT_NAVIGATOR: IDefeatNavigationPort = {
   goHome: () => undefined,
 };
 
+const NOOP_PAUSE_NAVIGATOR: IPauseNavigationPort = {
+  resume: () => undefined,
+  restart: () => undefined,
+  openSettings: () => undefined,
+  exitToHome: () => undefined,
+};
+
 export interface CompositionRootOptions {
   readonly progressProvider?: IHomeProgressProvider;
   readonly sessionReader?: IHomeSessionReader;
@@ -175,6 +189,8 @@ export interface CompositionRootOptions {
   readonly levelSelectionNavigator?: ILevelSelectionNavigationPort;
   readonly victoryNavigator?: IVictoryNavigationPort;
   readonly defeatNavigator?: IDefeatNavigationPort;
+  readonly pauseNavigator?: IPauseNavigationPort;
+  readonly canOpenSettingsFromPause?: boolean;
   readonly outcomeFixtureProvider?: IOutcomeFixtureProvider;
   readonly outcomeFixtures?: OutcomeFixtureCatalog;
   readonly outcomeMetricsPolicies?: Readonly<Record<string, IOutcomeMetricsPolicy>>;
@@ -229,6 +245,7 @@ export class CompositionRoot {
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
+  public readonly pauseOutput: PauseOutputStore;
   public readonly homeSelectionPreference: IHomeSelectionPreference;
   public readonly progressProvider: IHomeProgressProvider;
   public readonly sessionReader: IHomeSessionReader;
@@ -267,6 +284,9 @@ export class CompositionRoot {
   public readonly defeatController: IDefeatController;
   public readonly gamePlayController: IGamePlayController;
   public readonly gamePieceActions: IGamePieceActionsController;
+  public readonly pauseNavigator: IPauseNavigationPort;
+  public readonly pausePresenter: IPausePresenter;
+  public readonly pauseController: IPauseController;
   public readonly textCatalog: ITextCatalog;
 
   private readonly settingsState: SettingsStateHolder;
@@ -275,6 +295,7 @@ export class CompositionRoot {
   private readonly sessionBestScores = new Map<GameId, number>();
   private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
   private readonly progressRepository?: HttpProgressRepository;
+  private readonly pauseState: PauseStateHolder;
 
   public constructor(
     modes: readonly (GameModeDescriptor | GameModeRegistration)[] = [],
@@ -321,6 +342,7 @@ export class CompositionRoot {
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
+    this.pauseOutput = new PauseOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
     this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
     const defaultSessionReader = new InMemoryHomeSessionReader();
@@ -523,6 +545,20 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    this.pauseState = new PauseStateHolder({
+      isOpen: false,
+      gameId: descriptors[0]?.id ?? 'lines',
+      levelNumber: null,
+      canOpenSettings: options.canOpenSettingsFromPause ?? true,
+      pendingConfirmation: null,
+    });
+    this.pauseNavigator = options.pauseNavigator ?? NOOP_PAUSE_NAVIGATOR;
+    this.pausePresenter = new PausePresenter(this.pauseOutput, this.modeRegistry);
+    this.pauseController = new PauseController(
+      this.pauseState,
+      this.pausePresenter,
+      this.pauseNavigator,
+    );
     this.textCatalog = textCatalog;
   }
 

@@ -105,4 +105,29 @@ describe('TemporaryMatchScreen UI', () => {
     expect(screen.getByTestId('temp-match-victory-hint')).toBeTruthy();
     expect(onPreviewVictory).not.toHaveBeenCalled();
   });
+
+  it('should_render_pause_button_and_invoke_on_pause_when_provided', async () => {
+    // Given
+    const onPause = jest.fn();
+    const screen = await render(
+      <TemporaryMatchScreen
+        gameTitle="Hexa Fit"
+        levelNumber={4}
+        canPreviewVictory
+        canPreviewDefeat={false}
+        onPreviewVictory={jest.fn()}
+        onPreviewDefeat={jest.fn()}
+        onBack={jest.fn()}
+        onPause={onPause}
+        textCatalog={catalog}
+        locale="es"
+      />,
+    );
+
+    // When
+    await fireEvent.press(screen.getByTestId('temp-match-pause-button'));
+
+    // Then
+    expect(onPause).toHaveBeenCalledTimes(1);
+  });
 });
