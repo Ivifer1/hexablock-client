@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { LevelSelectionItemDTO } from '../../application/value-objects';
+import type { LevelSelectionItemDTO } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   COMPONENT_SIZE,

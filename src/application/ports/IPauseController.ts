@@ -2,7 +2,7 @@ import type {
   GameId,
   LevelNumber,
   PauseConfirmationKind,
-} from '../value-objects';
+} from '../dtos';
 
 export interface IPauseController {
   open(gameId: GameId, levelNumber?: LevelNumber | null): void;

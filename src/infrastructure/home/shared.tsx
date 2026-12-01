@@ -1,6 +1,6 @@
 import { Text } from 'react-native';
 import type { IAssetResolver } from '../../application/ports';
-import type { HomeModeDTO } from '../../application/value-objects';
+import type { HomeModeDTO } from '../../application/dtos';
 import type { ModeIconComponent } from '../mode-icons';
 
 export { withAlpha } from '../theme';

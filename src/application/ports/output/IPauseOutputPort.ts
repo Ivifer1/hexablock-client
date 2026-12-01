@@ -1,4 +1,4 @@
-import type { PauseViewDTO } from '../../value-objects';
+import type { PauseViewDTO } from '../../dtos';
 
 export interface IPauseOutputPort {
   presentPause(view: PauseViewDTO): void;

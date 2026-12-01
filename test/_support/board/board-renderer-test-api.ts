@@ -12,7 +12,7 @@ import type {
   BoardViewDTO,
   CellHighlightState,
   Point2D,
-} from '../../../src/application/value-objects/board-view.dto';
+} from '../../../src/application/dtos/board-view.dto';
 import { Board, BoardBuilder, HexBoard } from '../../../src/domain/board';
 import { BoardShape, HexCoord, HexGeometryFactory } from '../../../src/domain/topology';
 import {

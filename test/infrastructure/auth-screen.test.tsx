@@ -10,7 +10,7 @@ import type {
   AuthEntryOrigin,
   AuthScreenMode,
   AuthViewDTO,
-} from '../../src/application/value-objects';
+} from '../../src/application/dtos';
 import { AuthScreen } from '../../src/infrastructure/AuthScreen';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 
@@ -94,9 +94,9 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
       ]),
     );
     expect(screen.getAllByText('Iniciar sesión').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Usuario o correo')).toBeTruthy();
+    expect(screen.getByText('Usuario')).toBeTruthy();
     expect(screen.getByTestId('auth-identifier-input').props.placeholder).toBe(
-      'jugador@correo.com',
+      'jugador_01',
     );
     expect(screen.getByText('Contraseña')).toBeTruthy();
     expect(screen.getByTestId('auth-password-input').props.placeholder).toBe(
@@ -246,7 +246,7 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
     const screen = await harness.render();
 
     // Assert English texts
-    expect(screen.getByText('Username or email')).toBeTruthy();
+    expect(screen.getByText('Username')).toBeTruthy();
     expect(screen.getByText('Play without an account')).toBeTruthy();
 
     // Act: Android hardware back

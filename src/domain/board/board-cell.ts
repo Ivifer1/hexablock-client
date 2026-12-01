@@ -2,7 +2,7 @@ import type { ICoord } from '../topology/icoord';
 import { EmptyCellState, ICellState, OccupiedCellState } from './cell-state';
 
 /**
- * BoardCell<TCell, TCoord> (Immutable Context for GoF State inside Board Aggregate)
+ * BoardCell<TCell, TCoord> (Immutable Context for GoF State inside Board)
  *
  * Represents a single cell on a generic Board, pairing its spatial coordinate
  * (TCoord) with its current ICellState<TCell> (EmptyCellState or OccupiedCellState).

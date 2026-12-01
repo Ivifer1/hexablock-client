@@ -1,4 +1,4 @@
-import type { HomeViewDTO } from '../../value-objects/home.dto';
+import type { HomeViewDTO } from '../../dtos/home.dto';
 
 export interface IHomeOutputPort {
   presentHome(view: HomeViewDTO): void;

@@ -20,7 +20,7 @@ import type {
   IOutcomeMetricsPolicy,
   IVictoryNavigationPort,
 } from '../../src/application/ports';
-import type { DefeatViewDTO, VictoryViewDTO } from '../../src/application/value-objects';
+import type { DefeatViewDTO, VictoryViewDTO } from '../../src/application/dtos';
 
 const sampleModes: readonly GameModeDescriptor[] = [
   {

@@ -6,7 +6,7 @@ import type {
   GameId,
   VictoryAction,
   VictoryViewDTO,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 export type VictoryViewReader = () => VictoryViewDTO | undefined;
 

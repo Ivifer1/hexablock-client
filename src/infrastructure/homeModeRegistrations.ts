@@ -33,6 +33,7 @@ export const DEFAULT_HOME_MODE_REGISTRATIONS: readonly GameModeRegistration[] = 
   {
     descriptor: {
       id: 'lines',
+      remoteGameId: 'hexa-lines',
       nameKey: 'game.lines.name',
       shortNameKey: 'game.lines.short_name',
       descriptionKey: 'game.lines.desc',
@@ -51,6 +52,7 @@ export const DEFAULT_HOME_MODE_REGISTRATIONS: readonly GameModeRegistration[] = 
   {
     descriptor: {
       id: 'merge',
+      remoteGameId: 'hexa-merge',
       nameKey: 'game.merge.name',
       shortNameKey: 'game.merge.short_name',
       descriptionKey: 'game.merge.desc',
@@ -69,6 +71,7 @@ export const DEFAULT_HOME_MODE_REGISTRATIONS: readonly GameModeRegistration[] = 
   {
     descriptor: {
       id: 'sort',
+      remoteGameId: 'hexa-sort',
       nameKey: 'game.sort.name',
       shortNameKey: 'game.sort.short_name',
       descriptionKey: 'game.sort.desc',
@@ -88,6 +91,7 @@ export const DEFAULT_HOME_MODE_REGISTRATIONS: readonly GameModeRegistration[] = 
   {
     descriptor: {
       id: 'fit',
+      remoteGameId: 'hexa-fit',
       nameKey: 'game.fit.name',
       shortNameKey: 'game.fit.short_name',
       descriptionKey: 'game.fit.desc',

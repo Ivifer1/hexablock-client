@@ -1,7 +1,7 @@
 import type { IRandom } from './irandom';
 
 /**
- * SeededRandom is a pure domain service implementation of IRandom
+ * SeededRandom is a deterministic implementation of IRandom
  * based on the 32-bit Mulberry32 pseudo-random number generator algorithm.
  *
  * Characteristics:

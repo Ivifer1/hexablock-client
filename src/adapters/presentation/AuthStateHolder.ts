@@ -3,7 +3,7 @@ import type {
   AuthEntryOrigin,
   AuthScreenMode,
   AuthSubmissionStatus,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 export interface AuthSnapshot {
   readonly mode: AuthScreenMode;

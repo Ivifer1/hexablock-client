@@ -16,7 +16,7 @@ import type {
   IThemeController,
   SupportedLocale,
 } from '../application/ports';
-import type { SettingsViewDTO } from '../application/value-objects';
+import type { SettingsViewDTO } from '../application/dtos';
 import { HomeBottomMenu } from './home/HomeBottomMenu';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import { SettingsAccountCard } from './settings/SettingsAccountCard';

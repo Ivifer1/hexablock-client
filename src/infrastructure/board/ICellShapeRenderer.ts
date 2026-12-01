@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { BoardCellViewDTO } from '../../application/value-objects/board-view.dto';
+import type { BoardCellViewDTO } from '../../application/dtos/board-view.dto';
 import type { Theme } from '../theme';
 
 export interface CellShapeRenderContext {

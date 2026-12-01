@@ -4,7 +4,7 @@ import type {
   BoardViewDTO,
   CellHighlightState,
   Point2D,
-} from '../../application/value-objects/board-view.dto';
+} from '../../application/dtos/board-view.dto';
 import type { Board } from '../../domain/board/board';
 import type { ICoord } from '../../domain/topology/icoord';
 import type { IBoardGridLayout } from './IBoardGridLayout';

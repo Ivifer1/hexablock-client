@@ -1,4 +1,4 @@
-import type { LevelSelectionItemDTO } from '../application/value-objects';
+import type { LevelSelectionItemDTO } from '../application/dtos';
 
 function buildSampleLevels(
   total: number,

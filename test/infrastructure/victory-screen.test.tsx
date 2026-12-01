@@ -6,7 +6,7 @@ import type {
   IVictoryNavigationPort,
   LocaleCode,
 } from '../../src/application/ports';
-import type { VictoryViewDTO } from '../../src/application/value-objects';
+import type { VictoryViewDTO } from '../../src/application/dtos';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from '../../src/infrastructure/homeModeRegistrations';
 import { APP_TEXT_CATALOG } from '../../src/infrastructure/i18n/settingsTranslations';

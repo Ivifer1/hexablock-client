@@ -11,7 +11,7 @@ import type {
 export type { GenericBoardCellEntry, GenericBoardCellQuery } from './iboard';
 
 /**
- * Board<TCell, TCoord, TDirection> (Generic Aggregate Root - DDD)
+ * Board<TCell, TCoord, TDirection> (Generic Immutable Board / GoF Factory Method)
  *
  * Geometry-agnostic immutable game board implementing IBoard and owning a
  * collection of state-driven BoardCell<TCell, TCoord> instances (GoF State:

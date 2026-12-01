@@ -14,7 +14,7 @@ export class InMemoryProgressRepository implements IProgressRepository {
   private writes = 0;
 
   public seed(progress: GameProgress): void {
-    this.store.set(progress.variantId.value, progress);
+    this.store.set(progress.variantId, progress);
   }
 
   public armSaveFailure(): void {
@@ -22,7 +22,7 @@ export class InMemoryProgressRepository implements IProgressRepository {
   }
 
   public async findByVariant(variantId: VariantId): Promise<GameProgress | undefined> {
-    return this.store.get(variantId.value);
+    return this.store.get(variantId);
   }
 
   public async save(progress: GameProgress): Promise<void> {
@@ -30,11 +30,11 @@ export class InMemoryProgressRepository implements IProgressRepository {
       throw new Error('Progress repository unavailable');
     }
     this.writes += 1;
-    this.store.set(progress.variantId.value, progress);
+    this.store.set(progress.variantId, progress);
   }
 
   public getStored(variantId: VariantId): GameProgress | undefined {
-    return this.store.get(variantId.value);
+    return this.store.get(variantId);
   }
 
   public get saveCount(): number {

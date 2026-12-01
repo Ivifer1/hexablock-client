@@ -1,5 +1,3 @@
-import type { VariantId } from '../../domain/progress/variant-id';
-
 /**
  * IGameSessionStore<TState> (Application Output Port - DIP)
  *
@@ -7,5 +5,5 @@ import type { VariantId } from '../../domain/progress/variant-id';
  * after successful use case executions.
  */
 export interface IGameSessionStore<TState> {
-  saveSnapshot(variantId: VariantId, state: TState): Promise<void>;
+  saveSnapshot(variantId: string, state: TState): Promise<void>;
 }

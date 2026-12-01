@@ -2,7 +2,7 @@ import type { GameEngine } from '../../domain/engine/game-engine';
 import type { MoveOutcome } from '../../domain/engine/move-outcome';
 import type { BaseGameState } from '../../domain/rules/game-state';
 import type { IUseCase } from '../ports/IUseCase';
-import { HistoryDirection } from '../value-objects/history-direction';
+import { HistoryDirection } from '../dtos/history-direction';
 
 export interface UndoRedoRequest {
   readonly direction: HistoryDirection;

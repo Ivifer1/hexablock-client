@@ -1,4 +1,4 @@
-import type { DefeatAction } from '../value-objects';
+import type { DefeatAction } from '../dtos';
 
 export interface IDefeatController {
   executeAction(action: DefeatAction): void;

@@ -2,7 +2,7 @@ import type {
   GameId,
   LevelNumber,
   PauseConfirmationKind,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 export interface PauseSnapshot {
   readonly isOpen: boolean;

@@ -1,4 +1,4 @@
-import type { I18nKeyDTO } from '../value-objects';
+import type { I18nKeyDTO } from '../dtos';
 
 export type LocaleCode = string;
 export type SupportedLocale = LocaleCode;

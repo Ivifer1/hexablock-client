@@ -1,9 +1,11 @@
-import type { GameId } from '../value-objects/game-hud.dto';
+import type { GameId } from '../dtos/game-hud.dto';
 
 export type GameEntryKind = string;
 
 export interface GameModeDescriptor {
   readonly id: GameId;
+  /** Optional identifier used by remote backend endpoints when different from local id. */
+  readonly remoteGameId?: string;
   readonly nameKey: string;
   readonly shortNameKey?: string;
   readonly descriptionKey: string;

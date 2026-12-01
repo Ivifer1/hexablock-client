@@ -3,7 +3,7 @@ import type {
   DefeatViewDTO,
   GameId,
   VictoryViewDTO,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 export interface OutcomeFixtureCatalog {
   readonly victoryByGame: Readonly<Record<string, VictoryViewDTO>>;

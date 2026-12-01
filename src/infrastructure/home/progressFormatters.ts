@@ -1,5 +1,5 @@
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { HomeProgressDTO, I18nKeyDTO } from '../../application/value-objects';
+import type { HomeProgressDTO, I18nKeyDTO } from '../../application/dtos';
 import { DEFAULT_LOCALES } from '../i18n/settingsTranslations';
 
 export type HomeProgressFormatter = (

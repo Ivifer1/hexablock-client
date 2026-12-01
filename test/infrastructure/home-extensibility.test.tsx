@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { StaticTextCatalog } from '../../src/adapters/i18n';
-import type { HomeProgressDTO } from '../../src/application/value-objects';
+import type { HomeProgressDTO } from '../../src/application/dtos';
 import {
   formatHomeProgress,
   type HomeProgressFormatterMap,
@@ -122,6 +122,6 @@ describe('Home extensibility (progress formatters and BottomNavBar)', () => {
       selected: false,
       disabled: true,
     });
-    expect(pressed).toEqual(['POINTS', 'EVENTS']);
+    expect(pressed).toEqual(['POINTS']);
   });
 });

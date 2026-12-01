@@ -1,5 +1,5 @@
 import type { IAuthOutputPort } from '../../application/ports/output';
-import type { AuthViewDTO, I18nKeyDTO } from '../../application/value-objects';
+import type { AuthViewDTO, I18nKeyDTO } from '../../application/dtos';
 import type { AuthSnapshot } from './AuthStateHolder';
 
 export interface IAuthPresenter {

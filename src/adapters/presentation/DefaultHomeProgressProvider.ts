@@ -1,6 +1,6 @@
 import type { GameModeDescriptor } from '../../application/modes';
 import type { IHomeProgressProvider } from '../../application/ports';
-import type { HomeProgressDTO } from '../../application/value-objects';
+import type { HomeProgressDTO } from '../../application/dtos';
 
 export type HomeProgressMapper = (descriptor: GameModeDescriptor) => HomeProgressDTO;
 

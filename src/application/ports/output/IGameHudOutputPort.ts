@@ -1,4 +1,4 @@
-import type { GameHudDTO } from '../../value-objects/game-hud.dto';
+import type { GameHudDTO } from '../../dtos/game-hud.dto';
 
 export interface IGameHudOutputPort {
   presentHud(view: GameHudDTO): void;

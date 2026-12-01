@@ -15,7 +15,7 @@ import type {
   ILevelSelectionNavigationPort,
   LevelCatalogResult,
 } from '../../src/application/ports';
-import type { LevelSelectionItemDTO } from '../../src/application/value-objects';
+import type { LevelSelectionItemDTO } from '../../src/application/dtos';
 
 const sampleModes: readonly GameModeDescriptor[] = [
   {

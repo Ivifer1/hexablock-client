@@ -1,7 +1,7 @@
 import type { ICoord } from './icoord';
 
 /**
- * HexCoord (Value Object - DDD)
+ * HexCoord (Axial Coordinate Data Class)
  *
  * Represents an immutable cell coordinate on a hexagonal grid using axial coordinates (q, r).
  * Derives the cubic coordinate s such that q + r + s = 0.

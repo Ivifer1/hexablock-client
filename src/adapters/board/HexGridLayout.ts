@@ -1,4 +1,4 @@
-import type { BoardBounds, Point2D } from '../../application/value-objects/board-view.dto';
+import type { BoardBounds, Point2D } from '../../application/dtos/board-view.dto';
 import { HexCoord } from '../../domain/topology/hex-coord';
 import type { IBoardGridLayout } from './IBoardGridLayout';
 

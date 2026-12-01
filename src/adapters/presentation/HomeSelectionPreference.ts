@@ -1,5 +1,5 @@
 import type { IHomeSelectionPreference } from '../../application/ports';
-import type { GameId } from '../../application/value-objects';
+import type { GameId } from '../../application/dtos';
 
 export class HomeSelectionPreference implements IHomeSelectionPreference {
   private selectedModeId: GameId | null = null;

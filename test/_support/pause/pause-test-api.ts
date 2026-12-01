@@ -7,7 +7,7 @@ import {
 import { PauseOutputStore } from '../../../src/adapters/state';
 import type { GameModeDescriptor } from '../../../src/application/modes';
 import type { IPauseNavigationPort } from '../../../src/application/ports';
-import type { GameId, LevelNumber, PauseViewDTO } from '../../../src/application/value-objects';
+import type { GameId, LevelNumber, PauseViewDTO } from '../../../src/application/dtos';
 
 const DEFAULT_MODES: readonly GameModeDescriptor[] = [
   {

@@ -4,7 +4,7 @@ import type { ScoreResult } from '../rules/iscoring-policy';
 import type { MoveFailureReason } from './move-failure-reason';
 
 /**
- * MoveOutcome<TState> (Value Object - DDD)
+ * MoveOutcome<TState> (Result Data Class)
  *
  * Represents the immutable result of applying, undoing, or redoing a move
  * in the GameEngine.

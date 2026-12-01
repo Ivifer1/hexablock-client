@@ -5,5 +5,5 @@ export { MoveHistory } from './move-history';
 export { MoveOutcome } from './move-outcome';
 export { MoveRecord } from './move-record';
 export type { MoveRecordParams } from './move-record';
-export { RandomSnapshot } from './random-snapshot';
+export { createRandomSnapshot, type RandomSnapshot } from './random-snapshot';
 export { UndoLimit } from './undo-limit';

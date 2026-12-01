@@ -1,4 +1,4 @@
-import type { GameId, LevelNumber } from '../value-objects';
+import type { GameId, LevelNumber } from '../dtos';
 
 export interface ILevelSelectionNavigationPort {
   openLevel(gameId: GameId, levelNumber: LevelNumber): void;

@@ -1,4 +1,4 @@
-import { Board } from '../../src/domain/board/board';
+import type { IBoard } from '../../src/domain/board/iboard';
 import { BaseGameState } from '../../src/domain/rules/game-state';
 import { GameStatus } from '../../src/domain/rules/game-status';
 import { HexCoord } from '../../src/domain/topology/hex-coord';
@@ -16,7 +16,7 @@ export interface FakeGameState extends BaseGameState<FakeCell, HexCoord, HexDire
 }
 
 export function createFakeGameState(params: {
-  board: Board<FakeCell, HexCoord, HexDirection>;
+  board: IBoard<FakeCell, HexCoord, HexDirection>;
   score?: number;
   moveCount?: number;
   status?: GameStatus;

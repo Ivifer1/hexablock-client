@@ -2,7 +2,6 @@ import type { IClockPort } from '../../../src/application/ports/IClockPort';
 import type { IErrorReporterPort } from '../../../src/application/ports/IErrorReporterPort';
 import type { IGameSessionStore } from '../../../src/application/ports/IGameSessionStore';
 import type { ILoggerPort } from '../../../src/application/ports/ILoggerPort';
-import type { VariantId } from '../../../src/domain/progress/variant-id';
 
 export interface LoggedEntry {
   readonly level: 'info' | 'error';
@@ -77,13 +76,13 @@ export class InMemorySessionStore<TState> implements IGameSessionStore<TState> {
   private readonly snapshots = new Map<string, TState>();
   private writes = 0;
 
-  public async saveSnapshot(variantId: VariantId, state: TState): Promise<void> {
+  public async saveSnapshot(variantId: string, state: TState): Promise<void> {
     this.writes += 1;
-    this.snapshots.set(variantId.value, state);
+    this.snapshots.set(variantId, state);
   }
 
-  public getSnapshot(variantId: VariantId): TState | undefined {
-    return this.snapshots.get(variantId.value);
+  public getSnapshot(variantId: string): TState | undefined {
+    return this.snapshots.get(variantId);
   }
 
   public get saveCount(): number {

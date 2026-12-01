@@ -329,7 +329,7 @@ describe('SOLID and Clean Architecture automated gates', () => {
     // Arrange
     const filesToScan = [
       ...listSourceFiles(path.join(SRC_ROOT, 'application', 'ports')),
-      ...listSourceFiles(path.join(SRC_ROOT, 'application', 'value-objects')),
+      ...listSourceFiles(path.join(SRC_ROOT, 'application', 'dtos')),
     ];
     const variantPattern = /^(LINES|FIT|SORT|MERGE)($|_)|^hexa-(lines|fit|sort|merge)$/i;
 

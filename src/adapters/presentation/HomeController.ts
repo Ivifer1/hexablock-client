@@ -6,7 +6,7 @@ import type {
   IHomeSelectionPreference,
 } from '../../application/ports';
 import type { GameEntryKind } from '../../application/modes';
-import type { GameId } from '../../application/value-objects';
+import type { GameId } from '../../application/dtos';
 import type { IHomePresenter } from './HomePresenter';
 
 export type { HomeDestination };

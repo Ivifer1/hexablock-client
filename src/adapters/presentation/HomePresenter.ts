@@ -11,7 +11,7 @@ import type {
   HomeViewDTO,
   I18nKeyDTO,
   ScreenLoadState,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 import { DefaultHomeProgressProvider } from './DefaultHomeProgressProvider';
 import { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 
