@@ -45,6 +45,8 @@ export type {
   IOutcomeMetricsPolicyRegistry,
   VictoryMetricsEvaluation,
 } from './IOutcomeMetricsPolicy';
+export type { IPauseController } from './IPauseController';
+export type { IPauseNavigationPort } from './IPauseNavigationPort';
 export type { IProgressRepository } from './IProgressRepository';
 export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';

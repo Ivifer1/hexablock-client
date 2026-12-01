@@ -33,6 +33,11 @@ export type {
   LevelSelectionViewDTO,
   LevelStatus,
 } from './level-selection.dto';
+export type {
+  PauseConfirmationDTO,
+  PauseConfirmationKind,
+  PauseViewDTO,
+} from './pause.dto';
 export type { ScreenLoadState } from './screen-load-state';
 export type {
   LocaleCode,

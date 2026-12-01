@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import {
+  AppState,
   BackHandler,
   Platform,
   StatusBar as RNStatusBar,
@@ -31,6 +32,7 @@ import {
 import { AppButton, MenuScreenShell } from './ui';
 import { BackArrowIcon } from './ui-icons/SettingsIcons';
 import { FlagFinishIcon, TrophyIcon } from './ui-icons/OutcomeIcons';
+import { PauseBarsIcon } from './ui-icons/PauseIcons';
 
 export interface TemporaryMatchScreenProps {
   readonly gameTitle: string;
@@ -41,6 +43,7 @@ export interface TemporaryMatchScreenProps {
   readonly onPreviewVictory: () => void;
   readonly onPreviewDefeat: () => void;
   readonly onBack: () => void;
+  readonly onPause?: () => void;
   readonly textCatalog: ITextCatalog;
   readonly themeController?: IThemeController;
   readonly locale?: SupportedLocale;
@@ -60,6 +63,7 @@ export function TemporaryMatchScreen({
   onPreviewVictory,
   onPreviewDefeat,
   onBack,
+  onPause,
   textCatalog,
   themeController,
   locale = 'es',
@@ -76,18 +80,37 @@ export function TemporaryMatchScreen({
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
+      if (onPause) {
+        onPause();
+      } else {
+        onBack();
+      }
       return true;
     });
     return () => {
       subscription.remove();
     };
-  }, [onBack]);
+  }, [onBack, onPause]);
+
+  useEffect(() => {
+    if (!onPause) {
+      return undefined;
+    }
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        onPause();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [onPause]);
 
   const resolvedAccent = resolveAccentColor(accentColor, theme);
   const styles = useMemo(() => createStyles(theme, resolvedAccent), [theme, resolvedAccent]);
 
   const backLabel = textCatalog.resolve('common.back', locale);
+  const pauseLabel = textCatalog.resolve('game.pause', locale);
   const badgeLabel = textCatalog.resolve('temp_match.badge', locale);
   const subtitleText = textCatalog.resolve('temp_match.subtitle', locale);
   const viewVictoryLabel = textCatalog.resolve('temp_match.view_victory', locale);
@@ -121,6 +144,18 @@ export function TemporaryMatchScreen({
             size="m"
             leftIcon={({ color, size }) => <BackArrowIcon color={color} size={size} />}
           />
+          {onPause ? (
+            <AppButton
+              testID="temp-match-pause-button"
+              label={pauseLabel}
+              onPress={onPause}
+              theme={theme}
+              isDark={isDark}
+              variant="secondary"
+              size="m"
+              leftIcon={({ color, size }) => <PauseBarsIcon color={color} size={size} />}
+            />
+          ) : null}
         </View>
       }
     >
@@ -192,7 +227,7 @@ function createStyles(theme: Theme, accentColor: string) {
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'flex-start',
+      justifyContent: 'space-between',
     },
     card: {
       width: '100%',
