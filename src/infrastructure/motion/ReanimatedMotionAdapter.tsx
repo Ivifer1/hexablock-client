@@ -6,6 +6,7 @@ import {
   usePanGesture,
 } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -36,6 +37,7 @@ function ReanimatedRoot({ children, style }: MotionRootProps) {
 
 function ReanimatedScale({
   scale,
+  translateX = 0,
   spring = MOTION_SPRINGS.tileSelection,
   reduceMotion = false,
   style,
@@ -43,17 +45,20 @@ function ReanimatedScale({
   children,
 }: AnimatedScaleProps) {
   const scaleValue = useSharedValue(scale);
+  const translateXValue = useSharedValue(translateX);
 
   useEffect(() => {
     if (reduceMotion) {
       scaleValue.value = scale;
+      translateXValue.value = translateX;
       return;
     }
     scaleValue.value = withSpring(scale, spring);
-  }, [scale, spring, reduceMotion, scaleValue]);
+    translateXValue.value = withSpring(translateX, spring);
+  }, [scale, translateX, spring, reduceMotion, scaleValue, translateXValue]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scaleValue.value }],
+    transform: [{ translateX: translateXValue.value }, { scale: scaleValue.value }],
   }));
 
   return (
@@ -101,35 +106,115 @@ function ReanimatedPulse({
 
 function ReanimatedFade({
   triggerKey,
+  visible = true,
+  onExited,
   fromOpacity = DEFAULT_FADE_FROM_OPACITY,
+  fromScale = 1,
   durationMs = MOTION_TIMINGS.cardFade.durationMs,
+  animateOnMount = false,
   reduceMotion = false,
   style,
   testID,
   children,
 }: AnimatedFadeProps) {
-  const opacityValue = useSharedValue(1);
+  const shouldStartHidden = !visible || (animateOnMount && !reduceMotion);
+  const opacityValue = useSharedValue(shouldStartHidden ? fromOpacity : 1);
+  const scaleValue = useSharedValue(shouldStartHidden ? fromScale : 1);
   const prevKeyRef = useRef(triggerKey);
+  const prevVisibleRef = useRef(visible);
+  const hasMountedRef = useRef(false);
+  const onExitedRef = useRef(onExited);
 
   useEffect(() => {
-    if (prevKeyRef.current === triggerKey) return;
+    onExitedRef.current = onExited;
+  }, [onExited]);
+
+  useEffect(() => {
+    const enterConfig = {
+      duration: durationMs,
+      easing: Easing.out(Easing.cubic),
+    };
+    const exitDurationMs = Math.max(120, Math.round(durationMs * 0.65));
+    const exitConfig = {
+      duration: exitDurationMs,
+      easing: Easing.in(Easing.cubic),
+    };
+
+    if (!visible) {
+      prevVisibleRef.current = false;
+      if (reduceMotion) {
+        opacityValue.value = fromOpacity;
+        scaleValue.value = fromScale;
+        onExitedRef.current?.();
+        return;
+      }
+      opacityValue.value = withTiming(fromOpacity, exitConfig);
+      if (fromScale !== 1) {
+        scaleValue.value = withTiming(fromScale, exitConfig);
+      }
+      const timer = setTimeout(() => {
+        onExitedRef.current?.();
+      }, exitDurationMs);
+      return () => {
+        clearTimeout(timer);
+      };
+    }
+
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      prevVisibleRef.current = true;
+      if (animateOnMount && !reduceMotion) {
+        opacityValue.value = withTiming(1, enterConfig);
+        if (fromScale !== 1) {
+          scaleValue.value = withTiming(1, enterConfig);
+        }
+      }
+      return;
+    }
+
+    const becameVisible = !prevVisibleRef.current;
+    prevVisibleRef.current = true;
+
+    if (!becameVisible && prevKeyRef.current === triggerKey) return;
     prevKeyRef.current = triggerKey;
 
     if (reduceMotion) {
       opacityValue.value = 1;
+      scaleValue.value = 1;
       return;
     }
 
     opacityValue.value = fromOpacity;
-    opacityValue.value = withTiming(1, { duration: durationMs });
-  }, [triggerKey, fromOpacity, durationMs, reduceMotion, opacityValue]);
+    opacityValue.value = withTiming(1, enterConfig);
+    if (fromScale !== 1) {
+      scaleValue.value = fromScale;
+      scaleValue.value = withTiming(1, enterConfig);
+    } else {
+      scaleValue.value = 1;
+    }
+  }, [
+    triggerKey,
+    visible,
+    fromOpacity,
+    fromScale,
+    durationMs,
+    animateOnMount,
+    reduceMotion,
+    opacityValue,
+    scaleValue,
+  ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacityValue.value,
+    transform: [{ scale: scaleValue.value }],
   }));
 
   return (
-    <Animated.View testID={testID} style={[style, animatedStyle]}>
+    <Animated.View
+      testID={testID}
+      needsOffscreenAlphaCompositing
+      style={[style, animatedStyle]}
+    >
       {children}
     </Animated.View>
   );

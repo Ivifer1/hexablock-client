@@ -27,7 +27,7 @@ export const MOTION_SPRINGS: Readonly<
 } as const;
 
 export const MOTION_TIMINGS: Readonly<
-  Record<'press' | 'selection' | 'cardFade', MotionTimingConfig>
+  Record<'press' | 'selection' | 'cardFade' | 'screenTransition', MotionTimingConfig>
 > = {
   press: {
     durationMs: MOTION.pressMs,
@@ -37,5 +37,8 @@ export const MOTION_TIMINGS: Readonly<
   },
   cardFade: {
     durationMs: Math.round(MOTION.selectionMs * 0.7),
+  },
+  screenTransition: {
+    durationMs: MOTION.selectionMs,
   },
 } as const;

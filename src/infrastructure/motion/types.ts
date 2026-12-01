@@ -18,6 +18,7 @@ export interface MotionRootProps {
 
 export interface AnimatedScaleProps {
   readonly scale: number;
+  readonly translateX?: number;
   readonly spring?: MotionSpringConfig;
   readonly reduceMotion?: boolean;
   readonly style?: StyleProp<ViewStyle>;
@@ -37,8 +38,12 @@ export interface AnimatedPulseProps {
 
 export interface AnimatedFadeProps {
   readonly triggerKey: string;
+  readonly visible?: boolean;
+  readonly onExited?: () => void;
   readonly fromOpacity?: number;
+  readonly fromScale?: number;
   readonly durationMs?: number;
+  readonly animateOnMount?: boolean;
   readonly reduceMotion?: boolean;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;

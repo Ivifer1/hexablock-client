@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 
 export interface SettingsLogoutDialogProps {
@@ -22,67 +23,104 @@ export function SettingsLogoutDialog({
   onConfirm,
 }: SettingsLogoutDialogProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const reduceMotion = useReducedMotion();
+  const [isRendered, setIsRendered] = useState(visible);
 
-  if (!visible) return null;
+  if (visible && !isRendered) {
+    setIsRendered(true);
+  }
+
+  if (!isRendered) return null;
 
   return (
     <Modal
-      visible={visible}
+      visible={isRendered}
       transparent
-      animationType="fade"
-      onRequestClose={onCancel}
+      animationType="none"
+      onRequestClose={() => {
+        if (visible) onCancel();
+      }}
     >
-      <View style={styles.backdrop}>
-        <View
-          testID="settings-logout-dialog"
-          accessibilityViewIsModal
-          style={styles.dialog}
-        >
-          <Text style={styles.message}>{message}</Text>
-
-          <View style={styles.actions}>
-            <Pressable
-              testID="settings-logout-cancel"
-              accessibilityRole="button"
-              accessibilityLabel={cancelLabel}
-              onPress={onCancel}
-              style={({ pressed }) => [
-                styles.button,
-                styles.cancelButton,
-                pressed && styles.buttonPressed,
-              ]}
+      <AnimatedFade
+        triggerKey="logout-backdrop"
+        visible={visible}
+        onExited={() => setIsRendered(false)}
+        animateOnMount
+        fromOpacity={0}
+        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+        reduceMotion={reduceMotion}
+        style={styles.backdropWrapper}
+      >
+        <View style={styles.backdrop}>
+          <AnimatedFade
+            triggerKey="logout-dialog"
+            visible={visible}
+            animateOnMount
+            fromOpacity={0}
+            fromScale={0.96}
+            durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+            reduceMotion={reduceMotion}
+            style={styles.dialogContainer}
+          >
+            <View
+              testID="settings-logout-dialog"
+              accessibilityViewIsModal
+              style={styles.dialog}
             >
-              <Text style={styles.cancelLabel}>{cancelLabel}</Text>
-            </Pressable>
+              <Text style={styles.message}>{message}</Text>
 
-            <Pressable
-              testID="settings-logout-confirm"
-              accessibilityRole="button"
-              accessibilityLabel={confirmLabel}
-              onPress={onConfirm}
-              style={({ pressed }) => [
-                styles.button,
-                styles.confirmButton,
-                pressed && styles.buttonPressed,
-              ]}
-            >
-              <Text style={styles.confirmLabel}>{confirmLabel}</Text>
-            </Pressable>
-          </View>
+              <View style={styles.actions}>
+                <Pressable
+                  testID="settings-logout-cancel"
+                  accessibilityRole="button"
+                  accessibilityLabel={cancelLabel}
+                  onPress={onCancel}
+                  style={({ pressed }) => [
+                    styles.button,
+                    styles.cancelButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                >
+                  <Text style={styles.cancelLabel}>{cancelLabel}</Text>
+                </Pressable>
+
+                <Pressable
+                  testID="settings-logout-confirm"
+                  accessibilityRole="button"
+                  accessibilityLabel={confirmLabel}
+                  onPress={onConfirm}
+                  style={({ pressed }) => [
+                    styles.button,
+                    styles.confirmButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                >
+                  <Text style={styles.confirmLabel}>{confirmLabel}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </AnimatedFade>
         </View>
-      </View>
+      </AnimatedFade>
     </Modal>
   );
 }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
+    backdropWrapper: {
+      flex: 1,
+    },
     backdrop: {
       flex: 1,
       backgroundColor: theme.backdrop,
       alignItems: 'center',
       justifyContent: 'center',
       padding: SPACING.s6,
+    },
+    dialogContainer: {
+      width: '100%',
+      alignItems: 'center',
     },
     dialog: {
       width: '100%',

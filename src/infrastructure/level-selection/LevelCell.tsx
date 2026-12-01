@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LevelSelectionItemDTO } from '../../application/value-objects';
+import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import {
   BORDER_WIDTH,
   COMPONENT_SIZE,
@@ -48,6 +49,8 @@ export function LevelCell({
   isDark,
   onPress,
 }: LevelCellProps) {
+  const [isPressed, setIsPressed] = useState(false);
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(
     () => createStyles(theme, accentColor, isDark),
     [theme, accentColor, isDark],
@@ -68,94 +71,102 @@ export function LevelCell({
       : levelLabel;
 
   return (
-    <Pressable
-      testID={`level-cell-${item.levelNumber}`}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilitySummary}
-      accessibilityState={{ disabled: false }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.cell,
-        isLocked && styles.cellLocked,
-        isAvailable && styles.cellAvailable,
-        isCompleted && styles.cellCompleted,
-        pressed && styles.cellPressed,
-      ]}
+    <AnimatedScale
+      scale={isPressed ? 0.94 : 1}
+      spring={MOTION_SPRINGS.snappy}
+      reduceMotion={reduceMotion}
     >
-      <View style={styles.topRow}>
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.numberText,
-            isLocked && styles.numberLocked,
-            isAvailable && styles.numberAvailable,
-          ]}
-        >
-          {item.levelNumber}
-        </Text>
-
-        {isLocked ? (
-          <View testID={`level-cell-lock-${item.levelNumber}`}>
-            <LockIcon color={theme.textTertiary} size={ICON_SIZE.sm} />
-          </View>
-        ) : null}
-
-        {isAvailable ? (
-          <View
-            testID={`level-cell-available-${item.levelNumber}`}
-            style={styles.availableBadge}
+      <Pressable
+        testID={`level-cell-${item.levelNumber}`}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilitySummary}
+        accessibilityState={{ disabled: false }}
+        onPress={onPress}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
+        style={({ pressed }) => [
+          styles.cell,
+          isLocked && styles.cellLocked,
+          isAvailable && styles.cellAvailable,
+          isCompleted && styles.cellCompleted,
+          pressed && styles.cellPressed,
+        ]}
+      >
+        <View style={styles.topRow}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.numberText,
+              isLocked && styles.numberLocked,
+              isAvailable && styles.numberAvailable,
+            ]}
           >
-            <PlayTriangleIcon color={theme.primaryFg} size={COMPONENT_SIZE.progressDot} />
-          </View>
-        ) : null}
-
-        {isCompleted ? (
-          <View testID={`level-cell-check-${item.levelNumber}`}>
-            <CheckCircleIcon color={theme.success} size={ICON_SIZE.sm} />
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.footer}>
-        {isLocked ? (
-          <Text numberOfLines={1} style={styles.lockedText}>
-            {lockedLabel}
+            {item.levelNumber}
           </Text>
-        ) : null}
 
-        {isAvailable ? (
-          <Text numberOfLines={1} style={styles.availableText}>
-            {levelLabel}
-          </Text>
-        ) : null}
+          {isLocked ? (
+            <View testID={`level-cell-lock-${item.levelNumber}`}>
+              <LockIcon color={theme.textTertiary} size={ICON_SIZE.sm} />
+            </View>
+          ) : null}
 
-        {isCompleted && showsStars ? (
-          <View
-            testID={`level-cell-stars-${item.levelNumber}`}
-            accessibilityLabel={starsLabel}
-            style={styles.starsRow}
-          >
-            {Array.from({ length: safeMaxStars }, (_, index) => index + 1).map(
-              (starIndex) => (
-                <StarIcon
-                  key={starIndex}
-                  filled={starIndex <= clampedStars}
-                  color={theme.warning}
-                  emptyColor={theme.borderStrong}
-                  size={ICON_SIZE.xs}
-                />
-              ),
-            )}
-          </View>
-        ) : null}
+          {isAvailable ? (
+            <View
+              testID={`level-cell-available-${item.levelNumber}`}
+              style={styles.availableBadge}
+            >
+              <PlayTriangleIcon color={theme.primaryFg} size={COMPONENT_SIZE.progressDot} />
+            </View>
+          ) : null}
 
-        {isCompleted && !showsStars ? (
-          <Text numberOfLines={1} style={styles.completedText}>
-            {completedLabel}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
+          {isCompleted ? (
+            <View testID={`level-cell-check-${item.levelNumber}`}>
+              <CheckCircleIcon color={theme.success} size={ICON_SIZE.sm} />
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.footer}>
+          {isLocked ? (
+            <Text numberOfLines={1} style={styles.lockedText}>
+              {lockedLabel}
+            </Text>
+          ) : null}
+
+          {isAvailable ? (
+            <Text numberOfLines={1} style={styles.availableText}>
+              {levelLabel}
+            </Text>
+          ) : null}
+
+          {isCompleted && showsStars ? (
+            <View
+              testID={`level-cell-stars-${item.levelNumber}`}
+              accessibilityLabel={starsLabel}
+              style={styles.starsRow}
+            >
+              {Array.from({ length: safeMaxStars }, (_, index) => index + 1).map(
+                (starIndex) => (
+                  <StarIcon
+                    key={starIndex}
+                    filled={starIndex <= clampedStars}
+                    color={theme.warning}
+                    emptyColor={theme.borderStrong}
+                    size={ICON_SIZE.xs}
+                  />
+                ),
+              )}
+            </View>
+          ) : null}
+
+          {isCompleted && !showsStars ? (
+            <Text numberOfLines={1} style={styles.completedText}>
+              {completedLabel}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    </AnimatedScale>
   );
 }
 
@@ -189,8 +200,7 @@ function createStyles(theme: Theme, accentColor: string, isDark: boolean) {
       borderColor: withAlpha(theme.success, isDark ? '66' : '55'),
     },
     cellPressed: {
-      opacity: 0.86,
-      transform: [{ scale: 0.97 }],
+      opacity: 0.9,
     },
     topRow: {
       flexDirection: 'row',
