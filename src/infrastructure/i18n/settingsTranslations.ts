@@ -3,6 +3,7 @@ import { AUTH_TEXT_CATALOG } from './authTranslations';
 import { HOME_TEXT_CATALOG } from './homeTranslations';
 import { LEVEL_SELECTION_TEXT_CATALOG } from './levelSelectionTranslations';
 import { OUTCOME_TEXT_CATALOG } from './outcomeTranslations';
+import { PAUSE_TEXT_CATALOG } from './pauseTranslations';
 
 export const DEFAULT_LOCALES: readonly LocaleDescriptor[] = [
   { code: 'es', nativeName: 'Español', numberLocale: 'es-ES', thousandsSeparator: ' ' },
@@ -44,4 +45,5 @@ export const APP_TEXT_CATALOG: Readonly<
   ...AUTH_TEXT_CATALOG,
   ...LEVEL_SELECTION_TEXT_CATALOG,
   ...OUTCOME_TEXT_CATALOG,
+  ...PAUSE_TEXT_CATALOG,
 };

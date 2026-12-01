@@ -51,6 +51,9 @@ export {
 } from './LevelSelectionStateHolder';
 export { LocaleController } from './LocaleController';
 export { NoopAudioEngine } from './NoopAudioEngine';
+export { PauseController } from './PauseController';
+export { PausePresenter, type IPausePresenter } from './PausePresenter';
+export { PauseStateHolder, type PauseSnapshot } from './PauseStateHolder';
 export { SettingsAccountController } from './SettingsAccountController';
 export {
   SettingsPreferencesController,
