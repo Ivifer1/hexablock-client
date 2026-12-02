@@ -1,4 +1,14 @@
 import { StaticAssetResolver } from '../adapters/assets';
+import {
+  AudioCatalog,
+  AudioManager,
+  CompositeGameEventSoundPolicy,
+  GameAudioEventListener,
+  GameEventSoundMapPolicy,
+  MusicChannel,
+  SilentAudioOutputDriver,
+  SoundEffectChannel,
+} from '../adapters/audio';
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
@@ -50,7 +60,6 @@ import {
   LevelStarsMetricsPolicy,
   LocaleController,
   MockAuthGateway,
-  NoopAudioEngine,
   NoopAuthGateway,
   ObjectivesProgressMetricsPolicy,
   OutcomeMetricsPolicyRegistry,
@@ -76,49 +85,57 @@ import {
   type OutcomeFixtureCatalog,
 } from '../adapters/presentation';
 import type { GameModeDescriptor } from '../application/modes';
-import type {
-  IAssetResolver,
-  IAuthActionController,
-  IAuthFormController,
-  IAuthGatewayPort,
-  IAuthMockModeController,
-  IAuthNavigationPort,
-  IAuthValidationPolicy,
-  IAudioEnginePort,
-  IAudioSettingsPreference,
-  IDefeatController,
-  IDefeatNavigationPort,
-  IGameModeRegistry,
-  IGamePieceActionsController,
-  IGamePlayController,
-  IHomeController,
-  IHomeNavigationPort,
-  IHomeProgressProvider,
-  IHomeSelectionPreference,
-  IHomeSessionReader,
-  ILevelCatalogProvider,
-  ILevelSelectionController,
-  ILevelSelectionNavigationPort,
-  ILocaleCatalog,
-  ILocaleController,
-  ILocalePreference,
-  IOutcomeFixtureProvider,
-  IOutcomeMetricsPolicy,
-  IOutcomeMetricsPolicyRegistry,
-  IPauseController,
-  IPauseNavigationPort,
-  ISessionActionsPort,
-  ISettingsAccountController,
-  ISettingsNavigationPort,
-  ISettingsPreferencesController,
-  ITextCatalog,
-  IThemeController,
-  IThemePreference,
-  IVictoryController,
-  IVictoryNavigationPort,
-  LocaleCode,
-  ThemeMode,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IAssetResolver,
+  type IAudioAssetCatalog,
+  type IAudioEnginePort,
+  type IAudioOutputDriver,
+  type IAudioSettingsPreference,
+  type IAuthActionController,
+  type IAuthFormController,
+  type IAuthGatewayPort,
+  type IAuthMockModeController,
+  type IAuthNavigationPort,
+  type IAuthValidationPolicy,
+  type IDefeatController,
+  type IDefeatNavigationPort,
+  type IGameAudioEventListener,
+  type IGameEventSoundPolicy,
+  type IGameModeRegistry,
+  type IGamePieceActionsController,
+  type IGamePlayController,
+  type IHomeController,
+  type IHomeNavigationPort,
+  type IHomeProgressProvider,
+  type IHomeSelectionPreference,
+  type IHomeSessionReader,
+  type ILevelCatalogProvider,
+  type ILevelSelectionController,
+  type ILevelSelectionNavigationPort,
+  type ILocaleCatalog,
+  type ILocaleController,
+  type ILocalePreference,
+  type IMusicPlayer,
+  type IOutcomeFixtureProvider,
+  type IOutcomeMetricsPolicy,
+  type IOutcomeMetricsPolicyRegistry,
+  type IPauseController,
+  type IPauseNavigationPort,
+  type ISessionActionsPort,
+  type ISettingsAccountController,
+  type ISettingsNavigationPort,
+  type ISettingsPreferencesController,
+  type ISoundEffectPlayer,
+  type ITextCatalog,
+  type IThemeController,
+  type IThemePreference,
+  type IVictoryController,
+  type IVictoryNavigationPort,
+  type LocaleCode,
+  type ThemeMode,
 } from '../application/ports';
+import { LINES_EVENT_TYPES } from '../domain/variants/hexa-lines';
 import type {
   AuthEntryOrigin,
   AuthScreenMode,
@@ -196,6 +213,9 @@ export interface CompositionRootOptions {
   readonly outcomeMetricsPolicies?: Readonly<Record<string, IOutcomeMetricsPolicy>>;
   readonly outcomeMetricsPolicyRegistry?: IOutcomeMetricsPolicyRegistry;
   readonly audioSettingsPreference?: IAudioSettingsPreference;
+  readonly audioOutputDriver?: IAudioOutputDriver;
+  readonly audioCatalog?: IAudioAssetCatalog;
+  readonly gameEventSoundPolicies?: readonly IGameEventSoundPolicy[];
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
   readonly localePreference?: ILocalePreference;
@@ -253,6 +273,10 @@ export class CompositionRoot {
   public readonly themePreference: IThemePreference;
   public readonly themeController: IThemeController;
   public readonly audioSettingsPreference: IAudioSettingsPreference;
+  public readonly audioCatalog: IAudioAssetCatalog;
+  public readonly soundEffectPlayer: ISoundEffectPlayer;
+  public readonly musicPlayer: IMusicPlayer;
+  public readonly gameAudioListener: IGameAudioEventListener;
   public readonly audioEngine: IAudioEnginePort;
   public readonly localeCatalog: ILocaleCatalog;
   public readonly localePreference: ILocalePreference;
@@ -375,7 +399,33 @@ export class CompositionRoot {
       new ThemeController(this.themePreference, options.initialThemeMode ?? 'light');
     this.audioSettingsPreference =
       options.audioSettingsPreference ?? new InMemoryAudioSettingsPreference();
-    this.audioEngine = options.audioEngine ?? new NoopAudioEngine();
+    const audioDriver = options.audioOutputDriver ?? new SilentAudioOutputDriver();
+    this.audioCatalog = options.audioCatalog ?? new AudioCatalog();
+    const sfxChannel = new SoundEffectChannel({
+      driver: audioDriver,
+      catalog: this.audioCatalog,
+    });
+    const musicChannel = new MusicChannel({
+      driver: audioDriver,
+      catalog: this.audioCatalog,
+    });
+    const audioManager = new AudioManager({ sfxChannel, musicChannel });
+    this.soundEffectPlayer = audioManager;
+    this.musicPlayer = audioManager;
+    this.audioEngine = options.audioEngine ?? audioManager;
+
+    const defaultLinesSoundPolicy = new GameEventSoundMapPolicy({
+      [LINES_EVENT_TYPES.LINES_CLEARED]: STANDARD_SOUND_EFFECTS.CLEAR,
+      [LINES_EVENT_TYPES.TRAY_REFILLED]: STANDARD_SOUND_EFFECTS.TRAY_REFILL,
+    });
+    const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
+      defaultLinesSoundPolicy,
+      ...(options.gameEventSoundPolicies ?? []),
+    ]);
+    this.gameAudioListener = new GameAudioEventListener({
+      sfxPlayer: this.soundEffectPlayer,
+      eventSoundPolicy: compositeEventSoundPolicy,
+    });
     this.localeCatalog = options.localeCatalog ?? new StaticLocaleCatalog(DEFAULT_LOCALES);
     this.localePreference = options.localePreference ?? new InMemoryLocalePreference();
     this.localeController =
@@ -614,6 +664,37 @@ export class CompositionRoot {
 
   public initializeGame(gameId: GameId): void {
     void this.gamePlayController.start(gameId);
+  }
+
+  public presentGameDefeat(view: {
+    readonly gameId: GameId;
+    readonly score: number;
+    readonly bestScore: number;
+    readonly isNewBest: boolean;
+    readonly moveCount: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_lines' },
+      reasonLabel: { key: 'defeat.reason_lines' },
+      score: view.score,
+      reason: 'NO_PIECE_FITS',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.isNewBest,
+      secondaryStats: [
+        {
+          key: 'moves',
+          icon: 'GRID',
+          label: { key: 'common.moves' },
+          value: view.moveCount,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
   }
 
   public async loadPointsSummary(): Promise<
