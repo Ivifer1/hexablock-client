@@ -1,5 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from '../motion';
+import {
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  LIGHT_THEME,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  TYPOGRAPHY,
+  blendHex,
+  type Theme,
+} from '../theme';
 
 interface LineClearBannerProps {
   readonly triggerKey: number;
@@ -7,11 +19,12 @@ interface LineClearBannerProps {
   readonly pointsEarned: number;
   readonly streak: number;
   readonly accentColor: string;
+  readonly theme?: Theme;
 }
 
 /**
- * React Bits-inspired spring pop + overshoot + glow burst banner displayed
- * in the center of the board whenever 1 or more lines are cleared.
+ * Compact, design-system-aligned floating toast displayed briefly near the top
+ * of the board when 1 or more lines are cleared without obstructing gameplay.
  */
 export function LineClearBanner({
   triggerKey,
@@ -19,150 +32,125 @@ export function LineClearBanner({
   pointsEarned,
   streak,
   accentColor,
+  theme = LIGHT_THEME,
 }: LineClearBannerProps) {
-  const [scale] = useState(() => new Animated.Value(0.3));
+  const reduceMotion = useReducedMotion();
+  const styles = useMemo(() => createStyles(theme, accentColor), [theme, accentColor]);
   const [opacity] = useState(() => new Animated.Value(0));
-  const [translateY] = useState(() => new Animated.Value(18));
-  const [ringScale] = useState(() => new Animated.Value(0.6));
-  const [ringOpacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(8));
 
   useEffect(() => {
     if (linesCleared <= 0 || triggerKey <= 0) return;
 
-    scale.setValue(0.35);
     opacity.setValue(0);
-    translateY.setValue(18);
-    ringScale.setValue(0.6);
-    ringOpacity.setValue(0.75);
+    translateY.setValue(reduceMotion ? 0 : 8);
 
     const anim = Animated.sequence([
       Animated.parallel([
-        Animated.spring(scale, {
-          toValue: 1.08,
-          friction: 5,
-          tension: 140,
-          useNativeDriver: false,
-        }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 140,
-          useNativeDriver: false,
+          duration: reduceMotion ? 80 : 120,
+          useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: 0,
-          duration: 200,
-          useNativeDriver: false,
-        }),
-        Animated.timing(ringScale, {
-          toValue: 1.9,
-          duration: 520,
-          useNativeDriver: false,
-        }),
-        Animated.timing(ringOpacity, {
-          toValue: 0,
-          duration: 520,
-          useNativeDriver: false,
+          duration: reduceMotion ? 0 : 140,
+          useNativeDriver: true,
         }),
       ]),
-      Animated.delay(520),
+      Animated.delay(380),
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 0,
-          duration: 300,
-          useNativeDriver: false,
+          duration: reduceMotion ? 80 : 200,
+          useNativeDriver: true,
         }),
         Animated.timing(translateY, {
-          toValue: -26,
-          duration: 300,
-          useNativeDriver: false,
+          toValue: reduceMotion ? 0 : -10,
+          duration: reduceMotion ? 0 : 200,
+          useNativeDriver: true,
         }),
       ]),
     ]);
 
     anim.start();
     return () => anim.stop();
-  }, [triggerKey, linesCleared, scale, opacity, translateY, ringScale, ringOpacity]);
+  }, [triggerKey, linesCleared, reduceMotion, opacity, translateY]);
 
   if (linesCleared <= 0) return null;
 
   const headline =
     linesCleared >= 3
-      ? `¡MEGA COMBO x${linesCleared}!`
+      ? `MEGA COMBO ×${linesCleared}`
       : linesCleared === 2
-        ? '¡COMBO x2!'
-        : '¡LÍNEA!';
+        ? 'COMBO ×2'
+        : 'LÍNEA';
 
   return (
     <View pointerEvents="none" style={styles.overlay}>
       <Animated.View
         style={[
-          styles.burstRing,
+          styles.badge,
           {
-            borderColor: accentColor,
-            opacity: ringOpacity,
-            transform: [{ scale: ringScale }],
-          },
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.pill,
-          {
-            backgroundColor: accentColor,
             opacity,
-            transform: [{ scale }, { translateY }],
+            transform: [{ translateY }],
           },
         ]}
       >
+        <View style={styles.accentBar} />
         <Text selectable={false} style={styles.headline}>
           {headline}
         </Text>
-        <Text selectable={false} style={styles.subline}>
-          +{pointsEarned} pts{streak > 1 ? `  ·  Racha x${streak}` : ''}
+        <Text selectable={false} style={styles.points}>
+          +{pointsEarned}
+          {streak > 1 ? ` · ×${streak}` : ''}
         </Text>
       </Animated.View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  burstRing: {
-    position: 'absolute',
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    borderWidth: 5,
-  },
-  pill: {
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 999,
-    alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
-  },
-  headline: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  subline: {
-    color: '#F8FAFC',
-    fontSize: 13.5,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-});
+function createStyles(theme: Theme, accentColor: string) {
+  return StyleSheet.create({
+    overlay: {
+      position: 'absolute',
+      top: SPACING.s2,
+      right: 0,
+      left: 0,
+      alignItems: 'center',
+      justifyContent: 'flex-start',
+    },
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s2,
+      paddingVertical: 6,
+      paddingHorizontal: SPACING.s3,
+      borderRadius: RADIUS.md,
+      backgroundColor: blendHex(theme.surface, accentColor, TINT_RATIO.subtle),
+      borderWidth: BORDER_WIDTH.thin,
+      borderColor: blendHex(theme.borderDefault, accentColor, TINT_RATIO.strong),
+      ...theme.shadowLow,
+    },
+    accentBar: {
+      width: 3,
+      height: 14,
+      borderRadius: RADIUS.xs,
+      backgroundColor: accentColor,
+    },
+    headline: {
+      color: theme.textPrimary,
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '800',
+      letterSpacing: LETTER_SPACING.overline,
+    },
+    points: {
+      color: accentColor,
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+    },
+  });
+}
