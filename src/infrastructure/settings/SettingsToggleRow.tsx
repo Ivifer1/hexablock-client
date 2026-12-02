@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 
 export interface SettingsToggleRowProps {
@@ -27,6 +28,7 @@ export function SettingsToggleRow({
   onToggle,
 }: SettingsToggleRowProps) {
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
+  const reduceMotion = useReducedMotion();
 
   return (
     <Pressable
@@ -50,14 +52,20 @@ export function SettingsToggleRow({
           value ? styles.trackActive : styles.trackInactive,
         ]}
       >
-        <View style={styles.knob}>
+        <AnimatedScale
+          scale={value ? 1.04 : 1}
+          translateX={value ? 24 : 0}
+          spring={MOTION_SPRINGS.snappy}
+          reduceMotion={reduceMotion}
+          style={styles.knob}
+        >
           <View
             style={[
               styles.knobDot,
               { backgroundColor: value ? theme.primary : theme.borderStrong },
             ]}
           />
-        </View>
+        </AnimatedScale>
       </View>
     </Pressable>
   );
@@ -109,7 +117,7 @@ function createStyles(theme: Theme, isDark: boolean) {
     },
     trackActive: {
       backgroundColor: theme.primary,
-      alignItems: 'flex-end',
+      alignItems: 'flex-start',
     },
     trackInactive: {
       backgroundColor: theme.surfaceSubdued,

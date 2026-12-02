@@ -26,6 +26,7 @@ import {
 } from './level-selection/LevelSelectionBanners';
 import { LevelSelectionHeader } from './level-selection/LevelSelectionHeader';
 import { LevelSelectionStateCard } from './level-selection/LevelSelectionStateCard';
+import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from './motion';
 import { SPACING, resolveAccentColor, useTheme } from './theme';
 import { MenuScreenShell } from './ui';
 
@@ -58,6 +59,7 @@ export function LevelSelectionScreen({
   locale = 'es',
 }: LevelSelectionScreenProps) {
   const { theme, isDark } = useTheme(themeController);
+  const reduceMotion = useReducedMotion();
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
 
   const layout = computeHomeLayoutMetrics(
@@ -105,6 +107,7 @@ export function LevelSelectionScreen({
       topSafeInset={layout.topSafeInset}
       scrollable
       bodyPaddingBottom={layout.bottomSafeInset + SPACING.s6}
+      transitionKey={`${view.gameId}-${view.state}`}
       header={
         <LevelSelectionHeader
           title={title}
@@ -165,11 +168,20 @@ export function LevelSelectionScreen({
           ) : null}
 
           {view.lockedHint ? (
-            <LevelLockedHintBanner
-              message={textCatalog.resolve(view.lockedHint, locale)}
-              theme={theme}
-              isDark={isDark}
-            />
+            <AnimatedFade
+              triggerKey={view.lockedHint.key}
+              animateOnMount
+              fromOpacity={0}
+              fromScale={0.97}
+              durationMs={MOTION_TIMINGS.cardFade.durationMs}
+              reduceMotion={reduceMotion}
+            >
+              <LevelLockedHintBanner
+                message={textCatalog.resolve(view.lockedHint, locale)}
+                theme={theme}
+                isDark={isDark}
+              />
+            </AnimatedFade>
           ) : null}
 
           <View testID="level-selection-grid" style={styles.grid}>

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 
 export interface BottomNavItemIconContext {
@@ -37,6 +38,7 @@ export function BottomNavBar<TKey extends string = string>({
   theme,
 }: BottomNavBarProps<TKey>) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const reduceMotion = useReducedMotion();
   const activeSlotSize = Math.round(iconSize * 1.35);
 
   return (
@@ -62,14 +64,18 @@ export function BottomNavBar<TKey extends string = string>({
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected, disabled: isDisabled }}
               accessibilityLabel={item.label}
-              onPress={item.onPress}
+              disabled={isDisabled}
+              onPress={isDisabled ? undefined : item.onPress}
               style={({ pressed }) => [
                 styles.item,
                 isDisabled && styles.disabledItem,
                 pressed && !isDisabled && styles.pressedItem,
               ]}
             >
-              <View
+              <AnimatedScale
+                scale={isSelected ? 1.1 : 1}
+                spring={MOTION_SPRINGS.snappy}
+                reduceMotion={reduceMotion}
                 style={[
                   styles.iconSlot,
                   { width: activeSlotSize, height: activeSlotSize },
@@ -83,7 +89,7 @@ export function BottomNavBar<TKey extends string = string>({
                   iconSize,
                   activeSlotSize,
                 })}
-              </View>
+              </AnimatedScale>
               <Text
                 style={[styles.label, isSelected && styles.labelSelected]}
                 numberOfLines={1}
@@ -91,7 +97,13 @@ export function BottomNavBar<TKey extends string = string>({
                 {item.label}
               </Text>
               <View style={styles.activeDotSlot}>
-                {isSelected ? <View style={styles.activeDot} /> : null}
+                <AnimatedScale
+                  scale={isSelected ? 1 : 0}
+                  spring={MOTION_SPRINGS.snappy}
+                  reduceMotion={reduceMotion}
+                >
+                  {isSelected ? <View style={styles.activeDot} /> : null}
+                </AnimatedScale>
               </View>
             </Pressable>
           );

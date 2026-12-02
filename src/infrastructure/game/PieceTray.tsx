@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import type { TrayPieceViewDTO } from '../../application/dtos';
+import { AnimatedPulse, AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { axialToPixel, CELL_COLOR_PALETTE, hexPolygonPoints } from './HexBoardSvg';
 
 interface PieceTrayProps {
@@ -81,6 +82,8 @@ function DraggableTraySlot({
   const defaultBorder = isDark ? '#334155' : '#CBD5E1';
   const rotateBg = isDark ? '#334155' : '#F1F5F9';
   const rotateText = isDark ? '#E2E8F0' : '#0F172A';
+  const reduceMotion = useReducedMotion();
+  const orientationKey = piece.cells.map((c) => `${c.q},${c.r}`).join('|');
 
   const panResponder = useMemo(
     () =>
@@ -111,32 +114,46 @@ function DraggableTraySlot({
   );
 
   return (
-    <View
-      testID={`tray-piece-${slotIndex}`}
-      style={[
-        styles.slot,
-        {
-          backgroundColor: slotBg,
-          borderColor: piece.isSelected ? accentColor : defaultBorder,
-          borderWidth: piece.isSelected ? 2.5 : 1.5,
-          opacity: isDragging ? 0.3 : 1,
-        },
-      ]}
+    <AnimatedScale
+      scale={isDragging ? 0.92 : piece.isSelected ? 1.04 : 1}
+      spring={MOTION_SPRINGS.snappy}
+      reduceMotion={reduceMotion}
+      style={styles.slotWrapper}
     >
-      <View style={styles.dragArea} {...panResponder.panHandlers}>
-        <MiniPieceSvg piece={piece} />
-      </View>
-      <Pressable
-        testID={`rotate-piece-${slotIndex}`}
-        onPress={() => onRotatePiece(slotIndex)}
-        style={[styles.rotateBtn, { backgroundColor: rotateBg }]}
-        accessibilityLabel={`rotate-piece-${slotIndex}`}
+      <View
+        testID={`tray-piece-${slotIndex}`}
+        style={[
+          styles.slot,
+          {
+            backgroundColor: slotBg,
+            borderColor: piece.isSelected ? accentColor : defaultBorder,
+            borderWidth: piece.isSelected ? 2.5 : 1.5,
+            opacity: isDragging ? 0.3 : 1,
+          },
+        ]}
       >
-        <Text selectable={false} style={[styles.rotateText, { color: rotateText }]}>
-          ↻
-        </Text>
-      </Pressable>
-    </View>
+        <View style={styles.dragArea} {...panResponder.panHandlers}>
+          <AnimatedPulse
+            triggerKey={orientationKey}
+            fromScale={0.86}
+            spring={MOTION_SPRINGS.snappy}
+            reduceMotion={reduceMotion}
+          >
+            <MiniPieceSvg piece={piece} />
+          </AnimatedPulse>
+        </View>
+        <Pressable
+          testID={`rotate-piece-${slotIndex}`}
+          onPress={() => onRotatePiece(slotIndex)}
+          style={[styles.rotateBtn, { backgroundColor: rotateBg }]}
+          accessibilityLabel={`rotate-piece-${slotIndex}`}
+        >
+          <Text selectable={false} style={[styles.rotateText, { color: rotateText }]}>
+            ↻
+          </Text>
+        </Pressable>
+      </View>
+    </AnimatedScale>
   );
 }
 
@@ -195,6 +212,9 @@ const styles = StyleSheet.create({
     gap: 12,
     width: '100%',
     maxWidth: 380,
+  },
+  slotWrapper: {
+    flex: 1,
   },
   slot: {
     flex: 1,

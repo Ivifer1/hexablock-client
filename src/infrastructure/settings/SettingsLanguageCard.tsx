@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LocaleCode, LocaleOptionDTO } from '../../application/dtos';
+import {
+  AnimatedPulse,
+  AnimatedScale,
+  MOTION_SPRINGS,
+  useReducedMotion,
+} from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 import {
   CheckCircleIcon,
@@ -30,6 +36,7 @@ export function SettingsLanguageCard({
   onSelectLocale,
 }: SettingsLanguageCardProps) {
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
+  const reduceMotion = useReducedMotion();
 
   return (
     <View style={styles.card}>
@@ -42,55 +49,68 @@ export function SettingsLanguageCard({
         {locales.map((option) => {
           const selected = option.isSelected;
           return (
-            <Pressable
+            <AnimatedScale
               key={option.code}
-              testID={`settings-locale-${option.code}`}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={option.nativeName}
-              onPress={() => onSelectLocale(option.code)}
-              style={({ pressed }) => [
-                styles.option,
-                selected ? styles.optionSelected : styles.optionIdle,
-                pressed && styles.optionPressed,
-              ]}
+              scale={selected ? 1.015 : 1}
+              spring={MOTION_SPRINGS.snappy}
+              reduceMotion={reduceMotion}
             >
-              <View style={styles.optionLeft}>
-                <LanguageBadgeIcon
-                  code={option.code}
-                  color={selected ? theme.primary : theme.borderStrong}
-                  fillColor={
-                    selected
-                      ? theme.primary
-                      : withAlpha(theme.surfaceSubdued, isDark ? 'EE' : 'FF')
-                  }
-                  textColor={selected ? theme.primaryFg : theme.textPrimary}
-                  size={28}
-                />
-                <Text
-                  style={[
-                    styles.optionLabel,
-                    selected && styles.optionLabelSelected,
-                  ]}
-                >
-                  {option.nativeName}
-                </Text>
-              </View>
+              <Pressable
+                testID={`settings-locale-${option.code}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={option.nativeName}
+                onPress={() => onSelectLocale(option.code)}
+                style={({ pressed }) => [
+                  styles.option,
+                  selected ? styles.optionSelected : styles.optionIdle,
+                  pressed && styles.optionPressed,
+                ]}
+              >
+                <View style={styles.optionLeft}>
+                  <LanguageBadgeIcon
+                    code={option.code}
+                    color={selected ? theme.primary : theme.borderStrong}
+                    fillColor={
+                      selected
+                        ? theme.primary
+                        : withAlpha(theme.surfaceSubdued, isDark ? 'EE' : 'FF')
+                    }
+                    textColor={selected ? theme.primaryFg : theme.textPrimary}
+                    size={28}
+                  />
+                  <Text
+                    style={[
+                      styles.optionLabel,
+                      selected && styles.optionLabelSelected,
+                    ]}
+                  >
+                    {option.nativeName}
+                  </Text>
+                </View>
 
-              {selected ? (
-                <CheckCircleIcon
-                  color={theme.primary}
-                  checkColor={theme.primaryFg}
-                  size={26}
-                />
-              ) : (
-                <RadioCircleIcon
-                  borderColor={theme.borderStrong}
-                  innerDotColor={theme.surface}
-                  size={24}
-                />
-              )}
-            </Pressable>
+                <AnimatedPulse
+                  triggerKey={selected ? 'selected' : 'idle'}
+                  fromScale={0.78}
+                  spring={MOTION_SPRINGS.snappy}
+                  reduceMotion={reduceMotion}
+                >
+                  {selected ? (
+                    <CheckCircleIcon
+                      color={theme.primary}
+                      checkColor={theme.primaryFg}
+                      size={26}
+                    />
+                  ) : (
+                    <RadioCircleIcon
+                      borderColor={theme.borderStrong}
+                      innerDotColor={theme.surface}
+                      size={24}
+                    />
+                  )}
+                </AnimatedPulse>
+              </Pressable>
+            </AnimatedScale>
           );
         })}
       </View>

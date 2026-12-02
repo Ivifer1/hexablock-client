@@ -17,6 +17,14 @@ import {
 } from './game/HexBoardSvg';
 import { LineClearBanner } from './game/LineClearBanner';
 import { MiniPieceSvg, PieceTray } from './game/PieceTray';
+import {
+  AnimatedFade,
+  AnimatedPulse,
+  AnimatedScale,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from './motion';
 import { useTheme } from './theme/useTheme';
 
 interface GamePlayScreenProps {
@@ -60,6 +68,8 @@ export function GamePlayScreen({
   const boardRef = useRef<ComponentRef<typeof View>>(null);
   const boardBoundsRef = useRef<BoardBounds | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
+  const [isPausePressed, setIsPausePressed] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   const measureBoard = useCallback(() => {
     const node = boardRef.current as
@@ -134,14 +144,29 @@ export function GamePlayScreen({
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: bg }]}>
-      <View style={styles.hud}>
-        <Pressable
-          testID="game-pause-button"
-          onPress={() => controller.togglePause()}
-          style={[styles.pauseBtn, { backgroundColor: cardBg }]}
+      <AnimatedFade
+        triggerKey="gameplay-hud"
+        animateOnMount
+        fromOpacity={0}
+        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+        reduceMotion={reduceMotion}
+        style={styles.hud}
+      >
+        <AnimatedScale
+          scale={isPausePressed ? 0.92 : 1}
+          spring={MOTION_SPRINGS.snappy}
+          reduceMotion={reduceMotion}
         >
-          <Text style={[styles.pauseText, { color: textColor }]}>II</Text>
-        </Pressable>
+          <Pressable
+            testID="game-pause-button"
+            onPress={() => controller.togglePause()}
+            onPressIn={() => setIsPausePressed(true)}
+            onPressOut={() => setIsPausePressed(false)}
+            style={[styles.pauseBtn, { backgroundColor: cardBg }]}
+          >
+            <Text style={[styles.pauseText, { color: textColor }]}>II</Text>
+          </Pressable>
+        </AnimatedScale>
 
         <View style={styles.titleBlock}>
           <Text style={[styles.title, { color: textColor }]}>{t(view.titleKey)}</Text>
@@ -158,14 +183,28 @@ export function GamePlayScreen({
         <View style={styles.scores}>
           <View style={[styles.scorePill, { backgroundColor: cardBg }]}>
             <Text style={[styles.scoreLabel, { color: mutedColor }]}>{t('common.score')}</Text>
-            <Text style={[styles.scoreValue, { color: textColor }]}>{view.score}</Text>
+            <AnimatedPulse
+              triggerKey={String(view.score)}
+              fromScale={1.16}
+              spring={MOTION_SPRINGS.snappy}
+              reduceMotion={reduceMotion}
+            >
+              <Text style={[styles.scoreValue, { color: textColor }]}>{view.score}</Text>
+            </AnimatedPulse>
           </View>
           <View style={[styles.scorePill, { backgroundColor: cardBg }]}>
             <Text style={[styles.scoreLabel, { color: mutedColor }]}>{t('common.best')}</Text>
-            <Text style={[styles.scoreValue, { color: view.accentColor }]}>{view.bestScore}</Text>
+            <AnimatedPulse
+              triggerKey={String(view.bestScore)}
+              fromScale={1.16}
+              spring={MOTION_SPRINGS.snappy}
+              reduceMotion={reduceMotion}
+            >
+              <Text style={[styles.scoreValue, { color: view.accentColor }]}>{view.bestScore}</Text>
+            </AnimatedPulse>
           </View>
         </View>
-      </View>
+      </AnimatedFade>
 
       <View style={styles.boardSection}>
         <View ref={boardRef} onLayout={measureBoard} style={styles.boardBox}>

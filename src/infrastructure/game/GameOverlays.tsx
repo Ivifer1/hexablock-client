@@ -1,4 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AnimatedFade,
+  AnimatedPulse,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
 
 interface PauseOverlayProps {
   readonly title: string;
@@ -23,13 +30,29 @@ export function PauseOverlay({
   onRestart,
   onExit,
 }: PauseOverlayProps) {
+  const reduceMotion = useReducedMotion();
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
   const textColor = isDark ? '#F8FAFC' : '#0F172A';
   const secondaryBg = isDark ? '#334155' : '#E2E8F0';
 
   return (
-    <View style={styles.backdrop}>
-      <View style={[styles.card, { backgroundColor: cardBg }]}>
+    <AnimatedFade
+      triggerKey="game-pause-backdrop"
+      animateOnMount
+      fromOpacity={0}
+      durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+      reduceMotion={reduceMotion}
+      style={styles.backdrop}
+    >
+      <AnimatedFade
+        triggerKey="game-pause-card"
+        animateOnMount
+        fromOpacity={0}
+        fromScale={0.94}
+        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+        reduceMotion={reduceMotion}
+        style={[styles.card, { backgroundColor: cardBg }]}
+      >
         <Text style={[styles.title, { color: textColor }]}>{title}</Text>
         <Pressable style={[styles.primaryBtn, { backgroundColor: accentColor }]} onPress={onResume}>
           <Text style={styles.primaryText}>{resumeLabel}</Text>
@@ -40,8 +63,8 @@ export function PauseOverlay({
         <Pressable style={styles.linkBtn} onPress={onExit}>
           <Text style={[styles.linkText, { color: accentColor }]}>{exitLabel}</Text>
         </Pressable>
-      </View>
-    </View>
+      </AnimatedFade>
+    </AnimatedFade>
   );
 }
 
@@ -78,19 +101,41 @@ export function DefeatOverlay({
   onRetry,
   onHome,
 }: DefeatOverlayProps) {
+  const reduceMotion = useReducedMotion();
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
   const textColor = isDark ? '#F8FAFC' : '#0F172A';
   const mutedColor = isDark ? '#94A3B8' : '#64748B';
 
   return (
-    <View style={styles.backdrop}>
-      <View style={[styles.card, { backgroundColor: cardBg }]}>
+    <AnimatedFade
+      triggerKey="game-defeat-backdrop"
+      animateOnMount
+      fromOpacity={0}
+      durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+      reduceMotion={reduceMotion}
+      style={styles.backdrop}
+    >
+      <AnimatedFade
+        triggerKey="game-defeat-card"
+        animateOnMount
+        fromOpacity={0}
+        fromScale={0.94}
+        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+        reduceMotion={reduceMotion}
+        style={[styles.card, { backgroundColor: cardBg }]}
+      >
         <Text style={[styles.title, { color: textColor }]}>{title}</Text>
         <Text style={[styles.reason, { color: mutedColor }]}>{reason}</Text>
         {isNewBest ? (
-          <View style={[styles.badge, { backgroundColor: accentColor }]}>
+          <AnimatedPulse
+            triggerKey={`new-best-${bestScore}`}
+            fromScale={0.86}
+            spring={MOTION_SPRINGS.corePulse}
+            reduceMotion={reduceMotion}
+            style={[styles.badge, { backgroundColor: accentColor }]}
+          >
             <Text style={styles.badgeText}>{newBestLabel}</Text>
-          </View>
+          </AnimatedPulse>
         ) : null}
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
@@ -108,8 +153,8 @@ export function DefeatOverlay({
         <Pressable style={styles.linkBtn} onPress={onHome}>
           <Text style={[styles.linkText, { color: accentColor }]}>{homeLabel}</Text>
         </Pressable>
-      </View>
-    </View>
+      </AnimatedFade>
+    </AnimatedFade>
   );
 }
 

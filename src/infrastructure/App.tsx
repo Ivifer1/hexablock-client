@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Appearance } from 'react-native';
 import type {
   IAuthNavigationPort,
@@ -33,11 +33,13 @@ import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
 import { DEFAULT_LEVEL_SELECTION_FIXTURES } from './levelSelectionFixtures';
 import { LevelSelectionScreen } from './LevelSelectionScreen';
+import { MotionRoot } from './motion';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
 import { PointsScreen, type PointsEntryView } from './PointsScreen';
 import { PauseOverlay } from './pause';
 import { SettingsScreen } from './SettingsScreen';
 import { TemporaryMatchScreen } from './TemporaryMatchScreen';
+import { useTheme } from './theme';
 import { AppLoadingScreen } from './ui';
 import { VictoryScreen } from './VictoryScreen';
 
@@ -247,6 +249,7 @@ export default function App() {
     () => compositionRoot.pauseOutput.current ?? null,
   );
   const locale = useLocale(compositionRoot.localeController);
+  const { theme } = useTheme(compositionRoot.themeController);
 
   useEffect(() => {
     const bootTimer = setTimeout(() => {
@@ -328,182 +331,190 @@ export default function App() {
     };
   }, []);
 
-  if (isBooting || !homeView) {
-    return (
-      <AppLoadingScreen
-        title={compositionRoot.textCatalog.resolve('app.title', locale)}
-        themeController={compositionRoot.themeController}
-      />
-    );
-  }
+  const renderActiveScreen = (): ReactNode => {
+    if (isBooting || !homeView) {
+      return (
+        <AppLoadingScreen
+          title={compositionRoot.textCatalog.resolve('app.title', locale)}
+          themeController={compositionRoot.themeController}
+        />
+      );
+    }
 
-  if (activeScreen === 'GAME' && gamePlayView) {
-    return (
-      <GamePlayScreen
-        view={gamePlayView}
-        controller={compositionRoot.gamePlayController}
-        pieceActions={compositionRoot.gamePieceActions}
-        textCatalog={compositionRoot.textCatalog}
-        themeController={compositionRoot.themeController}
-        locale={locale}
-      />
-    );
-  }
-
-  if (activeScreen === 'POINTS') {
-    const session = compositionRoot.sessionReader.getSnapshot();
-    return (
-      <PointsScreen
-        displayName={session.displayName}
-        isAuthenticated={session.isAuthenticated}
-        entries={pointsEntries}
-        textCatalog={compositionRoot.textCatalog}
-        themeController={compositionRoot.themeController}
-        locale={locale}
-        onBackHome={() => navigationHandlers.onGoBackHome()}
-        onOpenSettings={() => navigationHandlers.onOpenSettings()}
-        onOpenAuth={() => navigationHandlers.onOpenAuth('HOME')}
-      />
-    );
-  }
-
-  if (activeScreen === 'VICTORY' && victoryView) {
-    return (
-      <VictoryScreen
-        view={victoryView}
-        controller={compositionRoot.victoryController}
-        textCatalog={compositionRoot.textCatalog}
-        themeController={compositionRoot.themeController}
-        locale={locale}
-      />
-    );
-  }
-
-  if (activeScreen === 'DEFEAT' && defeatView) {
-    return (
-      <DefeatScreen
-        view={defeatView}
-        controller={compositionRoot.defeatController}
-        textCatalog={compositionRoot.textCatalog}
-        themeController={compositionRoot.themeController}
-        locale={locale}
-      />
-    );
-  }
-
-  if (activeScreen === 'TEMP_MATCH' && tempMatch) {
-    const descriptor = compositionRoot.modeRegistry.findById(tempMatch.gameId);
-    const gameTitle = descriptor
-      ? compositionRoot.textCatalog.resolve(descriptor.nameKey, locale)
-      : tempMatch.gameId;
-    const canPreviewVictory =
-      compositionRoot.outcomeFixtureProvider.getVictorySample(tempMatch.gameId) !== null;
-    const canPreviewDefeat =
-      compositionRoot.outcomeFixtureProvider.getDefeatSample(tempMatch.gameId) !== null;
-
-    return (
-      <>
-        <TemporaryMatchScreen
-          gameTitle={gameTitle}
-          levelNumber={tempMatch.levelNumber}
-          accentColor={descriptor?.accentColor}
-          canPreviewVictory={canPreviewVictory}
-          canPreviewDefeat={canPreviewDefeat}
-          onPreviewVictory={() => {
-            if (compositionRoot.previewVictorySample(tempMatch.gameId)) {
-              setActiveScreen('VICTORY');
-            }
-          }}
-          onPreviewDefeat={() => {
-            if (compositionRoot.previewDefeatSample(tempMatch.gameId)) {
-              setActiveScreen('DEFEAT');
-            }
-          }}
-          onPause={() => {
-            compositionRoot.pauseController.open(
-              tempMatch.gameId,
-              tempMatch.levelNumber,
-            );
-          }}
-          onBack={() => {
-            if (tempMatch.origin === 'LEVELS') {
-              navigationHandlers.onOpenLevels(tempMatch.gameId);
-              return;
-            }
-            navigationHandlers.onGoBackHome();
-          }}
+    if (activeScreen === 'GAME' && gamePlayView) {
+      return (
+        <GamePlayScreen
+          view={gamePlayView}
+          controller={compositionRoot.gamePlayController}
+          pieceActions={compositionRoot.gamePieceActions}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}
         />
-        <PauseOverlay
-          view={pauseView}
-          controller={compositionRoot.pauseController}
+      );
+    }
+
+    if (activeScreen === 'POINTS') {
+      const session = compositionRoot.sessionReader.getSnapshot();
+      return (
+        <PointsScreen
+          displayName={session.displayName}
+          isAuthenticated={session.isAuthenticated}
+          entries={pointsEntries}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+          onBackHome={() => navigationHandlers.onGoBackHome()}
+          onOpenSettings={() => navigationHandlers.onOpenSettings()}
+          onOpenAuth={() => navigationHandlers.onOpenAuth('HOME')}
+        />
+      );
+    }
+
+    if (activeScreen === 'VICTORY' && victoryView) {
+      return (
+        <VictoryScreen
+          view={victoryView}
+          controller={compositionRoot.victoryController}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}
         />
-      </>
-    );
-  }
+      );
+    }
 
-  if (activeScreen === 'LEVELS' && levelSelectionView) {
+    if (activeScreen === 'DEFEAT' && defeatView) {
+      return (
+        <DefeatScreen
+          view={defeatView}
+          controller={compositionRoot.defeatController}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+        />
+      );
+    }
+
+    if (activeScreen === 'TEMP_MATCH' && tempMatch) {
+      const descriptor = compositionRoot.modeRegistry.findById(tempMatch.gameId);
+      const gameTitle = descriptor
+        ? compositionRoot.textCatalog.resolve(descriptor.nameKey, locale)
+        : tempMatch.gameId;
+      const canPreviewVictory =
+        compositionRoot.outcomeFixtureProvider.getVictorySample(tempMatch.gameId) !== null;
+      const canPreviewDefeat =
+        compositionRoot.outcomeFixtureProvider.getDefeatSample(tempMatch.gameId) !== null;
+
+      return (
+        <>
+          <TemporaryMatchScreen
+            gameTitle={gameTitle}
+            levelNumber={tempMatch.levelNumber}
+            accentColor={descriptor?.accentColor}
+            canPreviewVictory={canPreviewVictory}
+            canPreviewDefeat={canPreviewDefeat}
+            onPreviewVictory={() => {
+              if (compositionRoot.previewVictorySample(tempMatch.gameId)) {
+                setActiveScreen('VICTORY');
+              }
+            }}
+            onPreviewDefeat={() => {
+              if (compositionRoot.previewDefeatSample(tempMatch.gameId)) {
+                setActiveScreen('DEFEAT');
+              }
+            }}
+            onPause={() => {
+              compositionRoot.pauseController.open(
+                tempMatch.gameId,
+                tempMatch.levelNumber,
+              );
+            }}
+            onBack={() => {
+              if (tempMatch.origin === 'LEVELS') {
+                navigationHandlers.onOpenLevels(tempMatch.gameId);
+                return;
+              }
+              navigationHandlers.onGoBackHome();
+            }}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+          />
+        </>
+      );
+    }
+
+    if (activeScreen === 'LEVELS' && levelSelectionView) {
+      return (
+        <LevelSelectionScreen
+          view={levelSelectionView}
+          controller={compositionRoot.levelSelectionController}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+        />
+      );
+    }
+
+    if (activeScreen === 'AUTH' && authView) {
+      return (
+        <AuthScreen
+          view={authView}
+          formController={compositionRoot.authFormController}
+          actionController={compositionRoot.authActionController}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+          mockModeController={compositionRoot.authMockModeController}
+        />
+      );
+    }
+
+    if (activeScreen === 'SETTINGS' && settingsView) {
+      return (
+        <SettingsScreen
+          view={settingsView}
+          preferencesController={compositionRoot.settingsPreferencesController}
+          accountController={compositionRoot.settingsAccountController}
+          navigation={compositionRoot.settingsNavigator}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+          isPointsAvailable={homeView?.isPointsAvailable ?? true}
+          onPressPoints={() =>
+            compositionRoot.homeController.openPoints(
+              homeView?.hasSession ?? false,
+              homeView?.isPointsAvailable ?? true,
+            )
+          }
+          onPressPlay={() => navigationHandlers.onGoBackHome()}
+        />
+      );
+    }
+
     return (
-      <LevelSelectionScreen
-        view={levelSelectionView}
-        controller={compositionRoot.levelSelectionController}
+      <HomeScreen
+        view={homeView}
+        controller={compositionRoot.homeController}
         textCatalog={compositionRoot.textCatalog}
         themeController={compositionRoot.themeController}
         locale={locale}
+        modeIconResolver={compositionRoot.modeIconResolver}
+        previewResolver={compositionRoot.previewAssetResolver}
       />
     );
-  }
-
-  if (activeScreen === 'AUTH' && authView) {
-    return (
-      <AuthScreen
-        view={authView}
-        formController={compositionRoot.authFormController}
-        actionController={compositionRoot.authActionController}
-        textCatalog={compositionRoot.textCatalog}
-        themeController={compositionRoot.themeController}
-        locale={locale}
-        mockModeController={compositionRoot.authMockModeController}
-      />
-    );
-  }
-
-  if (activeScreen === 'SETTINGS' && settingsView) {
-    return (
-      <SettingsScreen
-        view={settingsView}
-        preferencesController={compositionRoot.settingsPreferencesController}
-        accountController={compositionRoot.settingsAccountController}
-        navigation={compositionRoot.settingsNavigator}
-        textCatalog={compositionRoot.textCatalog}
-        themeController={compositionRoot.themeController}
-        locale={locale}
-        isPointsAvailable={homeView?.isPointsAvailable ?? true}
-        onPressPoints={() =>
-          compositionRoot.homeController.openPoints(
-            homeView?.hasSession ?? false,
-            homeView?.isPointsAvailable ?? true,
-          )
-        }
-        onPressPlay={() => navigationHandlers.onGoBackHome()}
-      />
-    );
-  }
+  };
 
   return (
-    <HomeScreen
-      view={homeView}
-      controller={compositionRoot.homeController}
-      textCatalog={compositionRoot.textCatalog}
-      themeController={compositionRoot.themeController}
-      locale={locale}
-      modeIconResolver={compositionRoot.modeIconResolver}
-      previewResolver={compositionRoot.previewAssetResolver}
-    />
+    <MotionRoot style={{ backgroundColor: theme.bg }}>
+      {renderActiveScreen()}
+    </MotionRoot>
   );
 }
