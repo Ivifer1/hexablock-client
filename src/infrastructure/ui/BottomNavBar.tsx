@@ -64,7 +64,8 @@ export function BottomNavBar<TKey extends string = string>({
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected, disabled: isDisabled }}
               accessibilityLabel={item.label}
-              onPress={item.onPress}
+              disabled={isDisabled}
+              onPress={isDisabled ? undefined : item.onPress}
               style={({ pressed }) => [
                 styles.item,
                 isDisabled && styles.disabledItem,

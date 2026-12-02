@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, IThemeController, LocaleCode } from '../application/ports';
+import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from './motion';
 import { useTheme } from './theme/useTheme';
 
 export interface MatchHistoryItemView {
@@ -64,10 +65,20 @@ export function PointsScreen({
   const [expandedGameId, setExpandedGameId] = useState<string | null>(
     entries[0]?.gameId ?? null,
   );
+  const reduceMotion = useReducedMotion();
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: bg }]}>
-      <View style={styles.header}>
+      <AnimatedFade
+        triggerKey="points-screen"
+        animateOnMount
+        fromOpacity={0}
+        fromScale={0.99}
+        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
+        reduceMotion={reduceMotion}
+        style={styles.page}
+      >
+        <View style={styles.header}>
         <Pressable
           onPress={onBackHome}
           style={[styles.navBtn, { backgroundColor: cardBg, borderColor }]}
@@ -130,7 +141,15 @@ export function PointsScreen({
               </Pressable>
 
               {isExpanded ? (
-                <View style={[styles.historyContainer, { borderTopColor: borderColor }]}>
+                <AnimatedFade
+                  triggerKey={`history-${entry.gameId}`}
+                  animateOnMount
+                  fromOpacity={0}
+                  fromScale={0.98}
+                  durationMs={MOTION_TIMINGS.cardFade.durationMs}
+                  reduceMotion={reduceMotion}
+                  style={[styles.historyContainer, { borderTopColor: borderColor }]}
+                >
                   <Text style={[styles.historyTitle, { color: mutedColor }]}>
                     {t('points.history_title')}
                   </Text>
@@ -162,12 +181,13 @@ export function PointsScreen({
                       </View>
                     ))
                   )}
-                </View>
+                </AnimatedFade>
               ) : null}
             </View>
           );
         })}
       </ScrollView>
+      </AnimatedFade>
     </SafeAreaView>
   );
 }
