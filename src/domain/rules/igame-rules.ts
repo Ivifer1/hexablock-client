@@ -3,7 +3,7 @@ import { GameStatus } from './game-status';
 import { ResolutionResult } from './resolution-result';
 
 /**
- * IGameRules<TCell, TMove, TState> (GoF Strategy & Domain Service)
+ * IGameRules<TCell, TMove, TState> (GoF Strategy)
  *
  * Defines the core rules contract governing game mechanics, move legality,
  * cascade resolution, and end-of-game conditions across all variants.

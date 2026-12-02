@@ -3,7 +3,7 @@ import type { MoveRecord } from './move-record';
 import { UndoLimit } from './undo-limit';
 
 /**
- * MoveHistory<TMove, TState> (Entity inside Aggregate - DDD / Caretaker - GoF Memento)
+ * MoveHistory<TMove, TState> (GoF Memento Caretaker)
  *
  * Manages the undo and redo stacks of MoveRecord mementos according to an
  * injected UndoLimit policy.

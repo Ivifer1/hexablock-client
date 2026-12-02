@@ -1,6 +1,6 @@
 import type { IHomeSessionReader, ILocaleCatalog } from '../../application/ports';
 import type { ISettingsOutputPort } from '../../application/ports/output';
-import type { LocaleOptionDTO, SettingsViewDTO } from '../../application/value-objects';
+import type { LocaleOptionDTO, SettingsViewDTO } from '../../application/dtos';
 import { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 import type { SettingsSnapshot } from './SettingsStateHolder';
 

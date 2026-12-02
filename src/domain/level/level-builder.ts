@@ -4,13 +4,13 @@ import type { VariantId } from '../progress/variant-id';
 import type { IBoardShape } from '../topology/board-shape';
 import type { ICoord } from '../topology/icoord';
 import { Level } from './level';
-import type { LevelGoal } from './level-goal';
-import { LevelId } from './level-id';
+import { createLevelGoal, type LevelGoal } from './level-goal';
+import { createLevelId, type LevelId } from './level-id';
 
 /**
  * LevelBuilder<TCell, TPiece, TCoord> (GoF Builder)
  *
- * Fluent step-by-step builder for assembling immutable Level Aggregate Roots
+ * Fluent step-by-step builder for assembling immutable Level blueprints
  * from configuration data or tests (figure, initial cells, pieces, and goals).
  */
 export class LevelBuilder<TCell, TPiece, TCoord extends ICoord> {
@@ -31,12 +31,12 @@ export class LevelBuilder<TCell, TPiece, TCoord extends ICoord> {
   }
 
   public withId(variantId: VariantId, levelIndex: LevelIndex): this {
-    this.id = LevelId.of(variantId, levelIndex);
+    this.id = createLevelId(variantId, levelIndex);
     return this;
   }
 
   public withLevelId(id: LevelId): this {
-    this.id = id;
+    this.id = createLevelId(id.variantId, id.levelIndex);
     return this;
   }
 
@@ -63,7 +63,7 @@ export class LevelBuilder<TCell, TPiece, TCoord extends ICoord> {
   }
 
   public withGoal(goal: LevelGoal): this {
-    this.goals.push(goal);
+    this.goals.push(createLevelGoal(goal.type, goal.targetCount));
     return this;
   }
 

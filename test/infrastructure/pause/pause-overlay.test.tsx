@@ -3,7 +3,7 @@ import { View as mockRNView } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { StaticTextCatalog } from '../../../src/adapters/i18n';
 import type { IPauseController, LocaleCode } from '../../../src/application/ports';
-import type { PauseViewDTO } from '../../../src/application/value-objects';
+import type { PauseViewDTO } from '../../../src/application/dtos';
 import { APP_TEXT_CATALOG } from '../../../src/infrastructure/i18n/settingsTranslations';
 import { PauseOverlay } from '../../../src/infrastructure/pause/PauseOverlay';
 

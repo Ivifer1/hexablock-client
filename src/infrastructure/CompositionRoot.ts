@@ -1,11 +1,20 @@
 import { StaticAssetResolver } from '../adapters/assets';
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
+import {
+  HttpAuthGateway,
+  HttpClient,
+  HttpLevelCatalogProvider,
+  HttpProgressRepository,
+  InMemoryTokenStore,
+  type HttpFetch,
+} from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   AuthOutputStore,
   DefeatOutputStore,
   GameControlsOutputStore,
   GameHudOutputStore,
+  GamePlayOutputStore,
   HomeOutputStore,
   LevelSelectionOutputStore,
   PauseOutputStore,
@@ -25,7 +34,9 @@ import {
   DefaultOutcomeMetricsPolicy,
   DefeatController,
   DefeatPresenter,
+  HexaLinesGameController,
   HomeController,
+  type MatchCompletedSummary,
   HomePresenter,
   HomeSelectionPreference,
   InMemoryAudioSettingsPreference,
@@ -78,6 +89,8 @@ import type {
   IDefeatController,
   IDefeatNavigationPort,
   IGameModeRegistry,
+  IGamePieceActionsController,
+  IGamePlayController,
   IHomeController,
   IHomeNavigationPort,
   IHomeProgressProvider,
@@ -113,7 +126,7 @@ import type {
   LevelSelectionItemDTO,
   ScreenLoadState,
   SettingsEntryOrigin,
-} from '../application/value-objects';
+} from '../application/dtos';
 import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
@@ -190,6 +203,9 @@ export interface CompositionRootOptions {
   readonly initialLocale?: LocaleCode;
   readonly appVersion?: string | null;
   readonly isAccountSectionEnabled?: boolean;
+  readonly apiBaseUrl?: string;
+  readonly fetchFn?: HttpFetch;
+  readonly onExitGameToHome?: () => void;
 }
 
 const DEFAULT_METRICS_POLICY_FACTORIES: Readonly<
@@ -225,6 +241,7 @@ export class CompositionRoot {
   public readonly authOutput: AuthOutputStore;
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
+  public readonly gamePlayOutput: GamePlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -265,6 +282,8 @@ export class CompositionRoot {
   public readonly defeatNavigator: IDefeatNavigationPort;
   public readonly defeatPresenter: IDefeatPresenter;
   public readonly defeatController: IDefeatController;
+  public readonly gamePlayController: IGamePlayController;
+  public readonly gamePieceActions: IGamePieceActionsController;
   public readonly pauseNavigator: IPauseNavigationPort;
   public readonly pausePresenter: IPausePresenter;
   public readonly pauseController: IPauseController;
@@ -273,6 +292,9 @@ export class CompositionRoot {
   private readonly settingsState: SettingsStateHolder;
   private readonly authState: AuthStateHolder;
   private readonly levelSelectionState: LevelSelectionStateHolder;
+  private readonly sessionBestScores = new Map<GameId, number>();
+  private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
+  private readonly progressRepository?: HttpProgressRepository;
   private readonly pauseState: PauseStateHolder;
 
   public constructor(
@@ -316,18 +338,37 @@ export class CompositionRoot {
     this.authOutput = new AuthOutputStore();
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
+    this.gamePlayOutput = new GamePlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
     this.pauseOutput = new PauseOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
     this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
-    this.sessionReader = options.sessionReader ?? new InMemoryHomeSessionReader();
+    const defaultSessionReader = new InMemoryHomeSessionReader();
+    const tokenStore = new InMemoryTokenStore();
+    const resolvedApiBaseUrl = (
+      options.apiBaseUrl ??
+      process.env.EXPO_PUBLIC_API_URL ??
+      ''
+    ).trim();
+    const httpClient =
+      resolvedApiBaseUrl.length > 0
+        ? new HttpClient({
+            baseUrl: resolvedApiBaseUrl,
+            getToken: () => tokenStore.getToken(),
+            fetchFn: options.fetchFn,
+          })
+        : undefined;
+    this.sessionReader = options.sessionReader ?? defaultSessionReader;
     const mutableSession = isMutableSessionReader(this.sessionReader)
       ? this.sessionReader
       : undefined;
+    const mutableSessionReader =
+      this.sessionReader instanceof InMemoryHomeSessionReader ? this.sessionReader : undefined;
     this.sessionActions =
-      options.sessionActions ?? new InMemorySessionActions(mutableSession);
+      options.sessionActions ??
+      new InMemorySessionActions(mutableSession, () => tokenStore.clear());
     this.themePreference = options.themePreference ?? new InMemoryThemePreference();
     this.themeController =
       options.themeController ??
@@ -397,12 +438,19 @@ export class CompositionRoot {
     this.authState = new AuthStateHolder();
     this.authMockModeController = new AuthMockModeController(false);
     const defaultMockGateway = new MockAuthGateway(mutableSession);
+    const liveAuthGateway: IAuthGatewayPort = httpClient
+      ? new HttpAuthGateway({
+          httpClient,
+          tokenStore,
+          sessionReader: mutableSessionReader,
+        })
+      : new NoopAuthGateway();
     this.authGateway =
       options.authGateway ??
       new ToggleableAuthGateway(
         this.authMockModeController,
         defaultMockGateway,
-        new NoopAuthGateway(),
+        liveAuthGateway,
       );
     this.authValidationPolicy =
       options.authValidationPolicy ?? new DefaultAuthValidationPolicy();
@@ -421,9 +469,12 @@ export class CompositionRoot {
       presenter: this.authPresenter,
     });
     this.levelSelectionState = new LevelSelectionStateHolder();
+    const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
-      new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
+      (httpClient
+        ? new HttpLevelCatalogProvider({ httpClient, fallback: fallbackLevelCatalog })
+        : fallbackLevelCatalog);
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
     this.levelSelectionPresenter = new LevelSelectionPresenter(
@@ -466,6 +517,34 @@ export class CompositionRoot {
       () => this.defeatOutput.current,
       this.defeatNavigator,
     );
+    const remoteGameIdMap: Record<string, string> = {};
+    for (const desc of descriptors) {
+      if (desc.remoteGameId) {
+        remoteGameIdMap[desc.id] = desc.remoteGameId;
+      }
+    }
+    const progressRepository = httpClient
+      ? new HttpProgressRepository({ httpClient, remoteGameIdMap })
+      : undefined;
+    this.progressRepository = progressRepository;
+    const linesController = new HexaLinesGameController({
+      output: this.gamePlayOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+      onMatchCompleted: (summary) => {
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+      },
+    });
+    this.gamePlayController = linesController;
+    this.gamePieceActions = linesController;
     this.pauseState = new PauseStateHolder({
       isOpen: false,
       gameId: descriptors[0]?.id ?? 'lines',
@@ -531,5 +610,50 @@ export class CompositionRoot {
     if (!sample) return false;
     this.defeatPresenter.present(sample);
     return true;
+  }
+
+  public initializeGame(gameId: GameId): void {
+    void this.gamePlayController.start(gameId);
+  }
+
+  public async loadPointsSummary(): Promise<
+    readonly {
+      readonly gameId: GameId;
+      readonly nameKey: string;
+      readonly accentColor: string;
+      readonly bestScore: number;
+      readonly completedLevels: number;
+      readonly totalLevels: number | null;
+      readonly history: readonly MatchCompletedSummary[];
+    }[]
+  > {
+    const modes = this.modeRegistry.findAll();
+    const results = await Promise.all(
+      modes.map(async (mode) => {
+        let bestScore = this.sessionBestScores.get(mode.id) ?? 0;
+        let completedLevels = 0;
+        if (this.progressRepository && this.sessionReader.getSnapshot().isAuthenticated) {
+          try {
+            const remote = await this.progressRepository.findByVariant(mode.id);
+            if (remote) {
+              bestScore = Math.max(bestScore, remote.bestScore);
+              completedLevels = remote.completedCount;
+            }
+          } catch {
+            // Keep local session best score on network error.
+          }
+        }
+        return {
+          gameId: mode.id,
+          nameKey: mode.nameKey,
+          accentColor: mode.accentColor,
+          bestScore,
+          completedLevels,
+          totalLevels: mode.totalLevels ?? null,
+          history: this.matchHistoryByGameId.get(mode.id) ?? [],
+        };
+      }),
+    );
+    return results;
   }
 }

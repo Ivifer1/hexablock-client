@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { Text as mockRNText, View as mockRNView } from 'react-native';
 import { render } from '@testing-library/react-native';
-import type { BoardViewDTO } from '../../../src/application/value-objects/board-view.dto';
+import type { BoardViewDTO } from '../../../src/application/dtos/board-view.dto';
 import {
   ConnectedPieceOverlayRenderer,
   GameBoardView,

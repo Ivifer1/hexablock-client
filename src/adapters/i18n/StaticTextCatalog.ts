@@ -1,5 +1,5 @@
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { I18nKeyDTO } from '../../application/value-objects';
+import type { I18nKeyDTO } from '../../application/dtos';
 
 export type TranslationDictionary = Readonly<Record<string, Readonly<Record<string, string>>>>;
 

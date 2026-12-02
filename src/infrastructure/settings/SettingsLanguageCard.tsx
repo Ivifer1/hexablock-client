@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { LocaleCode, LocaleOptionDTO } from '../../application/value-objects';
+import type { LocaleCode, LocaleOptionDTO } from '../../application/dtos';
 import {
   AnimatedPulse,
   AnimatedScale,

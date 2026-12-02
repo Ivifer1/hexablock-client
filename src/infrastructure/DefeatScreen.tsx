@@ -11,7 +11,7 @@ import type {
   IThemeController,
   SupportedLocale,
 } from '../application/ports';
-import type { DefeatViewDTO } from '../application/value-objects';
+import type { DefeatViewDTO } from '../application/dtos';
 import { DefeatActionStack } from './defeat/DefeatActionStack';
 import { DefeatHeroCard } from './defeat/DefeatHeroCard';
 import { computeHomeLayoutMetrics } from './homeLayout';

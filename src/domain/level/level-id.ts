@@ -1,39 +1,29 @@
-import type { LevelIndex } from '../progress/level-index';
-import type { VariantId } from '../progress/variant-id';
+import { validateLevelIndex, type LevelIndex } from '../progress/level-index';
+import { validateVariantId, type VariantId } from '../progress/variant-id';
 
 /**
- * LevelId (Value Object - DDD)
+ * LevelId (Data Type)
  *
- * Composite immutable identity uniquely identifying a Level within a variant
+ * Composite identifier uniquely identifying a Level within a variant
  * (VariantId + LevelIndex).
  */
-export class LevelId {
-  public readonly variantId: VariantId;
-  public readonly levelIndex: LevelIndex;
+export interface LevelId {
+  readonly variantId: VariantId;
+  readonly levelIndex: LevelIndex;
+}
 
-  private constructor(variantId: VariantId, levelIndex: LevelIndex) {
-    this.variantId = variantId;
-    this.levelIndex = levelIndex;
-    Object.freeze(this);
-  }
+export function createLevelId(variantId: VariantId, levelIndex: LevelIndex): LevelId {
+  return Object.freeze({
+    variantId: validateVariantId(variantId),
+    levelIndex: validateLevelIndex(levelIndex),
+  });
+}
 
-  public static of(variantId: VariantId, levelIndex: LevelIndex): LevelId {
-    return new LevelId(variantId, levelIndex);
-  }
+export function levelIdKey(id: LevelId): string {
+  return `${id.variantId}#${id.levelIndex}`;
+}
 
-  public get key(): string {
-    return `${this.variantId.value}#${this.levelIndex.value}`;
-  }
-
-  public equals(other: LevelId | null | undefined): boolean {
-    if (!other) return false;
-    return (
-      this.variantId.equals(other.variantId) &&
-      this.levelIndex.equals(other.levelIndex)
-    );
-  }
-
-  public toString(): string {
-    return `LevelId(${this.key})`;
-  }
+export function levelIdEquals(a: LevelId | null | undefined, b: LevelId | null | undefined): boolean {
+  if (!a || !b) return false;
+  return a.variantId === b.variantId && a.levelIndex === b.levelIndex;
 }

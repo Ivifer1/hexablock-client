@@ -1,7 +1,7 @@
 import { GameEvent } from './game-event';
 
 /**
- * ResolutionResult<TState> (Value Object)
+ * ResolutionResult<TState> (Data Type)
  *
  * Encapsulates the stable state produced after cascade resolution along with
  * any domain events emitted during the process.

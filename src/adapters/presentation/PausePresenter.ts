@@ -4,7 +4,7 @@ import type {
   PauseConfirmationDTO,
   PauseConfirmationKind,
   PauseViewDTO,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 import type { PauseSnapshot } from './PauseStateHolder';
 
 export interface IPausePresenter {

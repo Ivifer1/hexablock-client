@@ -6,7 +6,7 @@ import type {
   IThemeController,
   LocaleCode,
 } from '../../application/ports';
-import type { PauseViewDTO } from '../../application/value-objects';
+import type { PauseViewDTO } from '../../application/dtos';
 import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
 import {
   BORDER_WIDTH,

@@ -16,7 +16,7 @@ import type {
   IAuthGatewayPort,
   IAuthNavigationPort,
 } from '../../src/application/ports';
-import type { AuthEntryOrigin, AuthScreenMode } from '../../src/application/value-objects';
+import type { AuthEntryOrigin, AuthScreenMode } from '../../src/application/dtos';
 
 interface AuthTestHarness {
   readonly output: AuthOutputStore;
@@ -238,7 +238,7 @@ describe('Auth presentation adapters (UC-008)', () => {
       mode: 'REGISTER',
       gateway: duplicateGateway,
     });
-    harness.formController.setIdentifier('existing@hexablock.app');
+    harness.formController.setIdentifier('existing_user');
     harness.formController.setPassword('password123');
     harness.formController.setConfirmPassword('password123');
 
@@ -247,7 +247,7 @@ describe('Auth presentation adapters (UC-008)', () => {
 
     // Assert (BR-008-6)
     expect(harness.output.current?.formError?.key).toBe('register.error_exists');
-    expect(harness.output.current?.identifier).toBe('existing@hexablock.app');
+    expect(harness.output.current?.identifier).toBe('existing_user');
     expect(harness.output.current?.password).toBe('password123');
     expect(harness.output.current?.confirmPassword).toBe('password123');
   });

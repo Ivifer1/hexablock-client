@@ -14,7 +14,7 @@ import type {
   LocaleCode,
   PreferenceSaveResult,
 } from '../../src/application/ports';
-import type { SettingsEntryOrigin } from '../../src/application/value-objects';
+import type { SettingsEntryOrigin } from '../../src/application/dtos';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 import { HomeScreen } from '../../src/infrastructure/HomeScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from '../../src/infrastructure/homeModeRegistrations';

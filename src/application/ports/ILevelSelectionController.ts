@@ -1,4 +1,4 @@
-import type { GameId, LevelNumber } from '../value-objects';
+import type { GameId, LevelNumber } from '../dtos';
 
 export interface ILevelSelectionController {
   load(gameId: GameId): void;

@@ -9,7 +9,7 @@ export enum MoveFailureCode {
 }
 
 /**
- * MoveFailureReason (Value Object - DDD)
+ * MoveFailureReason (Data Class)
  *
  * Represents an immutable, self-validating reason why a move or history
  * transition was rejected by the GameEngine.

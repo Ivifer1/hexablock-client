@@ -1,4 +1,4 @@
-import type { DefeatViewDTO, VictoryViewDTO } from '../application/value-objects';
+import type { DefeatViewDTO, VictoryViewDTO } from '../application/dtos';
 
 export interface OutcomeFixturesBundle {
   readonly victoryByGame: Readonly<Record<string, VictoryViewDTO>>;

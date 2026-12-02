@@ -1,4 +1,4 @@
-import type { GameId } from '../value-objects';
+import type { GameId } from '../dtos';
 import type { GameModeDescriptor } from '../modes/game-mode-descriptor';
 
 export interface IGameModeCatalog {

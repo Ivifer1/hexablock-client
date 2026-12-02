@@ -1,4 +1,4 @@
-import type { GameId } from '../value-objects';
+import type { GameId } from '../dtos';
 
 export interface IHomeSelectionPreference {
   load(): GameId | null;

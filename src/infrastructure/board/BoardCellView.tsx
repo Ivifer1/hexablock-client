@@ -1,5 +1,5 @@
 import { G } from 'react-native-svg';
-import type { BoardCellViewDTO } from '../../application/value-objects/board-view.dto';
+import type { BoardCellViewDTO } from '../../application/dtos/board-view.dto';
 import type { Theme } from '../theme';
 import type { ICellContentRenderer } from './ICellContentRenderer';
 import type { ICellShapeRenderer } from './ICellShapeRenderer';

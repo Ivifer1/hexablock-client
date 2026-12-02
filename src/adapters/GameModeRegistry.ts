@@ -1,6 +1,6 @@
 import type { IGameModeRegistry } from '../application/ports';
 import type { GameModeDescriptor } from '../application/modes';
-import type { GameId } from '../application/value-objects';
+import type { GameId } from '../application/dtos';
 
 export class GameModeRegistry implements IGameModeRegistry {
   private readonly descriptors = new Map<GameId, GameModeDescriptor>();

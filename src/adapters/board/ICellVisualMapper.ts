@@ -1,4 +1,4 @@
-import type { CellState } from '../../application/value-objects/board-view.dto';
+import type { CellState } from '../../application/dtos/board-view.dto';
 
 export interface MappedCellVisual<TCellVisual> {
   readonly cellState?: CellState;

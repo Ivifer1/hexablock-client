@@ -1,5 +1,5 @@
 import type { IHomeOutputPort } from '../../application/ports/output';
-import type { HomeViewDTO } from '../../application/value-objects';
+import type { HomeViewDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class HomeOutputStore implements IHomeOutputPort {

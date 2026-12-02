@@ -1,7 +1,7 @@
 import { HexCoord } from './hex-coord';
 
 /**
- * IBoardShape<TCoord> (Domain Abstraction - GoF & DDD)
+ * IBoardShape<TCoord> (Geometry Strategy / Abstraction - GoF)
  *
  * Generic interface representing the boundary and playable cell collection of ANY game board,
  * completely independent of the underlying cell geometry (hexagonal, triangular, square).
@@ -29,7 +29,7 @@ export interface IBoardShape<TCoord> {
 }
 
 /**
- * BoardShape (Value Object & Factory - DDD)
+ * BoardShape (Geometry Shape & Factory - GoF)
  *
  * Implements IBoardShape<HexCoord> representing an immutable set of valid coordinates
  * that define the boundary and playable cells of a hexagonal board.

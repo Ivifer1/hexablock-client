@@ -1,5 +1,5 @@
 /**
- * UndoLimit (Value Object - DDD)
+ * UndoLimit (Undo Capacity Policy)
  *
  * Represents the immutable undo capacity policy for a game session
  * (e.g. unlimited for puzzle modes, single-move for merge modes, or disabled).

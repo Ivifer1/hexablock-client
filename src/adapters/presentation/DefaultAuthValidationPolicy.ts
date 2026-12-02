@@ -3,9 +3,10 @@ import type {
   AuthFormFields,
   IAuthValidationPolicy,
 } from '../../application/ports';
-import type { AuthFieldName, AuthScreenMode } from '../../application/value-objects';
+import type { AuthFieldName, AuthScreenMode } from '../../application/dtos';
 
 export const DEFAULT_MIN_PASSWORD_LENGTH = 8;
+const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 
 export class DefaultAuthValidationPolicy implements IAuthValidationPolicy {
   public constructor(
@@ -29,7 +30,7 @@ export class DefaultAuthValidationPolicy implements IAuthValidationPolicy {
     fields: AuthFormFields,
   ): string | null {
     if (field === 'identifier') {
-      return fields.identifier.trim().length === 0 ? 'common.error_empty' : null;
+      return this.validateIdentifier(mode, fields.identifier);
     }
 
     if (field === 'password') {
@@ -37,6 +38,15 @@ export class DefaultAuthValidationPolicy implements IAuthValidationPolicy {
     }
 
     return this.validateConfirmPassword(mode, fields.password, fields.confirmPassword);
+  }
+
+  private validateIdentifier(mode: AuthScreenMode, identifier: string): string | null {
+    const trimmed = identifier.trim();
+    if (trimmed.length === 0) return 'common.error_empty';
+    if (mode === 'REGISTER' && !USERNAME_PATTERN.test(trimmed)) {
+      return 'register.error_invalid_username';
+    }
+    return null;
   }
 
   private validatePassword(mode: AuthScreenMode, password: string): string | null {

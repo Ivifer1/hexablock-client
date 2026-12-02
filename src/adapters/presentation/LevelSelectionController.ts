@@ -5,7 +5,7 @@ import type {
   ILevelSelectionNavigationPort,
   LevelCatalogResult,
 } from '../../application/ports';
-import type { GameId, LevelNumber } from '../../application/value-objects';
+import type { GameId, LevelNumber } from '../../application/dtos';
 import type { ILevelSelectionPresenter } from './LevelSelectionPresenter';
 import type { LevelSelectionStateHolder } from './LevelSelectionStateHolder';
 

@@ -18,12 +18,12 @@ export const AUTH_TEXT_CATALOG: Readonly<
     en: 'Sign in',
   },
   'login.identifier': {
-    es: 'Usuario o correo',
-    en: 'Username or email',
+    es: 'Usuario',
+    en: 'Username',
   },
   'login.identifier_placeholder': {
-    es: 'jugador@correo.com',
-    en: 'player@email.com',
+    es: 'jugador_01',
+    en: 'player_01',
   },
   'login.password': {
     es: 'Contraseña',
@@ -70,12 +70,12 @@ export const AUTH_TEXT_CATALOG: Readonly<
     en: 'Create account',
   },
   'register.identifier': {
-    es: 'Usuario o correo',
-    en: 'Username or email',
+    es: 'Usuario',
+    en: 'Username',
   },
   'register.identifier_placeholder': {
-    es: 'jugador@correo.com',
-    en: 'player@email.com',
+    es: 'jugador_01 (3-20 caracteres: a-z, 0-9, _)',
+    en: 'player_01 (3-20 chars: a-z, 0-9, _)',
   },
   'register.password': {
     es: 'Contraseña',
@@ -108,6 +108,10 @@ export const AUTH_TEXT_CATALOG: Readonly<
   'register.login_link': {
     es: 'Ya tengo una cuenta',
     en: 'I already have an account',
+  },
+  'register.error_invalid_username': {
+    es: 'Usa 3-20 caracteres: letras minúsculas, números o _',
+    en: 'Use 3-20 characters: lowercase letters, numbers, or _',
   },
   'register.error_mismatch': {
     es: 'Las contraseñas no coinciden',

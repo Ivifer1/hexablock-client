@@ -1,9 +1,9 @@
-import type { Board } from '../board/board';
+import type { IBoard } from '../board/iboard';
 import type { ICoord } from '../topology/icoord';
 import type { GameStatus } from './game-status';
 
 /**
- * BaseGameState<TCell, TCoord, TDirection> (Value Object / Interface)
+ * BaseGameState<TCell, TCoord, TDirection> (Data Interface)
  *
  * The foundational contract that EVERY game state snapshot shares across all variants
  * and grid geometries (hexagonal, triangular, square, etc.).
@@ -16,7 +16,7 @@ export interface BaseGameState<
   TDirection = any,
 > {
   /** The immutable geometry-agnostic board state. */
-  readonly board: Board<TCell, TCoord, TDirection>;
+  readonly board: IBoard<TCell, TCoord, TDirection>;
   /** The cumulative score in the current session. */
   readonly score: number;
   /** The total number of executed moves. */

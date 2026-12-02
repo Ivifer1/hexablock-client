@@ -49,7 +49,7 @@ import type {
   HomeViewDTO,
   LevelSelectionViewDTO,
   VictoryViewDTO,
-} from '../../src/application/value-objects';
+} from '../../src/application/dtos';
 
 const sampleDescriptor: GameModeDescriptor = {
   id: 'mode-a',

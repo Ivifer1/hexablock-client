@@ -1,4 +1,4 @@
-import type { SettingsViewDTO } from '../../value-objects/settings.dto';
+import type { SettingsViewDTO } from '../../dtos/settings.dto';
 
 export interface ISettingsOutputPort {
   presentSettings(view: SettingsViewDTO): void;

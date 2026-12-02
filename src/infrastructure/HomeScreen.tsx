@@ -14,7 +14,7 @@ import type {
   IThemeController,
   SupportedLocale,
 } from '../application/ports';
-import type { HomeModeDTO, HomeViewDTO } from '../application/value-objects';
+import type { HomeModeDTO, HomeViewDTO } from '../application/dtos';
 import { HexModeSelector, type ExtendedHomeModeDTO } from './HexModeSelector';
 import type { IHomePreview } from './home-previews';
 import { HomeBottomMenu, type HomeMenuItemKey } from './home/HomeBottomMenu';

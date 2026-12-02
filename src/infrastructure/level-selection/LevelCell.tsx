@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { LevelSelectionItemDTO } from '../../application/value-objects';
+import type { LevelSelectionItemDTO } from '../../application/dtos';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import {
   BORDER_WIDTH,

@@ -3,7 +3,7 @@ import type { ILevelSelectionOutputPort } from '../../application/ports/output';
 import type {
   LevelSelectionAction,
   LevelSelectionViewDTO,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 import type { LevelSelectionSnapshot } from './LevelSelectionStateHolder';
 
 export interface ILevelSelectionPresenter {

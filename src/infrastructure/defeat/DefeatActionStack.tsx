@@ -1,7 +1,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { DefeatAction } from '../../application/value-objects';
+import type { DefeatAction } from '../../application/dtos';
 import { COMPONENT_SIZE, RADIUS, SPACING, type Theme } from '../theme';
 import { AppButton, type AppButtonIconContext, type AppButtonVariant } from '../ui';
 import {

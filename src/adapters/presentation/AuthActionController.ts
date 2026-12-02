@@ -6,7 +6,7 @@ import type {
   IAuthNavigationPort,
   IAuthValidationPolicy,
 } from '../../application/ports';
-import type { AuthScreenMode } from '../../application/value-objects';
+import type { AuthScreenMode } from '../../application/dtos';
 import type { IAuthPresenter } from './AuthPresenter';
 import type { AuthSnapshot, AuthStateHolder } from './AuthStateHolder';
 

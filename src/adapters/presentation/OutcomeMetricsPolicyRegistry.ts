@@ -2,7 +2,7 @@ import type {
   IOutcomeMetricsPolicy,
   IOutcomeMetricsPolicyRegistry,
 } from '../../application/ports';
-import type { GameId } from '../../application/value-objects';
+import type { GameId } from '../../application/dtos';
 import { DefaultOutcomeMetricsPolicy } from './OutcomeMetricsPolicies';
 
 /**

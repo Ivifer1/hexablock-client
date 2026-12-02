@@ -1,25 +1,32 @@
 import { GameProgress } from '../../domain/progress/game-progress';
-import type { HighScore } from '../../domain/progress/high-score';
-import type { LevelIndex } from '../../domain/progress/level-index';
-import { StarRating } from '../../domain/progress/star-rating';
-import type { VariantId } from '../../domain/progress/variant-id';
 import { GameStatus } from '../../domain/rules/game-status';
+import type { GameProgressDTO } from '../dtos/progress.dto';
 import type { IProgressRepository } from '../ports/IProgressRepository';
 import type { IUseCase } from '../ports/IUseCase';
 
 export interface RecordProgressRequest {
-  readonly variantId: VariantId;
+  readonly variantId: string;
   readonly status: GameStatus;
-  readonly score: HighScore;
-  readonly level?: LevelIndex;
-  readonly stars?: StarRating;
+  readonly score: number;
+  readonly level?: number;
+  readonly stars?: number;
 }
 
 export interface RecordProgressResponse {
-  readonly progress: GameProgress;
+  readonly progress: GameProgressDTO;
   readonly isNewRecord: boolean;
   readonly saved: boolean;
   readonly persistenceError?: string;
+}
+
+function toGameProgressDTO(progress: GameProgress): GameProgressDTO {
+  return Object.freeze({
+    variantId: progress.variantId,
+    bestScore: progress.bestScore,
+    completedLevels: progress.completedLevels,
+    starsByLevel: progress.toStarsRecord(),
+    completedCount: progress.completedCount,
+  });
 }
 
 /**
@@ -53,7 +60,7 @@ export class RecordProgressUseCase
 
     if (!isNewRecord) {
       return Object.freeze({
-        progress: existing,
+        progress: toGameProgressDTO(existing),
         isNewRecord: false,
         saved: false,
       });
@@ -68,18 +75,19 @@ export class RecordProgressUseCase
   ): GameProgress {
     let next = existing.withHighScore(request.score);
 
-    if (request.level && request.status === GameStatus.WON) {
-      next = next.withCompletedLevel(request.level, request.stars ?? StarRating.zero());
+    if (request.level !== undefined && request.status === GameStatus.WON) {
+      next = next.withCompletedLevel(request.level, request.stars ?? 0);
     }
 
     return next;
   }
 
   private async persistProgress(updated: GameProgress): Promise<RecordProgressResponse> {
+    const progress = toGameProgressDTO(updated);
     try {
       await this.progressRepository.save(updated);
       return Object.freeze({
-        progress: updated,
+        progress,
         isNewRecord: true,
         saved: true,
       });
@@ -90,7 +98,7 @@ export class RecordProgressUseCase
           : String(error);
 
       return Object.freeze({
-        progress: updated,
+        progress,
         isNewRecord: true,
         saved: false,
         persistenceError,

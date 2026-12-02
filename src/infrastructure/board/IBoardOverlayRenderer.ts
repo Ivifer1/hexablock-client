@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { BoardViewDTO } from '../../application/value-objects/board-view.dto';
+import type { BoardViewDTO } from '../../application/dtos/board-view.dto';
 import type { Theme } from '../theme';
 
 export interface BoardOverlayRenderContext<TCellVisual = unknown> {

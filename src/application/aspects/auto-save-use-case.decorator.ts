@@ -1,11 +1,10 @@
 import type { IGameSessionStore } from '../ports/IGameSessionStore';
 import type { IUseCase } from '../ports/IUseCase';
-import type { VariantId } from '../../domain/progress/variant-id';
 
 export interface AutoSaveUseCaseConfig<TRequest, TResponse, TState> {
   readonly inner: IUseCase<TRequest, TResponse>;
   readonly sessionStore: IGameSessionStore<TState>;
-  readonly variantId: VariantId;
+  readonly variantId: string;
   readonly extractSnapshot: (response: TResponse) => TState | undefined;
 }
 
@@ -22,7 +21,7 @@ export class AutoSaveUseCaseDecorator<TRequest, TResponse, TState>
 {
   private readonly inner: IUseCase<TRequest, TResponse>;
   private readonly sessionStore: IGameSessionStore<TState>;
-  private readonly variantId: VariantId;
+  private readonly variantId: string;
   private readonly extractSnapshot: (response: TResponse) => TState | undefined;
 
   public constructor(config: AutoSaveUseCaseConfig<TRequest, TResponse, TState>) {

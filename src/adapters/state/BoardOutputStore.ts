@@ -1,5 +1,5 @@
 import type { IBoardOutputPort } from '../../application/ports/output/IBoardOutputPort';
-import type { BoardViewDTO } from '../../application/value-objects/board-view.dto';
+import type { BoardViewDTO } from '../../application/dtos/board-view.dto';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class BoardOutputStore<TCellVisual = unknown> implements IBoardOutputPort<TCellVisual> {

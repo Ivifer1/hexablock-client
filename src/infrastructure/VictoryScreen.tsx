@@ -11,7 +11,7 @@ import type {
   IVictoryController,
   SupportedLocale,
 } from '../application/ports';
-import type { VictoryViewDTO } from '../application/value-objects';
+import type { VictoryViewDTO } from '../application/dtos';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import { SPACING, resolveAccentColor, useTheme } from './theme';
 import { MenuScreenShell } from './ui';

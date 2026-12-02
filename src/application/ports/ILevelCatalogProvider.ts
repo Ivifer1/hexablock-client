@@ -1,5 +1,5 @@
 import type { GameModeDescriptor } from '../modes';
-import type { LevelSelectionItemDTO } from '../value-objects';
+import type { LevelSelectionItemDTO } from '../dtos';
 
 export type LevelCatalogResult =
   | {

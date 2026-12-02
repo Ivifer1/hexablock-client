@@ -21,6 +21,13 @@ export type {
   GameControlsDTO,
 } from './game-controls.dto';
 export type { GameHudDTO, GameId, LevelNumber } from './game-hud.dto';
+export type {
+  CellPreviewState,
+  GamePlayCellDTO,
+  GamePlayViewDTO,
+  TrayCellOffsetDTO,
+  TrayPieceViewDTO,
+} from './gameplay.dto';
 export type { I18nKeyDTO } from './i18n-key.dto';
 export type {
   HomeModeDTO,
@@ -33,6 +40,7 @@ export type {
   LevelSelectionViewDTO,
   LevelStatus,
 } from './level-selection.dto';
+export type { GameProgressDTO } from './progress.dto';
 export type {
   PauseConfirmationDTO,
   PauseConfirmationKind,

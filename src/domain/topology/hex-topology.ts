@@ -3,7 +3,7 @@ import { HexDirection, HexDirections } from './hex-direction';
 import { ITopology } from './itopology';
 
 /**
- * HexTopology (Domain Service & Strategy - DDD & GoF)
+ * HexTopology (GoF Strategy)
  *
  * Implements ITopology<HexCoord, HexDirection> for mathematical calculations on a hexagonal grid.
  * Provides distance, neighbor queries, line projections, and 60-degree rotations.

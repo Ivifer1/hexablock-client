@@ -6,7 +6,7 @@ import type {
   GameId,
   LevelNumber,
   PauseConfirmationKind,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 import type { IPausePresenter } from './PausePresenter';
 import type { PauseSnapshot, PauseStateHolder } from './PauseStateHolder';
 

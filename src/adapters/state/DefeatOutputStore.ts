@@ -1,5 +1,5 @@
 import type { IDefeatOutputPort } from '../../application/ports/output';
-import type { DefeatViewDTO } from '../../application/value-objects';
+import type { DefeatViewDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class DefeatOutputStore implements IDefeatOutputPort {

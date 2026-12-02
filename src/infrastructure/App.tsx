@@ -15,6 +15,7 @@ import type {
   AuthViewDTO,
   DefeatViewDTO,
   GameId,
+  GamePlayViewDTO,
   HomeViewDTO,
   LevelNumber,
   LevelSelectionViewDTO,
@@ -22,10 +23,11 @@ import type {
   SettingsEntryOrigin,
   SettingsViewDTO,
   VictoryViewDTO,
-} from '../application/value-objects';
+} from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
+import { GamePlayScreen } from './GamePlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
 import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
@@ -33,6 +35,7 @@ import { DEFAULT_LEVEL_SELECTION_FIXTURES } from './levelSelectionFixtures';
 import { LevelSelectionScreen } from './LevelSelectionScreen';
 import { MotionRoot } from './motion';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
+import { PointsScreen, type PointsEntryView } from './PointsScreen';
 import { PauseOverlay } from './pause';
 import { SettingsScreen } from './SettingsScreen';
 import { TemporaryMatchScreen } from './TemporaryMatchScreen';
@@ -47,7 +50,9 @@ type ActiveScreen =
   | 'LEVELS'
   | 'TEMP_MATCH'
   | 'VICTORY'
-  | 'DEFEAT';
+  | 'DEFEAT'
+  | 'GAME'
+  | 'POINTS';
 
 interface TempMatchContext {
   readonly gameId: GameId;
@@ -68,6 +73,8 @@ const navigationHandlers: {
   ) => void;
   onAdvanceTempLevel: (gameId: GameId) => void;
   onReplayTempMatch: (gameId: GameId) => void;
+  onOpenGame: (gameId: GameId) => void;
+  onOpenPoints: () => void;
   onGoBackHome: () => void;
 } = {
   settingsOrigin: 'HOME',
@@ -78,6 +85,8 @@ const navigationHandlers: {
   onOpenTempMatch: () => undefined,
   onAdvanceTempLevel: () => undefined,
   onReplayTempMatch: () => undefined,
+  onOpenGame: () => undefined,
+  onOpenPoints: () => undefined,
   onGoBackHome: () => undefined,
 };
 
@@ -86,11 +95,12 @@ const HOME_DESTINATION_HANDLERS: Readonly<
 > = {
   SETTINGS: () => navigationHandlers.onOpenSettings(),
   LOGIN: () => navigationHandlers.onOpenAuth('HOME'),
+  RANKING: () => navigationHandlers.onOpenPoints(),
   LEVELS: (targetGameId) => {
     if (targetGameId) navigationHandlers.onOpenLevels(targetGameId);
   },
   DIRECT: (targetGameId) => {
-    if (targetGameId) navigationHandlers.onOpenTempMatch(targetGameId, null, 'HOME');
+    if (targetGameId) navigationHandlers.onOpenGame(targetGameId);
   },
 };
 
@@ -201,6 +211,7 @@ const compositionRoot = new CompositionRoot(
     defeatNavigator,
     pauseNavigator,
     outcomeFixtures: DEFAULT_OUTCOME_FIXTURES,
+    onExitGameToHome: () => navigationHandlers.onGoBackHome(),
   },
 );
 compositionRoot.initializeHome();
@@ -230,6 +241,10 @@ export default function App() {
   const [defeatView, setDefeatView] = useState<DefeatViewDTO | null>(
     () => compositionRoot.defeatOutput.current ?? null,
   );
+  const [gamePlayView, setGamePlayView] = useState<GamePlayViewDTO | null>(
+    () => compositionRoot.gamePlayOutput.current ?? null,
+  );
+  const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
   );
@@ -281,6 +296,14 @@ export default function App() {
       );
       setActiveScreen('TEMP_MATCH');
     };
+    navigationHandlers.onOpenGame = (gameId) => {
+      compositionRoot.initializeGame(gameId);
+      setActiveScreen('GAME');
+    };
+    navigationHandlers.onOpenPoints = () => {
+      setActiveScreen('POINTS');
+      void compositionRoot.loadPointsSummary().then(setPointsEntries);
+    };
     navigationHandlers.onGoBackHome = () => {
       compositionRoot.initializeHome();
       setActiveScreen('HOME');
@@ -293,6 +316,7 @@ export default function App() {
       compositionRoot.levelSelectionOutput.subscribe(setLevelSelectionView);
     const unsubscribeVictory = compositionRoot.victoryOutput.subscribe(setVictoryView);
     const unsubscribeDefeat = compositionRoot.defeatOutput.subscribe(setDefeatView);
+    const unsubscribeGame = compositionRoot.gamePlayOutput.subscribe(setGamePlayView);
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
     return () => {
       clearTimeout(bootTimer);
@@ -302,6 +326,7 @@ export default function App() {
       unsubscribeLevels();
       unsubscribeVictory();
       unsubscribeDefeat();
+      unsubscribeGame();
       unsubscribePause();
     };
   }, []);
@@ -312,6 +337,36 @@ export default function App() {
         <AppLoadingScreen
           title={compositionRoot.textCatalog.resolve('app.title', locale)}
           themeController={compositionRoot.themeController}
+        />
+      );
+    }
+
+    if (activeScreen === 'GAME' && gamePlayView) {
+      return (
+        <GamePlayScreen
+          view={gamePlayView}
+          controller={compositionRoot.gamePlayController}
+          pieceActions={compositionRoot.gamePieceActions}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+        />
+      );
+    }
+
+    if (activeScreen === 'POINTS') {
+      const session = compositionRoot.sessionReader.getSnapshot();
+      return (
+        <PointsScreen
+          displayName={session.displayName}
+          isAuthenticated={session.isAuthenticated}
+          entries={pointsEntries}
+          textCatalog={compositionRoot.textCatalog}
+          themeController={compositionRoot.themeController}
+          locale={locale}
+          onBackHome={() => navigationHandlers.onGoBackHome()}
+          onOpenSettings={() => navigationHandlers.onOpenSettings()}
+          onOpenAuth={() => navigationHandlers.onOpenAuth('HOME')}
         />
       );
     }

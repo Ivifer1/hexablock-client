@@ -1,4 +1,4 @@
-import type { DefeatViewDTO } from '../../value-objects/defeat.dto';
+import type { DefeatViewDTO } from '../../dtos/defeat.dto';
 
 export interface IDefeatOutputPort {
   presentDefeat(view: DefeatViewDTO): void;

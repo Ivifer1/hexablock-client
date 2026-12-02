@@ -3,7 +3,7 @@ import {
   StartGameUseCase,
   UndoRedoUseCase,
 } from '../../../src/application/use-cases';
-import { HistoryDirection } from '../../../src/application/value-objects/history-direction';
+import { HistoryDirection } from '../../../src/application/dtos/history-direction';
 import {
   GameEngine,
   MoveFailureCode,

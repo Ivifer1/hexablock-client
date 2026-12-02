@@ -1,5 +1,5 @@
 import type { IVictoryOutputPort } from '../../application/ports/output';
-import type { VictoryViewDTO } from '../../application/value-objects';
+import type { VictoryViewDTO } from '../../application/dtos';
 import { ObservableViewStore } from './ObservableViewStore';
 
 export class VictoryOutputStore implements IVictoryOutputPort {

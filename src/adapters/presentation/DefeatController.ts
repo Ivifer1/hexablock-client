@@ -6,7 +6,7 @@ import type {
   DefeatAction,
   DefeatViewDTO,
   GameId,
-} from '../../application/value-objects';
+} from '../../application/dtos';
 
 export type DefeatViewReader = () => DefeatViewDTO | undefined;
 
