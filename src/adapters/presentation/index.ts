@@ -29,6 +29,11 @@ export {
   type HexaLinesGameControllerConfig,
   type MatchCompletedSummary,
 } from './HexaLinesGameController';
+export {
+  HexaSortGameController,
+  type HexaSortGameControllerConfig,
+  type SortLevelCompletedSummary,
+} from './HexaSortGameController';
 export { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 export { InMemoryAudioSettingsPreference } from './InMemoryAudioSettingsPreference';
 export { InMemoryLocalePreference } from './InMemoryLocalePreference';

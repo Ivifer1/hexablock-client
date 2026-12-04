@@ -147,7 +147,12 @@ export class HexaLinesGameController
     if (!this.canInteract()) return;
     if (!this.engine?.getState().tray[trayIndex]) return;
 
-    this.selectedTrayIndex = this.selectedTrayIndex === trayIndex ? null : trayIndex;
+    if (this.selectedTrayIndex === trayIndex) {
+      this.rotateTrayPiece(trayIndex);
+      return;
+    }
+
+    this.selectedTrayIndex = trayIndex;
     this.preview = null;
     this.lastClearedKeys = new Set();
     this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);

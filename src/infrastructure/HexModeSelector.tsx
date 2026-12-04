@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { IAssetResolver } from '../application/ports';
+import { STANDARD_SOUND_EFFECTS, type IAssetResolver } from '../application/ports';
+import { useSoundEffects } from './audio';
 import type { IHomePreview } from './home-previews';
 import { HexShowcaseFrame } from './home/HexShowcaseFrame';
 import { ModeSelectorTile } from './home/ModeSelectorTile';
@@ -53,11 +54,14 @@ export function HexModeSelector({
     ? (previewResolver?.resolve(selectedMode.previewKey) ?? null)
     : null;
 
+  const sfx = useSoundEffects();
+
   const handleStepMode = (delta: number) => {
     if (modes.length <= 1) return;
     const nextIndex = (selectedIndex + delta + modes.length) % modes.length;
     const nextMode = modes[nextIndex];
     if (nextMode) {
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
       onSelectMode(nextMode);
     }
   };

@@ -1,0 +1,526 @@
+import {
+  HistoryDirection,
+  type CellPreviewState,
+  type GameId,
+  type SortCellViewDTO,
+  type SortPlayViewDTO,
+} from '../../application/dtos';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IGameAudioEventListener,
+  type IGameModeCatalog,
+  type IProgressRepository,
+  type ISortGamePlayOutputPort,
+  type ISortMoveActionsController,
+  type ISortSessionController,
+  type ISoundEffectPlayer,
+  type IUseCase,
+  type IVariantLevelSource,
+} from '../../application/ports';
+import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
+import {
+  ApplyMoveUseCase,
+  type ApplyMoveRequest,
+} from '../../application/use-cases/apply-move.use-case';
+import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
+import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
+import { UndoRedoUseCase } from '../../application/use-cases/undo-redo.use-case';
+import { GameEngine, type MoveOutcome } from '../../domain/engine';
+import { SeededRandom } from '../../domain/random/seeded-random';
+import { GameStatus } from '../../domain/rules/game-status';
+import { HexCoord } from '../../domain/topology/hex-coord';
+import type { HexDirection } from '../../domain/topology/hex-direction';
+import {
+  HEXA_SORT_CLEAR_THRESHOLD,
+  HEXA_SORT_LEVELS,
+  HexaSortVariantFactory,
+  findHexaSortLevel,
+  type ColorStack,
+  type HexaSortLevelConfig,
+  type SortMove,
+  type SortState,
+} from '../../domain/variants/hexa-sort';
+import {
+  playSortCascadeAnimation,
+  type CascadeAnimationFrame,
+} from './sort-cascade-animator';
+
+export interface SortLevelCompletedSummary {
+  readonly gameId: GameId;
+  readonly levelNumber: number;
+  readonly totalLevels: number;
+  readonly score: number;
+  readonly moves: number;
+  readonly goalsCompleted: number;
+  readonly goalTarget: number;
+  readonly won: boolean;
+  readonly finishedAtIso: string;
+}
+
+export interface HexaSortGameControllerConfig {
+  readonly output: ISortGamePlayOutputPort;
+  readonly catalog: IGameModeCatalog;
+  readonly levelSource?: IVariantLevelSource<HexaSortLevelConfig>;
+  readonly progressRepository?: IProgressRepository;
+  readonly audioListener?: IGameAudioEventListener;
+  readonly sfxPlayer?: ISoundEffectPlayer;
+  readonly animationStepDelayMs?: number;
+  readonly onExitHome: () => void;
+  readonly onLevelCompleted?: (summary: SortLevelCompletedSummary) => void;
+  readonly onLevelFailed?: (summary: SortLevelCompletedSummary) => void;
+}
+
+interface PreviewTarget {
+  readonly key: string;
+  readonly isValid: boolean;
+}
+
+const SORT_GAME_ID: GameId = 'sort';
+const DEFAULT_ANIMATION_STEP_DELAY_MS = 165;
+
+/**
+ * HexaSortGameController (Presentation/Application Adapter)
+ *
+ * Orchestrates a live Hexa Sort level session using the generic GameEngine,
+ * StartGameUseCase, ApplyMoveUseCase (wrapped in AudioFeedbackUseCaseDecorator),
+ * UndoRedoUseCase (single-move GoF Memento without redo), and RecordProgressUseCase.
+ */
+export class HexaSortGameController
+  implements ISortSessionController, ISortMoveActionsController
+{
+  private readonly output: ISortGamePlayOutputPort;
+  private readonly catalog: IGameModeCatalog;
+  private readonly levelSource?: IVariantLevelSource<HexaSortLevelConfig>;
+  private readonly progressRepository?: IProgressRepository;
+  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly audioListener?: IGameAudioEventListener;
+  private readonly sfxPlayer?: ISoundEffectPlayer;
+  private readonly animationStepDelayMs: number;
+  private readonly onExitHome: () => void;
+  private readonly onLevelCompleted?: (summary: SortLevelCompletedSummary) => void;
+  private readonly onLevelFailed?: (summary: SortLevelCompletedSummary) => void;
+
+  private engine?: GameEngine<
+    ColorStack,
+    SortMove<HexCoord>,
+    SortState<HexCoord, HexDirection>
+  >;
+  private applyMoveUseCase?: IUseCase<
+    ApplyMoveRequest<SortMove<HexCoord>>,
+    MoveOutcome<SortState<HexCoord, HexDirection>>
+  >;
+  private undoRedoUseCase?: UndoRedoUseCase<
+    ColorStack,
+    SortMove<HexCoord>,
+    SortState<HexCoord, HexDirection>
+  >;
+
+  private currentLevelNumber = 1;
+  private totalLevels = HEXA_SORT_LEVELS.length;
+  private bestScore = 0;
+  private isPaused = false;
+  private isAnimating = false;
+  private animationFrame: CascadeAnimationFrame | null = null;
+  private animationBaseGoals = 0;
+  private sessionGeneration = 0;
+  private preview: PreviewTarget | null = null;
+  private lastPointsEarned: number | null = null;
+  private outcomeNotified = false;
+
+  public constructor(config: HexaSortGameControllerConfig) {
+    this.output = config.output;
+    this.catalog = config.catalog;
+    this.levelSource = config.levelSource;
+    this.progressRepository = config.progressRepository;
+    this.recordProgressUseCase = config.progressRepository
+      ? new RecordProgressUseCase(config.progressRepository)
+      : undefined;
+    this.audioListener = config.audioListener;
+    this.sfxPlayer = config.sfxPlayer;
+    this.animationStepDelayMs =
+      config.animationStepDelayMs ?? DEFAULT_ANIMATION_STEP_DELAY_MS;
+    this.onExitHome = config.onExitHome;
+    this.onLevelCompleted = config.onLevelCompleted;
+    this.onLevelFailed = config.onLevelFailed;
+  }
+
+  public startLevel(levelNumber: number): void {
+    this.sessionGeneration += 1;
+    const generation = this.sessionGeneration;
+
+    if (!this.levelSource) {
+      this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
+      return;
+    }
+
+    const levelResult = this.levelSource.loadLevel(levelNumber);
+    const totalResult = this.levelSource.getTotalLevels();
+    const isAsync =
+      typeof (levelResult as Promise<HexaSortLevelConfig>)?.then === 'function' ||
+      typeof (totalResult as Promise<number>)?.then === 'function';
+
+    if (!isAsync) {
+      this.initializeSession(
+        levelResult as HexaSortLevelConfig,
+        totalResult as number,
+      );
+      return;
+    }
+
+    void Promise.all([Promise.resolve(levelResult), Promise.resolve(totalResult)]).then(
+      ([resolvedLevel, resolvedTotal]) => {
+        if (generation !== this.sessionGeneration) {
+          return;
+        }
+        this.initializeSession(resolvedLevel, resolvedTotal);
+      },
+      () => {
+        if (generation !== this.sessionGeneration) {
+          return;
+        }
+        this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
+      },
+    );
+  }
+
+  private initializeSession(level: HexaSortLevelConfig, totalLevels: number): void {
+    this.currentLevelNumber = level.levelNumber;
+    this.totalLevels = Math.max(1, totalLevels);
+    this.isPaused = false;
+    this.isAnimating = false;
+    this.animationFrame = null;
+    this.preview = null;
+    this.lastPointsEarned = null;
+    this.outcomeNotified = false;
+
+    const factory = new HexaSortVariantFactory({ level });
+    const random = new SeededRandom(level.seed);
+    const pieceSource = factory.createPieceSource(random);
+    const rules = factory.createRules(random, pieceSource);
+    const scoring = factory.createScoringPolicy();
+
+    const engine = new GameEngine<
+      ColorStack,
+      SortMove<HexCoord>,
+      SortState<HexCoord, HexDirection>
+    >({
+      rules,
+      scoring,
+      random,
+      undoLimit: factory.createUndoLimit(),
+    });
+
+    const startUseCase = new StartGameUseCase(engine);
+    void startUseCase.execute({ initialState: factory.createInitialState(pieceSource) });
+
+    const baseApplyMove = new ApplyMoveUseCase(engine);
+    this.applyMoveUseCase = this.audioListener
+      ? new AudioFeedbackUseCaseDecorator({
+          inner: baseApplyMove,
+          audioListener: this.audioListener,
+        })
+      : baseApplyMove;
+    this.undoRedoUseCase = new UndoRedoUseCase(engine);
+    this.engine = engine;
+
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
+    void this.hydrateBestScore();
+    this.publishView();
+  }
+
+  public previewCell(q: number, r: number): void {
+    if (!this.engine || this.isPaused || this.isAnimating) {
+      return;
+    }
+    const state = this.engine.getState();
+    if (state.status !== GameStatus.PLAYING) {
+      return;
+    }
+    const coord = new HexCoord(q, r);
+    if (!state.board.hasCell(coord)) {
+      this.clearPreview();
+      return;
+    }
+    const isValid = state.board.isEmpty(coord);
+    if (this.preview && this.preview.key === coord.key && this.preview.isValid === isValid) {
+      return;
+    }
+    this.preview = { key: coord.key, isValid };
+    this.publishView();
+  }
+
+  public clearPreview(): void {
+    if (!this.preview) {
+      return;
+    }
+    this.preview = null;
+    this.publishView();
+  }
+
+  public async placeAt(q: number, r: number): Promise<boolean> {
+    if (!this.canExecuteMove()) {
+      return false;
+    }
+
+    const beforeState = this.engine!.getState();
+    const coord = new HexCoord(q, r);
+    const generation = this.sessionGeneration;
+    const outcome = await this.applyMoveUseCase!.execute({ move: { target: coord } });
+
+    this.preview = null;
+    if (!outcome.success) {
+      this.publishView();
+      return false;
+    }
+
+    this.recordTurnScore(outcome);
+    const completed = await this.runCascadeAnimation(beforeState, coord, outcome, generation);
+    if (!completed) {
+      return true;
+    }
+
+    this.publishView();
+    await this.notifyOutcomeIfTerminal(outcome.state);
+    return true;
+  }
+
+  private canExecuteMove(): boolean {
+    return Boolean(this.engine && this.applyMoveUseCase && !this.isPaused && !this.isAnimating);
+  }
+
+  private recordTurnScore(outcome: MoveOutcome<SortState<HexCoord, HexDirection>>): void {
+    this.lastPointsEarned = outcome.scoreResult?.pointsEarned ?? null;
+    if (outcome.state.score > this.bestScore) {
+      this.bestScore = outcome.state.score;
+    }
+  }
+
+  private async runCascadeAnimation(
+    beforeState: SortState<HexCoord, HexDirection>,
+    coord: HexCoord,
+    outcome: MoveOutcome<SortState<HexCoord, HexDirection>>,
+    generation: number,
+  ): Promise<boolean> {
+    if (this.animationStepDelayMs <= 0) {
+      return true;
+    }
+    this.isAnimating = true;
+    this.animationBaseGoals = beforeState.goalsCompleted;
+    await playSortCascadeAnimation({
+      beforeBoard: beforeState.board,
+      placedCoord: coord,
+      placedTiles: beforeState.currentStack.tiles,
+      events: outcome.events,
+      moveNumber: outcome.state.moveCount,
+      stepDelayMs: this.animationStepDelayMs,
+      isCancelled: () => this.sessionGeneration !== generation,
+      onFrame: (frame) => {
+        this.animationFrame = frame;
+        this.publishView();
+      },
+    });
+    if (this.sessionGeneration !== generation) {
+      return false;
+    }
+    this.isAnimating = false;
+    this.animationFrame = null;
+    return true;
+  }
+
+  public async undo(): Promise<boolean> {
+    if (!this.undoRedoUseCase || !this.engine || this.isPaused || this.isAnimating) {
+      return false;
+    }
+    const response = await this.undoRedoUseCase.execute({
+      direction: HistoryDirection.UNDO,
+    });
+    if (!response.outcome.success) {
+      return false;
+    }
+    this.preview = null;
+    this.lastPointsEarned = null;
+    this.outcomeNotified = false;
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UNDO);
+    this.publishView();
+    return true;
+  }
+
+  public togglePause(): void {
+    this.isPaused = !this.isPaused;
+    this.preview = null;
+    this.publishView();
+  }
+
+  public restartLevel(): void {
+    this.startLevel(this.currentLevelNumber);
+  }
+
+  public nextLevel(): void {
+    const next = Math.min(HEXA_SORT_LEVELS.length, this.currentLevelNumber + 1);
+    this.startLevel(next);
+  }
+
+  public exitToHome(): void {
+    this.sessionGeneration += 1;
+    this.isPaused = false;
+    this.isAnimating = false;
+    this.animationFrame = null;
+    this.preview = null;
+    this.onExitHome();
+  }
+
+  private async notifyOutcomeIfTerminal(
+    state: SortState<HexCoord, HexDirection>,
+  ): Promise<void> {
+    if (this.outcomeNotified) {
+      return;
+    }
+    if (state.status === GameStatus.WON) {
+      this.outcomeNotified = true;
+      await this.persistLevelWin(state);
+      this.onLevelCompleted?.(this.buildSummary(state, true));
+      return;
+    }
+    if (state.status === GameStatus.LOST) {
+      this.outcomeNotified = true;
+      this.onLevelFailed?.(this.buildSummary(state, false));
+    }
+  }
+
+  private async hydrateBestScore(): Promise<void> {
+    if (!this.progressRepository) {
+      return;
+    }
+    try {
+      const progress = await this.progressRepository.findByVariant(SORT_GAME_ID);
+      if (progress && progress.bestScore > this.bestScore) {
+        this.bestScore = progress.bestScore;
+        this.publishView();
+      }
+    } catch {
+      // Offline / guest safe: keep local best score
+    }
+  }
+
+  private async persistLevelWin(state: SortState<HexCoord, HexDirection>): Promise<void> {
+    if (!this.recordProgressUseCase) {
+      return;
+    }
+    try {
+      await this.recordProgressUseCase.execute({
+        variantId: SORT_GAME_ID,
+        status: state.status,
+        score: state.score,
+        level: this.currentLevelNumber,
+      });
+    } catch {
+      // Progress save failure must not block victory presentation
+    }
+  }
+
+  private buildSummary(
+    state: SortState<HexCoord, HexDirection>,
+    won: boolean,
+  ): SortLevelCompletedSummary {
+    return {
+      gameId: SORT_GAME_ID,
+      levelNumber: state.levelNumber,
+      totalLevels: this.totalLevels,
+      score: state.score,
+      moves: state.moveCount,
+      goalsCompleted: state.goalsCompleted,
+      goalTarget: state.goalTarget,
+      won,
+      finishedAtIso: new Date().toISOString(),
+    };
+  }
+
+  private buildCellViews(
+    state: SortState<HexCoord, HexDirection>,
+    frame: CascadeAnimationFrame | null,
+  ): SortCellViewDTO[] {
+    const clearedKeys = frame
+      ? frame.clearedKeys
+      : new Set(state.clearedStackCoords.map((c) => c.key));
+
+    return state.board.shape.allCoords().map((coord) => {
+      const tiles = frame
+        ? (frame.tilesByKey.get(coord.key) ?? [])
+        : [...(state.board.getCell(coord)?.tiles ?? [])];
+      const previewState = this.resolveCellPreview(coord.key, frame !== null);
+      return {
+        key: coord.key,
+        q: coord.q,
+        r: coord.r,
+        tiles,
+        previewState,
+        justCleared: clearedKeys.has(coord.key),
+      };
+    });
+  }
+
+  private resolveCellPreview(coordKey: string, animating: boolean): CellPreviewState {
+    if (animating || !this.preview || this.preview.key !== coordKey) {
+      return 'NONE';
+    }
+    return this.preview.isValid ? 'VALID' : 'INVALID';
+  }
+
+  private resolveModeMeta(): { readonly titleKey: string; readonly accentColor: string } {
+    const descriptor = this.catalog.findById(SORT_GAME_ID);
+    return {
+      titleKey: descriptor ? descriptor.nameKey : 'game.sort.name',
+      accentColor: descriptor ? descriptor.accentColor : 'emerald',
+    };
+  }
+
+  private resolveDisplayedGoals(
+    state: SortState<HexCoord, HexDirection>,
+    frame: CascadeAnimationFrame | null,
+  ): number {
+    return frame ? this.animationBaseGoals + frame.goalsDelta : state.goalsCompleted;
+  }
+
+  private publishView(): void {
+    if (!this.engine) {
+      return;
+    }
+    const state = this.engine.getState();
+    const meta = this.resolveModeMeta();
+    const frame = this.animationFrame;
+    const settled = !this.isAnimating;
+
+    const view: SortPlayViewDTO = {
+      gameId: SORT_GAME_ID,
+      titleKey: meta.titleKey,
+      accentColor: meta.accentColor,
+      levelNumber: state.levelNumber,
+      totalLevels: this.totalLevels,
+      goalsCompleted: this.resolveDisplayedGoals(state, frame),
+      goalTarget: state.goalTarget,
+      clearThreshold: HEXA_SORT_CLEAR_THRESHOLD,
+      score: state.score,
+      bestScore: Math.max(this.bestScore, state.score),
+      moveCount: state.moveCount,
+      isPaused: this.isPaused,
+      isWon: settled && state.status === GameStatus.WON,
+      isLost: settled && state.status === GameStatus.LOST,
+      canUndo: settled && this.engine.canUndo(),
+      isAnimating: this.isAnimating,
+      cells: this.buildCellViews(state, frame),
+      nextStack: {
+        tiles: [...state.currentStack.tiles],
+        topColor: state.currentStack.topColor() ?? null,
+        height: state.currentStack.height,
+      },
+      activePlacement: frame ? frame.activePlacement : null,
+      activeTransfer: frame ? frame.activeTransfer : null,
+      activeClear: frame ? frame.activeClear : null,
+      lastPointsEarned: this.lastPointsEarned,
+      lastStacksCleared: state.lastStacksCleared,
+      lastCascadeDepth: state.lastCascadeDepth,
+    };
+
+    this.output.present(view);
+  }
+}

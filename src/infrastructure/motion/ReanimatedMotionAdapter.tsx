@@ -335,6 +335,195 @@ export function AnimatedDragGhost({
   );
 }
 
+export interface AnimatedArcFlightProps {
+  readonly triggerKey: string;
+  readonly startX: number;
+  readonly startY: number;
+  readonly endX: number;
+  readonly endY: number;
+  readonly arcHeight: number;
+  readonly durationMs: number;
+  readonly reduceMotion?: boolean;
+  readonly accessibilityLabel?: string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}
+
+export function AnimatedArcFlight({
+  triggerKey,
+  startX,
+  startY,
+  endX,
+  endY,
+  arcHeight,
+  durationMs,
+  reduceMotion = false,
+  accessibilityLabel,
+  style,
+  children,
+}: AnimatedArcFlightProps) {
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.set(1);
+      return;
+    }
+    progress.set(0);
+    progress.set(
+      withTiming(1, {
+        duration: durationMs,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  }, [triggerKey, durationMs, progress, reduceMotion]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const t = progress.value;
+    const arc = Math.sin(t * Math.PI) * arcHeight;
+    const liftScale = 1 + Math.sin(t * Math.PI) * 0.14;
+    const x = startX + (endX - startX) * t;
+    const y = startY + (endY - startY) * t - arc;
+    return {
+      transform: [{ translateX: x }, { translateY: y }, { scale: liftScale }],
+    };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLabel={accessibilityLabel}
+      style={[style, animatedStyle]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+export interface AnimatedClearPopProps {
+  readonly triggerKey: string;
+  readonly originX: number;
+  readonly originY: number;
+  readonly liftDistance: number;
+  readonly durationMs: number;
+  readonly reduceMotion?: boolean;
+  readonly accessibilityLabel?: string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}
+
+export function AnimatedClearPop({
+  triggerKey,
+  originX,
+  originY,
+  liftDistance,
+  durationMs,
+  reduceMotion = false,
+  accessibilityLabel,
+  style,
+  children,
+}: AnimatedClearPopProps) {
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.set(1);
+      return;
+    }
+    progress.set(0);
+    progress.set(
+      withTiming(1, {
+        duration: durationMs,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  }, [triggerKey, durationMs, progress, reduceMotion]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const t = progress.value;
+    // Brief pop-up swell in first 25%, then shrink and float gently while fading out
+    const scale = t < 0.25 ? 1 + (t / 0.25) * 0.14 : 1.14 - ((t - 0.25) / 0.75) * 0.56;
+    const opacity = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.8);
+    const y = originY - liftDistance * t;
+    return {
+      opacity,
+      transform: [{ translateX: originX }, { translateY: y }, { scale }],
+    };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLabel={accessibilityLabel}
+      style={[style, animatedStyle]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+export interface AnimatedDropInProps {
+  readonly triggerKey: string;
+  readonly originX: number;
+  readonly originY: number;
+  readonly dropHeight: number;
+  readonly durationMs: number;
+  readonly reduceMotion?: boolean;
+  readonly accessibilityLabel?: string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}
+
+export function AnimatedDropIn({
+  triggerKey,
+  originX,
+  originY,
+  dropHeight,
+  durationMs,
+  reduceMotion = false,
+  accessibilityLabel,
+  style,
+  children,
+}: AnimatedDropInProps) {
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.set(1);
+      return;
+    }
+    progress.set(0);
+    progress.set(
+      withTiming(1, {
+        duration: durationMs,
+        easing: Easing.out(Easing.back(1.4)),
+      }),
+    );
+  }, [triggerKey, durationMs, progress, reduceMotion]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const t = progress.value;
+    const clamped = Math.min(1, Math.max(0, t));
+    const y = originY - dropHeight * (1 - clamped);
+    const scale = 1.14 - 0.14 * t;
+    const opacity = 0.65 + 0.35 * clamped;
+    return {
+      opacity,
+      transform: [{ translateX: originX }, { translateY: y }, { scale }],
+    };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLabel={accessibilityLabel}
+      style={[style, animatedStyle]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 /**
  * Concrete motion adapter backed by react-native-reanimated and react-native-gesture-handler.
  * Isolated to this module so all other files remain decoupled from third-party animation APIs.

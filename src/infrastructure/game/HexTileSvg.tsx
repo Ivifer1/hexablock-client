@@ -1,0 +1,256 @@
+import { G, Polygon, Text as SvgText } from 'react-native-svg';
+import { blendHex, MODE_PALETTE, type Theme } from '../theme';
+
+/**
+ * Standardized game-tile color palette shared across all HexaBlock variants
+ * (Hexa Lines, Hexa Sort, Hexa Fit, Hexa Merge). Uses rich, balanced tones
+ * rather than neon UI accent colors so tiles remain comfortable and high-contrast
+ * with white overlays in both Light and Dark modes.
+ */
+export const CELL_COLOR_PALETTE: Readonly<Record<string, string>> = {
+  cyan: MODE_PALETTE.cyan,
+  amber: MODE_PALETTE.amber,
+  emerald: MODE_PALETTE.emerald,
+  violet: MODE_PALETTE.violet,
+  rose: '#BE123C',
+  blue: '#2563EB',
+};
+
+export function resolvePieceColor(colorKey: string, theme: Theme): string {
+  if (Object.prototype.hasOwnProperty.call(CELL_COLOR_PALETTE, colorKey)) {
+    return CELL_COLOR_PALETTE[colorKey];
+  }
+  if (Object.prototype.hasOwnProperty.call(theme.modeAccents, colorKey)) {
+    return theme.modeAccents[colorKey];
+  }
+  return theme.primary;
+}
+
+export function resolvePieceBorderColor(fillHex: string, isDark: boolean): string {
+  return blendHex(fillHex, '#000000', isDark ? 0.3 : 0.24);
+}
+
+const SQRT3 = Math.sqrt(3);
+
+export function axialToPixel(q: number, r: number, size: number): { x: number; y: number } {
+  return {
+    x: size * SQRT3 * (q + r / 2),
+    y: size * 1.5 * r,
+  };
+}
+
+export function pixelToAxial(x: number, y: number, size: number): { q: number; r: number } {
+  const fq = ((SQRT3 / 3) * x - (1 / 3) * y) / size;
+  const fr = ((2 / 3) * y) / size;
+  const fs = -fq - fr;
+
+  let rq = Math.round(fq);
+  let rr = Math.round(fr);
+  const rs = Math.round(fs);
+
+  const qDiff = Math.abs(rq - fq);
+  const rDiff = Math.abs(rr - fr);
+  const sDiff = Math.abs(rs - fs);
+
+  if (qDiff > rDiff && qDiff > sDiff) {
+    rq = -rr - rs;
+  } else if (rDiff > sDiff) {
+    rr = -rq - rs;
+  }
+
+  return { q: rq === 0 ? 0 : rq, r: rr === 0 ? 0 : rr };
+}
+
+export function hexPolygonPoints(cx: number, cy: number, radius: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const angle = ((60 * i - 30) * Math.PI) / 180;
+    const x = cx + radius * Math.cos(angle);
+    const y = cy + radius * Math.sin(angle);
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+export interface HexEmptyCellSvgProps {
+  readonly cx: number;
+  readonly cy: number;
+  readonly radius: number;
+  readonly theme: Theme;
+  readonly isDark: boolean;
+  readonly onPress?: () => void;
+}
+
+/**
+ * Decoupled visual primitive for an empty hexagonal board slot.
+ * Shared across all hex-grid variants (Hexa Lines, Hexa Sort, etc.).
+ */
+export function HexEmptyCellSvg({
+  cx,
+  cy,
+  radius,
+  theme,
+  isDark,
+  onPress,
+}: HexEmptyCellSvgProps) {
+  const emptyStroke = blendHex(
+    theme.borderDefault,
+    theme.borderStrong,
+    isDark ? 0.25 : 0.35,
+  );
+  return (
+    <Polygon
+      points={hexPolygonPoints(cx, cy, radius)}
+      fill={theme.surfaceSubdued}
+      stroke={emptyStroke}
+      strokeWidth={1.5}
+      onPress={onPress}
+    />
+  );
+}
+
+export interface HexFilledTileSvgProps {
+  readonly cx: number;
+  readonly cy: number;
+  readonly radius: number;
+  readonly colorKey: string;
+  readonly theme: Theme;
+  readonly isDark: boolean;
+  readonly isFlashing?: boolean;
+  readonly onPress?: () => void;
+}
+
+/**
+ * Decoupled visual primitive for a single coloured hexagonal tile.
+ * Owns the canonical fill, border darkening, stroke width, and clear-flash style.
+ */
+export function HexFilledTileSvg({
+  cx,
+  cy,
+  radius,
+  colorKey,
+  theme,
+  isDark,
+  isFlashing = false,
+  onPress,
+}: HexFilledTileSvgProps) {
+  const baseFill = resolvePieceColor(colorKey, theme);
+  const fill = isFlashing ? theme.warning : baseFill;
+  const stroke = resolvePieceBorderColor(fill, isDark);
+
+  return (
+    <Polygon
+      points={hexPolygonPoints(cx, cy, radius)}
+      fill={fill}
+      fillOpacity={isFlashing ? 0.85 : 1}
+      stroke={stroke}
+      strokeWidth={isFlashing ? 2.4 : 1.8}
+      onPress={onPress}
+    />
+  );
+}
+
+export interface HexPreviewTileSvgProps {
+  readonly cx: number;
+  readonly cy: number;
+  readonly radius: number;
+  readonly isValid: boolean;
+  readonly theme: Theme;
+}
+
+/**
+ * Decoupled visual primitive for valid/invalid placement preview highlights.
+ */
+export function HexPreviewTileSvg({
+  cx,
+  cy,
+  radius,
+  isValid,
+  theme,
+}: HexPreviewTileSvgProps) {
+  const color = isValid ? theme.success : theme.danger;
+  return (
+    <Polygon
+      points={hexPolygonPoints(cx, cy, radius)}
+      fill={color}
+      fillOpacity={0.58}
+      stroke={color}
+      strokeWidth={2.8}
+    />
+  );
+}
+
+export interface HexTileStackSvgProps {
+  readonly cx: number;
+  readonly baseCy: number;
+  readonly radius: number;
+  readonly tiles: readonly string[];
+  readonly layerStepY: number;
+  readonly maxVisibleLayers?: number;
+  readonly badgeText?: string;
+  readonly theme: Theme;
+  readonly isDark: boolean;
+  readonly isFlashing?: boolean;
+  readonly onPress?: () => void;
+}
+
+/**
+ * Renders a vertical stack by composing the exact same HexFilledTileSvg
+ * primitive from bottom to top, guaranteeing 100% visual consistency with
+ * single-tile variants like Hexa Lines.
+ */
+export function HexTileStackSvg({
+  cx,
+  baseCy,
+  radius,
+  tiles,
+  layerStepY,
+  maxVisibleLayers = 12,
+  badgeText,
+  theme,
+  isDark,
+  isFlashing = false,
+  onPress,
+}: HexTileStackSvgProps) {
+  if (tiles.length === 0) {
+    return null;
+  }
+
+  const visibleTiles =
+    tiles.length > maxVisibleLayers
+      ? tiles.slice(tiles.length - maxVisibleLayers)
+      : tiles;
+  const topCy = baseCy - (visibleTiles.length - 1) * layerStepY;
+  const badgeFontSize = Math.max(14, Math.round(radius * 0.64));
+  const badgeOffsetY = Math.round(badgeFontSize * 0.36);
+
+  return (
+    <G onPress={onPress}>
+      {visibleTiles.map((colorKey, layerIdx) => (
+        <HexFilledTileSvg
+          key={`stack-layer-${layerIdx}`}
+          cx={cx}
+          cy={baseCy - layerIdx * layerStepY}
+          radius={radius}
+          colorKey={colorKey}
+          theme={theme}
+          isDark={isDark}
+          isFlashing={isFlashing}
+        />
+      ))}
+      {badgeText ? (
+        <SvgText
+          x={cx}
+          y={topCy + badgeOffsetY}
+          textAnchor="middle"
+          fontSize={badgeFontSize}
+          fontWeight="800"
+          fontFamily="sans-serif"
+          fill="#FFFFFF"
+        >
+          {badgeText}
+        </SvgText>
+      ) : null}
+    </G>
+  );
+}
