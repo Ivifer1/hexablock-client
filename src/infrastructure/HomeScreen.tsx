@@ -92,6 +92,10 @@ export function HomeScreen({
   );
 
   const handleSelectMode = (mode: HomeModeDTO) => {
+    if (mode.id === selectedId) {
+      controller.play(mode.id);
+      return;
+    }
     controller.selectMode(mode.id);
   };
 

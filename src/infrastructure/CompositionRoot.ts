@@ -340,6 +340,7 @@ export class CompositionRoot {
   private readonly authState: AuthStateHolder;
   private readonly levelSelectionState: LevelSelectionStateHolder;
   private readonly sessionBestScores = new Map<GameId, number>();
+  private readonly sessionCompletedLevels = new Map<GameId, number>();
   private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
   private readonly progressRepository?: HttpProgressRepository;
   private readonly pauseState: PauseStateHolder;
@@ -392,7 +393,15 @@ export class CompositionRoot {
     this.defeatOutput = new DefeatOutputStore();
     this.pauseOutput = new PauseOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
-    this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
+    this.progressProvider =
+      options.progressProvider ??
+      new DefaultHomeProgressProvider({
+        levels: (descriptor) => ({
+          kind: 'LEVELS',
+          completed: this.sessionCompletedLevels.get(descriptor.id) ?? 0,
+          total: descriptor.totalLevels ?? 0,
+        }),
+      });
     const defaultSessionReader = new InMemoryHomeSessionReader();
     const tokenStore = new InMemoryTokenStore();
     const resolvedApiBaseUrl = (
@@ -684,6 +693,10 @@ export class CompositionRoot {
         if (summary.score > prev) {
           this.sessionBestScores.set(summary.gameId, summary.score);
         }
+        const prevCompleted = this.sessionCompletedLevels.get(summary.gameId) ?? 0;
+        if (summary.levelNumber > prevCompleted) {
+          this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
+        }
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(
           summary.gameId,
@@ -729,6 +742,41 @@ export class CompositionRoot {
       state,
       isPointsAvailable,
     });
+    if (state === 'NORMAL') {
+      void this.hydrateHomeProgress(isPointsAvailable);
+    }
+  }
+
+  private async hydrateHomeProgress(isPointsAvailable: boolean): Promise<void> {
+    if (!this.progressRepository || !this.sessionReader.getSnapshot().isAuthenticated) {
+      return;
+    }
+    const levelModes = this.modeRegistry
+      .findAll()
+      .filter((mode) => mode.entryKind === 'LEVELS');
+    let changed = false;
+    await Promise.all(
+      levelModes.map(async (mode) => {
+        try {
+          const remote = await this.progressRepository?.findByVariant(mode.id);
+          if (!remote) return;
+          const prev = this.sessionCompletedLevels.get(mode.id) ?? 0;
+          if (remote.completedCount !== prev) {
+            this.sessionCompletedLevels.set(mode.id, remote.completedCount);
+            changed = true;
+          }
+        } catch {
+          // Keep current local count when offline.
+        }
+      }),
+    );
+    if (changed) {
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state: 'NORMAL',
+        isPointsAvailable,
+      });
+    }
   }
 
   public initializeSettings(origin: SettingsEntryOrigin = 'HOME'): void {
