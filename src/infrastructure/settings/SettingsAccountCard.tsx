@@ -9,7 +9,7 @@ import {
   withAlpha,
   type Theme,
 } from '../theme';
-import { AppButton } from '../ui';
+import { AppButton, UserAvatar } from '../ui';
 import { SessionActionIcon } from '../ui-icons/MenuIcons';
 import { LogoutIcon } from '../ui-icons/SettingsIcons';
 
@@ -17,6 +17,7 @@ export interface SettingsAccountCardProps {
   readonly eyebrowLabel: string;
   readonly session: SettingsSessionDTO;
   readonly authenticatedTitle: string;
+  readonly guestLabel?: string;
   readonly signInLabel: string;
   readonly logoutLabel: string;
   readonly theme: Theme;
@@ -29,6 +30,7 @@ export function SettingsAccountCard({
   eyebrowLabel,
   session,
   authenticatedTitle,
+  guestLabel = 'Invitado',
   signInLabel,
   logoutLabel,
   theme,
@@ -36,7 +38,7 @@ export function SettingsAccountCard({
   onPressSignIn,
   onPressLogout,
 }: SettingsAccountCardProps) {
-  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View testID="settings-account-card" style={styles.card}>
@@ -45,10 +47,13 @@ export function SettingsAccountCard({
       {session.isAuthenticated ? (
         <View style={styles.authenticatedContent}>
           <View style={styles.profileRow}>
-            <View testID="settings-account-avatar-icon" style={styles.avatar}>
-              <SessionActionIcon hasSession color={theme.primary} size={20} />
-              <View style={styles.activeDot} />
-            </View>
+            <UserAvatar
+              testID="settings-account-avatar-icon"
+              isAuthenticated
+              displayName={session.displayName ?? authenticatedTitle}
+              theme={theme}
+              isDark={isDark}
+            />
             <View style={styles.profileInfo}>
               <Text style={styles.profileTitle} numberOfLines={1}>
                 {authenticatedTitle}
@@ -76,26 +81,42 @@ export function SettingsAccountCard({
           </Pressable>
         </View>
       ) : (
-        <AppButton
-          testID="settings-signin-button"
-          label={signInLabel}
-          onPress={onPressSignIn}
-          theme={theme}
-          isDark={isDark}
-          variant="primary"
-          size="m"
-          shape="pill"
-          fullWidth
-          leftIcon={({ color, size }) => (
-            <SessionActionIcon hasSession={false} color={color} size={size} />
-          )}
-        />
+        <View style={styles.authenticatedContent}>
+          <View style={styles.profileRow}>
+            <UserAvatar
+              testID="settings-account-avatar-icon"
+              isAuthenticated={false}
+              theme={theme}
+              isDark={isDark}
+            />
+            <View style={styles.profileInfo}>
+              <Text style={styles.profileTitle} numberOfLines={1}>
+                {guestLabel}
+              </Text>
+            </View>
+          </View>
+
+          <AppButton
+            testID="settings-signin-button"
+            label={signInLabel}
+            onPress={onPressSignIn}
+            theme={theme}
+            isDark={isDark}
+            variant="primary"
+            size="m"
+            shape="pill"
+            fullWidth
+            leftIcon={({ color, size }) => (
+              <SessionActionIcon hasSession={false} color={color} size={size} />
+            )}
+          />
+        </View>
       )}
     </View>
   );
 }
 
-function createStyles(theme: Theme, isDark: boolean) {
+function createStyles(theme: Theme) {
   return StyleSheet.create({
     card: {
       backgroundColor: theme.surface,
@@ -121,28 +142,6 @@ function createStyles(theme: Theme, isDark: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.s3,
-    },
-    avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: RADIUS.full,
-      backgroundColor: withAlpha(theme.primary, isDark ? '24' : '14'),
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: withAlpha(theme.primary, '35'),
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    },
-    activeDot: {
-      position: 'absolute',
-      bottom: -1,
-      right: -1,
-      width: 11,
-      height: 11,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.success,
-      borderWidth: BORDER_WIDTH.thick,
-      borderColor: theme.surface,
     },
     profileInfo: {
       flex: 1,

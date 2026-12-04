@@ -511,6 +511,7 @@ export default function App() {
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}
+          modeIconResolver={compositionRoot.modeIconResolver}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}
