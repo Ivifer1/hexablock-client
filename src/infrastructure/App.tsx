@@ -22,6 +22,7 @@ import type {
   PauseViewDTO,
   SettingsEntryOrigin,
   SettingsViewDTO,
+  SortPlayViewDTO,
   VictoryViewDTO,
 } from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
@@ -29,6 +30,7 @@ import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
+import { HexaSortPlayScreen } from './HexaSortPlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
 import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
@@ -53,6 +55,7 @@ type ActiveScreen =
   | 'VICTORY'
   | 'DEFEAT'
   | 'GAME'
+  | 'SORT_GAME'
   | 'POINTS';
 
 interface TempMatchContext {
@@ -63,8 +66,8 @@ interface TempMatchContext {
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
-  pauseOrigin: 'GAME' | 'TEMP_MATCH';
-  defeatOrigin: 'GAME' | 'TEMP_MATCH';
+  pauseOrigin: 'GAME' | 'SORT_GAME' | 'TEMP_MATCH';
+  defeatOrigin: 'GAME' | 'SORT_GAME' | 'TEMP_MATCH';
   onOpenSettings: (origin?: SettingsEntryOrigin) => void;
   onReturnFromSettings: () => void;
   onOpenAuth: (origin: AuthEntryOrigin) => void;
@@ -77,6 +80,9 @@ const navigationHandlers: {
   onAdvanceTempLevel: (gameId: GameId) => void;
   onReplayTempMatch: (gameId: GameId) => void;
   onOpenGame: (gameId: GameId) => void;
+  onOpenSortLevel: (levelNumber: LevelNumber) => void;
+  onRestartSortLevel: () => void;
+  onNextSortLevel: () => void;
   onRestartGame: () => void;
   onOpenPoints: () => void;
   onGoBackHome: () => void;
@@ -92,6 +98,9 @@ const navigationHandlers: {
   onAdvanceTempLevel: () => undefined,
   onReplayTempMatch: () => undefined,
   onOpenGame: () => undefined,
+  onOpenSortLevel: () => undefined,
+  onRestartSortLevel: () => undefined,
+  onNextSortLevel: () => undefined,
   onRestartGame: () => undefined,
   onOpenPoints: () => undefined,
   onGoBackHome: () => undefined,
@@ -148,6 +157,10 @@ const authNavigator: IAuthNavigationPort = {
 
 const levelSelectionNavigator: ILevelSelectionNavigationPort = {
   openLevel: (gameId, levelNumber) => {
+    if (gameId === 'sort') {
+      navigationHandlers.onOpenSortLevel(levelNumber);
+      return;
+    }
     navigationHandlers.onOpenTempMatch(gameId, levelNumber, 'LEVELS');
   },
   goBack: () => {
@@ -157,9 +170,17 @@ const levelSelectionNavigator: ILevelSelectionNavigationPort = {
 
 const victoryNavigator: IVictoryNavigationPort = {
   nextLevel: (gameId) => {
+    if (gameId === 'sort') {
+      navigationHandlers.onNextSortLevel();
+      return;
+    }
     navigationHandlers.onAdvanceTempLevel(gameId);
   },
   replayLevel: (gameId) => {
+    if (gameId === 'sort') {
+      navigationHandlers.onRestartSortLevel();
+      return;
+    }
     navigationHandlers.onReplayTempMatch(gameId);
   },
   newGame: (gameId) => {
@@ -182,6 +203,10 @@ const defeatNavigator: IDefeatNavigationPort = {
       navigationHandlers.onOpenGame(gameId);
       return;
     }
+    if (navigationHandlers.defeatOrigin === 'SORT_GAME') {
+      navigationHandlers.onRestartSortLevel();
+      return;
+    }
     navigationHandlers.onReplayTempMatch(gameId);
   },
   goToLevels: (gameId) => {
@@ -197,6 +222,10 @@ const pauseNavigator: IPauseNavigationPort = {
   restart: (gameId) => {
     if (navigationHandlers.pauseOrigin === 'GAME') {
       navigationHandlers.onRestartGame();
+      return;
+    }
+    if (navigationHandlers.pauseOrigin === 'SORT_GAME') {
+      navigationHandlers.onRestartSortLevel();
       return;
     }
     navigationHandlers.onReplayTempMatch(gameId);
@@ -259,6 +288,9 @@ export default function App() {
   const [gamePlayView, setGamePlayView] = useState<GamePlayViewDTO | null>(
     () => compositionRoot.gamePlayOutput.current ?? null,
   );
+  const [sortPlayView, setSortPlayView] = useState<SortPlayViewDTO | null>(
+    () => compositionRoot.sortPlayOutput.current ?? null,
+  );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
@@ -318,6 +350,24 @@ export default function App() {
       compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
       setActiveScreen('GAME');
     };
+    navigationHandlers.onOpenSortLevel = (levelNumber) => {
+      navigationHandlers.pauseOrigin = 'SORT_GAME';
+      navigationHandlers.defeatOrigin = 'SORT_GAME';
+      compositionRoot.initializeSortLevel(levelNumber);
+      setActiveScreen('SORT_GAME');
+    };
+    navigationHandlers.onRestartSortLevel = () => {
+      navigationHandlers.pauseOrigin = 'SORT_GAME';
+      navigationHandlers.defeatOrigin = 'SORT_GAME';
+      compositionRoot.sortSessionController.restartLevel();
+      setActiveScreen('SORT_GAME');
+    };
+    navigationHandlers.onNextSortLevel = () => {
+      navigationHandlers.pauseOrigin = 'SORT_GAME';
+      navigationHandlers.defeatOrigin = 'SORT_GAME';
+      compositionRoot.sortSessionController.nextLevel();
+      setActiveScreen('SORT_GAME');
+    };
     navigationHandlers.onRestartGame = () => {
       void compositionRoot.gamePlayController.restart();
       setActiveScreen('GAME');
@@ -346,6 +396,17 @@ export default function App() {
         setActiveScreen('DEFEAT');
       }
     });
+    const unsubscribeSortGame = compositionRoot.sortPlayOutput.subscribe((nextView) => {
+      setSortPlayView(nextView);
+      if (nextView.isWon) {
+        compositionRoot.presentSortVictory(nextView);
+        setActiveScreen('VICTORY');
+      } else if (nextView.isLost) {
+        navigationHandlers.defeatOrigin = 'SORT_GAME';
+        compositionRoot.presentSortDefeat(nextView);
+        setActiveScreen('DEFEAT');
+      }
+    });
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
     return () => {
       clearTimeout(bootTimer);
@@ -356,6 +417,7 @@ export default function App() {
       unsubscribeVictory();
       unsubscribeDefeat();
       unsubscribeGame();
+      unsubscribeSortGame();
       unsubscribePause();
     };
   }, []);
@@ -383,6 +445,37 @@ export default function App() {
       );
     }
 
+    if (activeScreen === 'SORT_GAME' && sortPlayView) {
+      return (
+        <>
+          <HexaSortPlayScreen
+            view={sortPlayView}
+            sessionController={compositionRoot.sortSessionController}
+            moveActions={compositionRoot.sortMoveActions}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => navigationHandlers.onOpenLevels(sortPlayView.gameId)}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'SORT_GAME';
+              compositionRoot.pauseController.open(
+                sortPlayView.gameId,
+                sortPlayView.levelNumber,
+              );
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
+      );
+    }
+
     if (activeScreen === 'GAME' && gamePlayView) {
       return (
         <>
@@ -393,6 +486,7 @@ export default function App() {
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
             locale={locale}
+            onBack={() => navigationHandlers.onGoBackHome()}
             onPause={() => {
               navigationHandlers.pauseOrigin = 'GAME';
               compositionRoot.pauseController.open(gamePlayView.gameId, null);

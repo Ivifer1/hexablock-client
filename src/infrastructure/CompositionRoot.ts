@@ -7,6 +7,7 @@ import {
   GameEventSoundMapPolicy,
   MusicChannel,
   SilentAudioOutputDriver,
+  SortEventSoundPolicy,
   SoundEffectChannel,
   TieredLineClearSoundPolicy,
 } from '../adapters/audio';
@@ -39,6 +40,7 @@ import {
   LevelSelectionOutputStore,
   PauseOutputStore,
   SettingsOutputStore,
+  SortPlayOutputStore,
   VictoryOutputStore,
 } from '../adapters/state';
 import {
@@ -55,6 +57,7 @@ import {
   DefeatController,
   DefeatPresenter,
   HexaLinesGameController,
+  HexaSortGameController,
   HomeController,
   type MatchCompletedSummary,
   HomePresenter,
@@ -137,6 +140,8 @@ import {
   type ISettingsNavigationPort,
   type ISettingsPreferencesController,
   type ISoundEffectPlayer,
+  type ISortMoveActionsController,
+  type ISortSessionController,
   type ITextCatalog,
   type IThemeController,
   type IThemePreference,
@@ -153,6 +158,7 @@ import type {
   LevelSelectionItemDTO,
   ScreenLoadState,
   SettingsEntryOrigin,
+  SortPlayViewDTO,
 } from '../application/dtos';
 import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
@@ -272,6 +278,7 @@ export class CompositionRoot {
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly gamePlayOutput: GamePlayOutputStore;
+  public readonly sortPlayOutput: SortPlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -318,6 +325,8 @@ export class CompositionRoot {
   public readonly defeatController: IDefeatController;
   public readonly gamePlayController: IGamePlayController;
   public readonly gamePieceActions: IGamePieceActionsController;
+  public readonly sortSessionController: ISortSessionController;
+  public readonly sortMoveActions: ISortMoveActionsController;
   public readonly pauseNavigator: IPauseNavigationPort;
   public readonly pausePresenter: IPausePresenter;
   public readonly pauseController: IPauseController;
@@ -373,6 +382,7 @@ export class CompositionRoot {
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
     this.gamePlayOutput = new GamePlayOutputStore();
+    this.sortPlayOutput = new SortPlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
@@ -449,6 +459,7 @@ export class CompositionRoot {
     const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
       tieredLinesClearSoundPolicy,
       defaultLinesSoundPolicy,
+      new SortEventSoundPolicy(),
       ...(options.gameEventSoundPolicies ?? []),
     ]);
     this.gameAudioListener = new GameAudioEventListener({
@@ -626,6 +637,37 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    const sortController = new HexaSortGameController({
+      output: this.sortPlayOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onLevelCompleted: (summary) => {
+        const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
+        if (summary.score > prev) {
+          this.sessionBestScores.set(summary.gameId, summary.score);
+        }
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(
+          summary.gameId,
+          [
+            {
+              gameId: summary.gameId,
+              score: summary.score,
+              moves: summary.moves,
+              linesCleared: summary.goalsCompleted,
+              maxStreak: 0,
+              finishedAtIso: summary.finishedAtIso,
+            },
+            ...list,
+          ].slice(0, 20),
+        );
+      },
+    });
+    this.sortSessionController = sortController;
+    this.sortMoveActions = sortController;
     this.pauseState = new PauseStateHolder({
       isOpen: false,
       gameId: descriptors[0]?.id ?? 'lines',
@@ -695,6 +737,49 @@ export class CompositionRoot {
 
   public initializeGame(gameId: GameId): void {
     void this.gamePlayController.start(gameId);
+  }
+
+  public initializeSortLevel(levelNumber: number): void {
+    this.sortSessionController.startLevel(levelNumber);
+  }
+
+  public presentSortVictory(view: SortPlayViewDTO): void {
+    const hasNextLevel = view.levelNumber < view.totalLevels;
+    this.victoryPresenter.present({
+      gameId: view.gameId,
+      levelNumber: view.levelNumber,
+      title: { key: 'victory.title_level' },
+      score: view.score,
+      result: {
+        kind: 'OBJECTIVES',
+        goalsCompleted: view.goalsCompleted,
+        goalsTotal: view.goalTarget,
+        score: view.score,
+      },
+      isNewBest: view.score > 0 && view.score >= view.bestScore,
+      hasNextLevel,
+      canKeepPlaying: false,
+      availableActions: hasNextLevel
+        ? ['NEXT_LEVEL', 'REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME']
+        : ['REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME'],
+    });
+  }
+
+  public presentSortDefeat(view: SortPlayViewDTO): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      levelNumber: view.levelNumber,
+      title: { key: 'defeat.title_sort' },
+      reasonLabel: { key: 'defeat.reason_sort' },
+      score: view.score,
+      reason: 'BOARD_FULL',
+      completedGoals: view.goalsCompleted,
+      totalGoals: view.goalTarget,
+      bestScore: view.bestScore,
+      isNewBest: false,
+      tone: 'DEFEAT',
+      availableActions: ['RETRY', 'GO_TO_LEVELS', 'GO_HOME'],
+    });
   }
 
   public presentGameDefeat(view: {
