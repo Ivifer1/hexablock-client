@@ -15,6 +15,7 @@ export {
   HEXA_SORT_BOARD_RADIUS,
   HEXA_SORT_CLEAR_THRESHOLD,
   SORT_EVENT_TYPES,
+  type HexaSortBoardCellCoord,
   type HexaSortInitialStack,
   type HexaSortLevelConfig,
   type SortMove,

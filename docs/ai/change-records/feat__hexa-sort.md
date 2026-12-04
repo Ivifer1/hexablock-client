@@ -1,6 +1,6 @@
 # Change record: feat/hexa-sort
 
-Status: PROPOSED
+Status: APPROVED
 <!-- Only a human changes this line to "Status: APPROVED" (hooks block the agent from doing it). -->
 Author(s): Leonardo Ibarra with Antigravity (Gemini)
 Date: 2026-12-03
@@ -103,6 +103,41 @@ Instantiate Hexa Sort as a new variant module (`src/domain/variants/hexa-sort/`)
 - Confirm the proposed scoring formula (`5 × transferred + 100 × cleared + 25 × (cascadeDepth - 1)`) and the 10-level difficulty curve (empty boards on Levels 1–3, pre-placed stacks from Level 4 onward).
 - Once approved, set `Status: APPROVED` in this file so implementation can proceed layer by layer (tests first → domain → adapters → UI → verification).
 
+## Backend–Client alignment addendum (PROPOSED)
+
+### Problem
+Although `hexablock-backend` already exposes `GET /api/v1/levels?gameId=hexa-sort` and `PUT/GET /api/v1/progress/:gameId` under the official contract (`docs/specs/level-format.md` and `api-contract.md`), the client is not aligned with it:
+1. `HexaSortGameController.startLevel()` ignores remote levels and always reads `HEXA_SORT_LEVELS` directly.
+2. `HexaSortVariantFactory` always builds a radius-2 regular hexagon instead of supporting explicit `board.cells` from the backend.
+3. `HttpProgressRepository` sends numeric `bestScore` and numeric level keys (`"1"`) for level-based games, causing HTTP 400 against the backend's `LevelProgressModel` (which requires `bestScore: null`, real `levelId` keys such as `"sort-001"`, and `stars <= 0` for `hexa-sort`) and discarding remote progress on read (`Number("sort-001") === NaN`).
+
+### Proposed alignment design
+- **Domain (`src/domain/variants/hexa-sort/`):**
+  - Extend `HexaSortLevelConfig` with optional `boardCells?: readonly { readonly q: number; readonly r: number }[]`.
+  - Update `HexaSortVariantFactory` so `createBoardShape()` and `createInitialState()` use `BoardBuilder.fromFactory(this.geometryFactory).withCustomShape(coords).build()` when `boardCells` is present, falling back to `withRegularShape(this.boardRadius)`.
+- **Application (`src/application/ports/`):**
+  - Add generic port `IVariantLevelSource<TLevelConfig>` (`loadLevel(levelNumber)` and `getTotalLevels()`), reusable by any level-based variant (Sort, Fit, future variants).
+- **Adapters (`src/adapters/http/` & `src/adapters/presentation/`):**
+  - Add `InMemoryLevelIdRegistry` (shared between `HttpLevelCatalogProvider`, `HttpVariantLevelSource`, and `HttpProgressRepository`) to map `(variantId, order) ↔ remoteLevelId` (e.g. `('sort', 1) ↔ 'sort-001'`) without hardcoding variant IDs.
+  - Add generic `HttpVariantLevelSource<TLevelConfig>` (Adapter + Strategy via injected pure mapper function) fetching `GET /api/v1/levels?gameId=...` with automatic offline fallback to a local source (`LocalSortLevelSource`).
+  - Add pure mapper `sort-level.mapper.ts` translating backend `HexaSortSection` (`goal.clearedStacks`, semantic `colors` `tone-1..6` or direct color names, `stackHeight.min/max`, `seed`, `board.cells`) into `HexaSortLevelConfig`.
+  - Update `HttpProgressRepository` to accept metadata per variant (`entryKind === 'LEVELS'`, `maxStars`) and `InMemoryLevelIdRegistry`:
+    - Score-based variants send `{ bestScore: number, levels: {} }`.
+    - Level-based variants send `{ bestScore: null, levels: { [remoteLevelId]: { completed: true, stars, bestScore } } }` with `stars` clamped to `maxStars` (0 for Sort, 3 for Fit), and decode `remoteLevelId → levelNumber` on `findByVariant()`.
+  - Update `HexaSortGameController` to inject optional `levelSource?: IVariantLevelSource<HexaSortLevelConfig>` (defaulting to `LocalSortLevelSource`) and load the level asynchronously with session-generation cancellation safety.
+- **Infrastructure (`src/infrastructure/CompositionRoot.ts`):**
+  - Wire `InMemoryLevelIdRegistry`, `HttpVariantLevelSource<HexaSortLevelConfig>` (with `LocalSortLevelSource` fallback), and level-aware `HttpProgressRepository` from `GameModeDescriptor` metadata (no `if/switch` on variant IDs).
+
+### Alignment test plan
+| Contract / BR | Test name (`should_…_when_…`) | Level |
+| --- | --- | --- |
+| `level-format.md` | `should_map_backend_sort_level_with_semantic_colors_and_custom_board_cells` | Unit |
+| `level-format.md` / Builder | `should_build_custom_shape_board_when_sort_level_provides_board_cells` | Unit |
+| Offline fallback | `should_fall_back_to_local_sort_levels_when_backend_is_unreachable_or_empty` | Unit |
+| Progress API (`hexa-sort`) | `should_send_null_bestScore_and_remote_level_ids_when_syncing_level_based_progress` | Unit |
+| Progress API (read) | `should_decode_remote_level_ids_into_domain_level_numbers_when_loading_progress` | Unit |
+| Sort controller | `should_start_sort_session_using_level_loaded_from_injected_level_source` | Integration |
+
 ## Implementation notes
 Implemented the complete Hexa Sort variant on branch `feat/hexa-sort` without modifying `GameEngine`, `HexBoard`, `MoveHistory`, `UndoRedoUseCase`, or `hexa-lines`:
 - **Domain (`src/domain/variants/hexa-sort/`):** `ColorStack`, `CascadeResolverService`, `HexaSortRules`, `HexaSortPieceSource`, `HexaSortScoringPolicy`, `HexaSortProgressModel`, `HexaSortVariantFactory`, and `HEXA_SORT_LEVELS` (10 progressive levels; Levels 1–3 empty board, Levels 4–10 with progressive pre-placed stacks).
@@ -112,9 +147,9 @@ Implemented the complete Hexa Sort variant on branch `feat/hexa-sort` without mo
 
 ## Verification
 - `npm run typecheck`: **PASS** (0 errors).
-- `npm run lint`: **PASS** (0 errors; 2 pre-existing/minor `max-lines` warnings).
-- `npm test`: **PASS** (56/56 test suites, 457/457 tests passing, including `test/architecture/solid-architecture.test.ts` and `test/architecture/lsp-contracts.test.ts`).
-- New tests added: `test/domain/variants/hexa-sort/hexa-sort.test.ts` (16 tests), `test/adapters/hexa-sort-controller.test.ts` (3 tests), `test/infrastructure/hexa-sort-play-screen.test.tsx` (1 test).
+- `npm run lint`: **PASS** (0 errors; 2 pre-existing `max-lines` warnings on controllers).
+- `npm test`: **PASS** (57/57 test suites, 463/463 tests passing, including `test/adapters/sort-backend-alignment.test.ts`, `test/architecture/solid-architecture.test.ts`, and `test/architecture/lsp-contracts.test.ts`).
+- New tests added: `test/domain/variants/hexa-sort/hexa-sort.test.ts` (16 tests), `test/adapters/hexa-sort-controller.test.ts` (3 tests), `test/adapters/sort-backend-alignment.test.ts` (7 tests), `test/infrastructure/hexa-sort-play-screen.test.tsx` (1 test).
 
 ## AI usage
 Antigravity (Gemini) assisted with design proposal, TDD test authoring, domain/adapter/UI implementation, and verification on `feat/hexa-sort`. Human approval in `Status: APPROVED` pending review.

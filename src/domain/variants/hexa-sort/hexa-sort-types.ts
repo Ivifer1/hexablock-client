@@ -32,6 +32,11 @@ export interface SortState<TCoord extends ICoord, TDirection>
   readonly clearedStackCoords: readonly TCoord[];
 }
 
+export interface HexaSortBoardCellCoord {
+  readonly q: number;
+  readonly r: number;
+}
+
 export interface HexaSortInitialStack {
   readonly q: number;
   readonly r: number;
@@ -46,5 +51,6 @@ export interface HexaSortLevelConfig {
   readonly maxHeight: number;
   readonly maxSegmentsPerStack: number;
   readonly seed: number;
+  readonly boardCells?: readonly HexaSortBoardCellCoord[];
   readonly initialStacks?: readonly HexaSortInitialStack[];
 }

@@ -26,7 +26,11 @@ import {
   HttpClient,
   HttpLevelCatalogProvider,
   HttpProgressRepository,
+  HttpVariantLevelSource,
+  InMemoryLevelIdRegistry,
   InMemoryTokenStore,
+  LocalSortLevelSource,
+  mapRemoteSortLevel,
   type HttpFetch,
 } from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
@@ -559,11 +563,39 @@ export class CompositionRoot {
       presenter: this.authPresenter,
     });
     this.levelSelectionState = new LevelSelectionStateHolder();
+    const levelIdRegistry = new InMemoryLevelIdRegistry();
+    const remoteGameIdMap: Record<string, string> = {};
+    const levelBasedVariants = new Set<string>();
+    const maxStarsByVariant: Record<string, number> = {};
+    for (const desc of descriptors) {
+      if (desc.remoteGameId) {
+        remoteGameIdMap[desc.id] = desc.remoteGameId;
+      }
+      if (desc.entryKind === 'LEVELS') {
+        levelBasedVariants.add(desc.id);
+        maxStarsByVariant[desc.id] = desc.showsStars === false ? 0 : 3;
+      }
+    }
+    const progressRepository = httpClient
+      ? new HttpProgressRepository({
+          httpClient,
+          remoteGameIdMap,
+          levelBasedVariants,
+          maxStarsByVariant,
+          levelIdRegistry,
+        })
+      : undefined;
+    this.progressRepository = progressRepository;
     const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
       (httpClient
-        ? new HttpLevelCatalogProvider({ httpClient, fallback: fallbackLevelCatalog })
+        ? new HttpLevelCatalogProvider({
+            httpClient,
+            fallback: fallbackLevelCatalog,
+            levelIdRegistry,
+            progressRepository,
+          })
         : fallbackLevelCatalog);
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
@@ -607,16 +639,6 @@ export class CompositionRoot {
       () => this.defeatOutput.current,
       this.defeatNavigator,
     );
-    const remoteGameIdMap: Record<string, string> = {};
-    for (const desc of descriptors) {
-      if (desc.remoteGameId) {
-        remoteGameIdMap[desc.id] = desc.remoteGameId;
-      }
-    }
-    const progressRepository = httpClient
-      ? new HttpProgressRepository({ httpClient, remoteGameIdMap })
-      : undefined;
-    this.progressRepository = progressRepository;
     const linesController = new HexaLinesGameController({
       output: this.gamePlayOutput,
       catalog: this.modeRegistry,
@@ -637,9 +659,22 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    const localSortLevelSource = new LocalSortLevelSource();
+    const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
+    const sortLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'sort',
+          remoteGameId: sortRemoteGameId,
+          mapRemoteLevel: mapRemoteSortLevel,
+          fallback: localSortLevelSource,
+          levelIdRegistry,
+        })
+      : localSortLevelSource;
     const sortController = new HexaSortGameController({
       output: this.sortPlayOutput,
       catalog: this.modeRegistry,
+      levelSource: sortLevelSource,
       progressRepository,
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
@@ -817,6 +852,7 @@ export class CompositionRoot {
     readonly {
       readonly gameId: GameId;
       readonly nameKey: string;
+      readonly iconKey: string;
       readonly accentColor: string;
       readonly bestScore: number;
       readonly completedLevels: number;
@@ -840,14 +876,31 @@ export class CompositionRoot {
             // Keep local session best score on network error.
           }
         }
+        const sessionHistory = this.matchHistoryByGameId.get(mode.id) ?? [];
+        const history: readonly MatchCompletedSummary[] =
+          sessionHistory.length > 0
+            ? sessionHistory
+            : bestScore > 0 || completedLevels > 0
+              ? [
+                  {
+                    gameId: mode.id,
+                    score: bestScore,
+                    moves: 0,
+                    linesCleared: completedLevels,
+                    maxStreak: 0,
+                    finishedAtIso: new Date().toISOString(),
+                  },
+                ]
+              : [];
         return {
           gameId: mode.id,
           nameKey: mode.nameKey,
+          iconKey: mode.iconKey,
           accentColor: mode.accentColor,
           bestScore,
           completedLevels,
           totalLevels: mode.totalLevels ?? null,
-          history: this.matchHistoryByGameId.get(mode.id) ?? [],
+          history,
         };
       }),
     );

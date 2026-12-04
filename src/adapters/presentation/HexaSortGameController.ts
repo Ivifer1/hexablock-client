@@ -15,6 +15,7 @@ import {
   type ISortSessionController,
   type ISoundEffectPlayer,
   type IUseCase,
+  type IVariantLevelSource,
 } from '../../application/ports';
 import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
 import {
@@ -35,6 +36,7 @@ import {
   HexaSortVariantFactory,
   findHexaSortLevel,
   type ColorStack,
+  type HexaSortLevelConfig,
   type SortMove,
   type SortState,
 } from '../../domain/variants/hexa-sort';
@@ -58,6 +60,7 @@ export interface SortLevelCompletedSummary {
 export interface HexaSortGameControllerConfig {
   readonly output: ISortGamePlayOutputPort;
   readonly catalog: IGameModeCatalog;
+  readonly levelSource?: IVariantLevelSource<HexaSortLevelConfig>;
   readonly progressRepository?: IProgressRepository;
   readonly audioListener?: IGameAudioEventListener;
   readonly sfxPlayer?: ISoundEffectPlayer;
@@ -87,6 +90,7 @@ export class HexaSortGameController
 {
   private readonly output: ISortGamePlayOutputPort;
   private readonly catalog: IGameModeCatalog;
+  private readonly levelSource?: IVariantLevelSource<HexaSortLevelConfig>;
   private readonly progressRepository?: IProgressRepository;
   private readonly recordProgressUseCase?: RecordProgressUseCase;
   private readonly audioListener?: IGameAudioEventListener;
@@ -112,6 +116,7 @@ export class HexaSortGameController
   >;
 
   private currentLevelNumber = 1;
+  private totalLevels = HEXA_SORT_LEVELS.length;
   private bestScore = 0;
   private isPaused = false;
   private isAnimating = false;
@@ -125,6 +130,7 @@ export class HexaSortGameController
   public constructor(config: HexaSortGameControllerConfig) {
     this.output = config.output;
     this.catalog = config.catalog;
+    this.levelSource = config.levelSource;
     this.progressRepository = config.progressRepository;
     this.recordProgressUseCase = config.progressRepository
       ? new RecordProgressUseCase(config.progressRepository)
@@ -139,9 +145,47 @@ export class HexaSortGameController
   }
 
   public startLevel(levelNumber: number): void {
-    const level = findHexaSortLevel(levelNumber);
     this.sessionGeneration += 1;
+    const generation = this.sessionGeneration;
+
+    if (!this.levelSource) {
+      this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
+      return;
+    }
+
+    const levelResult = this.levelSource.loadLevel(levelNumber);
+    const totalResult = this.levelSource.getTotalLevels();
+    const isAsync =
+      typeof (levelResult as Promise<HexaSortLevelConfig>)?.then === 'function' ||
+      typeof (totalResult as Promise<number>)?.then === 'function';
+
+    if (!isAsync) {
+      this.initializeSession(
+        levelResult as HexaSortLevelConfig,
+        totalResult as number,
+      );
+      return;
+    }
+
+    void Promise.all([Promise.resolve(levelResult), Promise.resolve(totalResult)]).then(
+      ([resolvedLevel, resolvedTotal]) => {
+        if (generation !== this.sessionGeneration) {
+          return;
+        }
+        this.initializeSession(resolvedLevel, resolvedTotal);
+      },
+      () => {
+        if (generation !== this.sessionGeneration) {
+          return;
+        }
+        this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
+      },
+    );
+  }
+
+  private initializeSession(level: HexaSortLevelConfig, totalLevels: number): void {
     this.currentLevelNumber = level.levelNumber;
+    this.totalLevels = Math.max(1, totalLevels);
     this.isPaused = false;
     this.isAnimating = false;
     this.animationFrame = null;
@@ -381,7 +425,7 @@ export class HexaSortGameController
     return {
       gameId: SORT_GAME_ID,
       levelNumber: state.levelNumber,
-      totalLevels: HEXA_SORT_LEVELS.length,
+      totalLevels: this.totalLevels,
       score: state.score,
       moves: state.moveCount,
       goalsCompleted: state.goalsCompleted,
@@ -451,7 +495,7 @@ export class HexaSortGameController
       titleKey: meta.titleKey,
       accentColor: meta.accentColor,
       levelNumber: state.levelNumber,
-      totalLevels: HEXA_SORT_LEVELS.length,
+      totalLevels: this.totalLevels,
       goalsCompleted: this.resolveDisplayedGoals(state, frame),
       goalTarget: state.goalTarget,
       clearThreshold: HEXA_SORT_CLEAR_THRESHOLD,

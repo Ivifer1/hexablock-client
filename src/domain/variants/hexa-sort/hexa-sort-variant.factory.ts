@@ -68,6 +68,11 @@ export class HexaSortVariantFactory
   }
 
   public createBoardShape(): IBoardShape<HexCoord> {
+    if (this.level.boardCells && this.level.boardCells.length > 0) {
+      return this.geometryFactory.createCustomShape(
+        this.level.boardCells.map((cell) => new HexCoord(cell.q, cell.r)),
+      );
+    }
     return this.geometryFactory.createRegularShape(this.boardRadius);
   }
 
@@ -103,11 +108,15 @@ export class HexaSortVariantFactory
   public createInitialState(
     pieceSource: IPieceSource<ColorStack>,
   ): SortState<HexCoord, HexDirection> {
-    let board = BoardBuilder.fromFactory<ColorStack, HexCoord, HexDirection>(
+    const builder = BoardBuilder.fromFactory<ColorStack, HexCoord, HexDirection>(
       this.geometryFactory,
-    )
-      .withRegularShape(this.boardRadius)
-      .build();
+    );
+    let board =
+      this.level.boardCells && this.level.boardCells.length > 0
+        ? builder
+            .withCustomShape(this.level.boardCells.map((cell) => new HexCoord(cell.q, cell.r)))
+            .build()
+        : builder.withRegularShape(this.boardRadius).build();
 
     if (this.level.initialStacks && this.level.initialStacks.length > 0) {
       const entries: [HexCoord, ColorStack][] = [];
