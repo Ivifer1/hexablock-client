@@ -1,5 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { STANDARD_SOUND_EFFECTS } from '../../application/ports';
+import { useSoundEffects } from '../audio';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 
@@ -39,6 +41,7 @@ export function BottomNavBar<TKey extends string = string>({
 }: BottomNavBarProps<TKey>) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
   const activeSlotSize = Math.round(iconSize * 1.35);
 
   return (
@@ -65,7 +68,14 @@ export function BottomNavBar<TKey extends string = string>({
               accessibilityState={{ selected: isSelected, disabled: isDisabled }}
               accessibilityLabel={item.label}
               disabled={isDisabled}
-              onPress={isDisabled ? undefined : item.onPress}
+              onPress={
+                isDisabled
+                  ? undefined
+                  : () => {
+                      sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                      item.onPress();
+                    }
+              }
               style={({ pressed }) => [
                 styles.item,
                 isDisabled && styles.disabledItem,

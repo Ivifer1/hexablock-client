@@ -1,14 +1,28 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import type { TrayPieceViewDTO } from '../../application/dtos';
-import { AnimatedPulse, AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
-import { axialToPixel, CELL_COLOR_PALETTE, hexPolygonPoints } from './HexBoardSvg';
+import {
+  AnimatedFade,
+  AnimatedPulse,
+  AnimatedScale,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
+import { BORDER_WIDTH, LIGHT_THEME, RADIUS, SPACING, type Theme } from '../theme';
+import {
+  axialToPixel,
+  hexPolygonPoints,
+  resolvePieceBorderColor,
+  resolvePieceColor,
+} from './HexBoardSvg';
 
 interface PieceTrayProps {
   readonly tray: readonly (TrayPieceViewDTO | null)[];
   readonly accentColor: string;
   readonly isDark: boolean;
+  readonly theme?: Theme;
   readonly draggingIndex: number | null;
   readonly onSelectPiece: (trayIndex: number) => void;
   readonly onRotatePiece: (trayIndex: number) => void;
@@ -21,10 +35,14 @@ export function MiniPieceSvg({
   piece,
   hexSize = 13,
   svgSize = 72,
+  theme = LIGHT_THEME,
+  isDark = false,
 }: {
   readonly piece: TrayPieceViewDTO;
   readonly hexSize?: number;
   readonly svgSize?: number;
+  readonly theme?: Theme;
+  readonly isDark?: boolean;
 }) {
   const pixels = piece.cells.map((c) => axialToPixel(c.q, c.r, hexSize));
   const minX = Math.min(...pixels.map((p) => p.x)) - hexSize;
@@ -36,7 +54,8 @@ export function MiniPieceSvg({
   const centerY = (minY + maxY) / 2;
   const offsetX = boxSpan / 2 - centerX;
   const offsetY = boxSpan / 2 - centerY;
-  const fill = CELL_COLOR_PALETTE[piece.color] ?? '#0891B2';
+  const fill = resolvePieceColor(piece.color, theme);
+  const stroke = resolvePieceBorderColor(fill, isDark);
 
   return (
     <Svg width={svgSize} height={svgSize} viewBox={`0 0 ${boxSpan} ${boxSpan}`}>
@@ -45,20 +64,188 @@ export function MiniPieceSvg({
           key={`${piece.id}-${idx}`}
           points={hexPolygonPoints(pos.x + offsetX, pos.y + offsetY, hexSize - 1.5)}
           fill={fill}
-          stroke="#FFFFFF"
-          strokeWidth={1.2}
+          stroke={stroke}
+          strokeWidth={1.5}
         />
       ))}
     </Svg>
   );
 }
 
-interface DraggableTraySlotProps {
-  readonly piece: TrayPieceViewDTO;
+const TRAY_SLOT_HEIGHT = 104;
+const TRAY_DEAL_STAGGER_MS = 45;
+const DRAG_ACTIVATION_DISTANCE = 8;
+const ROTATE_HIT_SLOP = { top: 14, right: 14, bottom: 16, left: 16 } as const;
+
+interface PieceDragResponderCallbacks {
+  readonly slotIndex: number;
+  readonly onSelectPiece: (trayIndex: number) => void;
+  readonly onDragStart: (trayIndex: number, pageX: number, pageY: number) => void;
+  readonly onDragMove: (trayIndex: number, pageX: number, pageY: number) => void;
+  readonly onDragEnd: (trayIndex: number, pageX: number, pageY: number) => void;
+}
+
+function createStablePieceDragController(initial: PieceDragResponderCallbacks) {
+  let callbacks = initial;
+  let hasDragged = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  const finishDrag = (fallbackX: number, fallbackY: number) => {
+    if (!hasDragged) return;
+    hasDragged = false;
+    const dropX = fallbackX || lastX;
+    const dropY = fallbackY || lastY;
+    callbacks.onDragEnd(callbacks.slotIndex, dropX, dropY);
+  };
+
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_evt, gestureState) =>
+      Math.hypot(gestureState.dx, gestureState.dy) >= DRAG_ACTIVATION_DISTANCE,
+    onPanResponderTerminationRequest: () => !hasDragged,
+    onPanResponderGrant: (evt) => {
+      hasDragged = false;
+      lastX = evt.nativeEvent.pageX;
+      lastY = evt.nativeEvent.pageY;
+      callbacks.onSelectPiece(callbacks.slotIndex);
+    },
+    onPanResponderMove: (evt, gestureState) => {
+      const x = gestureState.moveX || evt.nativeEvent.pageX;
+      const y = gestureState.moveY || evt.nativeEvent.pageY;
+      lastX = x;
+      lastY = y;
+
+      if (!hasDragged) {
+        if (Math.hypot(gestureState.dx, gestureState.dy) < DRAG_ACTIVATION_DISTANCE) {
+          return;
+        }
+        hasDragged = true;
+        callbacks.onDragStart(callbacks.slotIndex, x, y);
+      }
+
+      callbacks.onDragMove(callbacks.slotIndex, x, y);
+    },
+    onPanResponderRelease: (evt, gestureState) => {
+      finishDrag(gestureState.moveX || evt.nativeEvent.pageX, gestureState.moveY || evt.nativeEvent.pageY);
+    },
+    onPanResponderTerminate: (evt, gestureState) => {
+      finishDrag(gestureState.moveX || evt.nativeEvent.pageX, gestureState.moveY || evt.nativeEvent.pageY);
+    },
+  });
+
+  return {
+    panHandlers: panResponder.panHandlers,
+    setCallbacks(next: PieceDragResponderCallbacks) {
+      callbacks = next;
+    },
+  };
+}
+
+interface TraySlotHostProps {
+  readonly piece: TrayPieceViewDTO | null;
   readonly slotIndex: number;
   readonly accentColor: string;
   readonly isDark: boolean;
+  readonly theme: Theme;
   readonly isDragging: boolean;
+  readonly onSelectPiece: (trayIndex: number) => void;
+  readonly onRotatePiece: (trayIndex: number) => void;
+  readonly onDragStart: (trayIndex: number, pageX: number, pageY: number) => void;
+  readonly onDragMove: (trayIndex: number, pageX: number, pageY: number) => void;
+  readonly onDragEnd: (trayIndex: number, pageX: number, pageY: number) => void;
+}
+
+function TraySlotHost({
+  piece,
+  slotIndex,
+  accentColor,
+  isDark,
+  theme,
+  isDragging,
+  onSelectPiece,
+  onRotatePiece,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
+}: TraySlotHostProps) {
+  const reduceMotion = useReducedMotion();
+  const isVisible = piece !== null;
+  const [cachedPiece, setCachedPiece] = useState<TrayPieceViewDTO | null>(piece);
+
+  if (piece !== null && cachedPiece !== piece) {
+    setCachedPiece(piece);
+  }
+
+  const activePiece = piece ?? cachedPiece;
+  const isSelected = Boolean(piece?.isSelected);
+  const slotBorderWidth = isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin;
+
+  return (
+    <View style={styles.slotWrapper}>
+      <AnimatedScale
+        scale={isVisible && isDragging ? 0.94 : isSelected ? 1.02 : 1}
+        spring={MOTION_SPRINGS.snappy}
+        reduceMotion={reduceMotion}
+        style={styles.slotOverlay}
+      >
+        <View
+          testID={isVisible ? `tray-piece-${slotIndex}` : undefined}
+          renderToHardwareTextureAndroid
+          collapsable={false}
+          style={[
+            styles.slot,
+            isVisible && theme.shadowLow,
+            {
+              backgroundColor: isVisible ? theme.surface : theme.surfaceSubdued,
+              borderColor: isSelected ? accentColor : theme.borderDefault,
+              borderWidth: slotBorderWidth,
+              opacity: !isVisible ? 0.4 : isDragging ? 0.3 : 1,
+            },
+          ]}
+        >
+          {activePiece ? (
+            <AnimatedFade
+              key={activePiece.id}
+              triggerKey={activePiece.id}
+              visible={isVisible}
+              onExited={() => setCachedPiece(null)}
+              animateOnMount
+              fromOpacity={0}
+              fromScale={0.78}
+              durationMs={MOTION_TIMINGS.cardFade.durationMs + slotIndex * TRAY_DEAL_STAGGER_MS}
+              reduceMotion={reduceMotion}
+              style={styles.slotContent}
+            >
+              <View
+                pointerEvents={isVisible ? 'auto' : 'none'}
+                style={styles.slotContent}
+              >
+                <DraggableTraySlot
+                  piece={activePiece}
+                  slotIndex={slotIndex}
+                  isDark={isDark}
+                  theme={theme}
+                  onSelectPiece={onSelectPiece}
+                  onRotatePiece={onRotatePiece}
+                  onDragStart={onDragStart}
+                  onDragMove={onDragMove}
+                  onDragEnd={onDragEnd}
+                />
+              </View>
+            </AnimatedFade>
+          ) : null}
+        </View>
+      </AnimatedScale>
+    </View>
+  );
+}
+
+interface DraggableTraySlotProps {
+  readonly piece: TrayPieceViewDTO;
+  readonly slotIndex: number;
+  readonly isDark: boolean;
+  readonly theme: Theme;
   readonly onSelectPiece: (trayIndex: number) => void;
   readonly onRotatePiece: (trayIndex: number) => void;
   readonly onDragStart: (trayIndex: number, pageX: number, pageY: number) => void;
@@ -69,91 +256,62 @@ interface DraggableTraySlotProps {
 function DraggableTraySlot({
   piece,
   slotIndex,
-  accentColor,
   isDark,
-  isDragging,
+  theme,
   onSelectPiece,
   onRotatePiece,
   onDragStart,
   onDragMove,
   onDragEnd,
 }: DraggableTraySlotProps) {
-  const slotBg = isDark ? '#1E293B' : '#FFFFFF';
-  const defaultBorder = isDark ? '#334155' : '#CBD5E1';
-  const rotateBg = isDark ? '#334155' : '#F1F5F9';
-  const rotateText = isDark ? '#E2E8F0' : '#0F172A';
   const reduceMotion = useReducedMotion();
   const orientationKey = piece.cells.map((c) => `${c.q},${c.r}`).join('|');
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (evt) => {
-          onSelectPiece(slotIndex);
-          onDragStart(slotIndex, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-        },
-        onPanResponderMove: (evt, gestureState) => {
-          const x = gestureState.moveX || evt.nativeEvent.pageX;
-          const y = gestureState.moveY || evt.nativeEvent.pageY;
-          onDragMove(slotIndex, x, y);
-        },
-        onPanResponderRelease: (evt, gestureState) => {
-          const x = gestureState.moveX || evt.nativeEvent.pageX;
-          const y = gestureState.moveY || evt.nativeEvent.pageY;
-          onDragEnd(slotIndex, x, y);
-        },
-        onPanResponderTerminate: (evt, gestureState) => {
-          const x = gestureState.moveX || evt.nativeEvent.pageX;
-          const y = gestureState.moveY || evt.nativeEvent.pageY;
-          onDragEnd(slotIndex, x, y);
-        },
-      }),
-    [slotIndex, onSelectPiece, onDragStart, onDragMove, onDragEnd],
+  const [dragController] = useState(() =>
+    createStablePieceDragController({
+      slotIndex,
+      onSelectPiece,
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    }),
   );
 
+  useEffect(() => {
+    dragController.setCallbacks({
+      slotIndex,
+      onSelectPiece,
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    });
+  }, [dragController, slotIndex, onSelectPiece, onDragStart, onDragMove, onDragEnd]);
+
   return (
-    <AnimatedScale
-      scale={isDragging ? 0.92 : piece.isSelected ? 1.04 : 1}
-      spring={MOTION_SPRINGS.snappy}
-      reduceMotion={reduceMotion}
-      style={styles.slotWrapper}
-    >
-      <View
-        testID={`tray-piece-${slotIndex}`}
-        style={[
-          styles.slot,
-          {
-            backgroundColor: slotBg,
-            borderColor: piece.isSelected ? accentColor : defaultBorder,
-            borderWidth: piece.isSelected ? 2.5 : 1.5,
-            opacity: isDragging ? 0.3 : 1,
-          },
-        ]}
-      >
-        <View style={styles.dragArea} {...panResponder.panHandlers}>
-          <AnimatedPulse
-            triggerKey={orientationKey}
-            fromScale={0.86}
-            spring={MOTION_SPRINGS.snappy}
-            reduceMotion={reduceMotion}
-          >
-            <MiniPieceSvg piece={piece} />
-          </AnimatedPulse>
-        </View>
-        <Pressable
-          testID={`rotate-piece-${slotIndex}`}
-          onPress={() => onRotatePiece(slotIndex)}
-          style={[styles.rotateBtn, { backgroundColor: rotateBg }]}
-          accessibilityLabel={`rotate-piece-${slotIndex}`}
+    <View style={styles.slotContent}>
+      <View style={styles.dragArea} {...dragController.panHandlers}>
+        <AnimatedPulse
+          key={piece.id}
+          triggerKey={orientationKey}
+          fromScale={0.86}
+          spring={MOTION_SPRINGS.snappy}
+          reduceMotion={reduceMotion}
         >
-          <Text selectable={false} style={[styles.rotateText, { color: rotateText }]}>
-            ↻
-          </Text>
-        </Pressable>
+          <MiniPieceSvg piece={piece} theme={theme} isDark={isDark} />
+        </AnimatedPulse>
       </View>
-    </AnimatedScale>
+      <Pressable
+        testID={`rotate-piece-${slotIndex}`}
+        onPress={() => onRotatePiece(slotIndex)}
+        hitSlop={ROTATE_HIT_SLOP}
+        style={styles.rotateBtn}
+        accessibilityLabel={`rotate-piece-${slotIndex}`}
+      >
+        <Text selectable={false} style={[styles.rotateText, { color: theme.textPrimary }]}>
+          ↻
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -161,6 +319,7 @@ export function PieceTray({
   tray,
   accentColor,
   isDark,
+  theme = LIGHT_THEME,
   draggingIndex,
   onSelectPiece,
   onRotatePiece,
@@ -168,39 +327,24 @@ export function PieceTray({
   onDragMove,
   onDragEnd,
 }: PieceTrayProps) {
-  const slotBg = isDark ? '#1E293B' : '#FFFFFF';
-  const defaultBorder = isDark ? '#334155' : '#CBD5E1';
-
   return (
     <View style={styles.row} accessibilityLabel="piece-tray">
-      {tray.map((piece, idx) => {
-        if (!piece) {
-          return (
-            <View
-              key={`empty-${idx}`}
-              style={[
-                styles.slot,
-                { backgroundColor: slotBg, borderColor: defaultBorder, opacity: 0.35 },
-              ]}
-            />
-          );
-        }
-        return (
-          <DraggableTraySlot
-            key={`${piece.id}-${idx}`}
-            piece={piece}
-            slotIndex={idx}
-            accentColor={accentColor}
-            isDark={isDark}
-            isDragging={draggingIndex === idx}
-            onSelectPiece={onSelectPiece}
-            onRotatePiece={onRotatePiece}
-            onDragStart={onDragStart}
-            onDragMove={onDragMove}
-            onDragEnd={onDragEnd}
-          />
-        );
-      })}
+      {tray.map((piece, idx) => (
+        <TraySlotHost
+          key={`tray-slot-${idx}`}
+          piece={piece}
+          slotIndex={idx}
+          accentColor={accentColor}
+          isDark={isDark}
+          theme={theme}
+          isDragging={draggingIndex === idx}
+          onSelectPiece={onSelectPiece}
+          onRotatePiece={onRotatePiece}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragEnd={onDragEnd}
+        />
+      ))}
     </View>
   );
 }
@@ -208,18 +352,33 @@ export function PieceTray({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     justifyContent: 'center',
-    gap: 12,
+    gap: SPACING.s3,
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 420,
+    height: TRAY_SLOT_HEIGHT,
   },
   slotWrapper: {
     flex: 1,
+    height: TRAY_SLOT_HEIGHT,
+    position: 'relative',
+  },
+  slotOverlay: {
+    width: '100%',
+    height: TRAY_SLOT_HEIGHT,
+  },
+  slotContent: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
   slot: {
-    flex: 1,
-    height: 104,
-    borderRadius: 16,
+    width: '100%',
+    height: TRAY_SLOT_HEIGHT,
+    borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -230,21 +389,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     userSelect: 'none',
+    touchAction: 'none',
     cursor: 'grab',
   } as Record<string, unknown>,
   rotateBtn: {
     position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    top: 4,
+    right: 4,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
+    elevation: 2,
     userSelect: 'none',
   } as Record<string, unknown>,
   rotateText: {
-    fontSize: 15,
+    fontSize: 20,
+    lineHeight: 22,
     fontWeight: '700',
     userSelect: 'none',
   } as Record<string, unknown>,

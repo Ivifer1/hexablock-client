@@ -16,19 +16,26 @@ export function buildBackArrowSvg(color: string, size: number): string {
   </svg>`;
 }
 
-export function buildMusicNoteSvg(color: string, size: number): string {
+export function buildMusicNoteSvg(color: string, size: number, muted = false): string {
+  const slash = muted
+    ? `<path d="M4 4l16 16" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>`
+    : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
     <path d="M10 17V6.5l8-2V15" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="7.5" cy="17.5" r="2.5" stroke="${color}" stroke-width="1.9"/>
     <circle cx="15.5" cy="15.5" r="2.5" stroke="${color}" stroke-width="1.9"/>
+    ${slash}
   </svg>`;
 }
 
-export function buildSoundEffectsSvg(color: string, size: number): string {
+export function buildSoundEffectsSvg(color: string, size: number, muted = false): string {
+  const detail = muted
+    ? `<path d="M16.5 9.5l4.2 5M20.7 9.5l-4.2 5" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`
+    : `<path d="M16.8 8.8a4.5 4.5 0 0 1 0 6.4" stroke="${color}" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M19.4 6.2a8.2 8.2 0 0 1 0 11.6" stroke="${color}" stroke-width="1.9" stroke-linecap="round"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
     <path d="M5 9.5h3.5L13.5 5v14l-5-4.5H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" stroke="${color}" stroke-width="1.9" stroke-linejoin="round"/>
-    <path d="M16.8 8.8a4.5 4.5 0 0 1 0 6.4" stroke="${color}" stroke-width="1.9" stroke-linecap="round"/>
-    <path d="M19.4 6.2a8.2 8.2 0 0 1 0 11.6" stroke="${color}" stroke-width="1.9" stroke-linecap="round"/>
+    ${detail}
   </svg>`;
 }
 
@@ -99,12 +106,16 @@ export function BackArrowIcon({ color, size }: SettingsIconProps) {
   return <SvgXml xml={buildBackArrowSvg(color, size)} width={size} height={size} />;
 }
 
-export function MusicNoteIcon({ color, size }: SettingsIconProps) {
-  return <SvgXml xml={buildMusicNoteSvg(color, size)} width={size} height={size} />;
+export interface MuteableSettingsIconProps extends SettingsIconProps {
+  readonly muted?: boolean;
 }
 
-export function SoundEffectsIcon({ color, size }: SettingsIconProps) {
-  return <SvgXml xml={buildSoundEffectsSvg(color, size)} width={size} height={size} />;
+export function MusicNoteIcon({ color, size, muted = false }: MuteableSettingsIconProps) {
+  return <SvgXml xml={buildMusicNoteSvg(color, size, muted)} width={size} height={size} />;
+}
+
+export function SoundEffectsIcon({ color, size, muted = false }: MuteableSettingsIconProps) {
+  return <SvgXml xml={buildSoundEffectsSvg(color, size, muted)} width={size} height={size} />;
 }
 
 export function GlobeIcon({ color, size }: SettingsIconProps) {

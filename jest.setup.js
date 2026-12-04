@@ -17,3 +17,13 @@ if (isReactNativeTestEnv) {
     () => ({ useEnsureGestureHandlerRootView: () => undefined }),
   );
 }
+
+jest.mock('expo-audio', () => ({
+  createAudioPlayer: jest.fn(() => ({
+    loop: false,
+    play: jest.fn(),
+    pause: jest.fn(),
+    seekTo: jest.fn(() => Promise.resolve()),
+    remove: jest.fn(),
+  })),
+}));

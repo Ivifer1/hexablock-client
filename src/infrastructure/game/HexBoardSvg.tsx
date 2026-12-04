@@ -1,16 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import type { GamePlayCellDTO } from '../../application/dtos';
+import { AnimatedFade, useReducedMotion } from '../motion';
+import { blendHex, LIGHT_THEME, MODE_PALETTE, type Theme } from '../theme';
 
 export const CELL_COLOR_PALETTE: Readonly<Record<string, string>> = {
-  cyan: '#06B6D4',
-  amber: '#F59E0B',
-  emerald: '#10B981',
-  violet: '#8B5CF6',
-  rose: '#F43F5E',
-  blue: '#3B82F6',
+  cyan: MODE_PALETTE.cyan,
+  amber: MODE_PALETTE.amber,
+  emerald: MODE_PALETTE.emerald,
+  violet: MODE_PALETTE.violet,
+  rose: '#E11D48',
+  blue: '#2563EB',
 };
+
+export function resolvePieceColor(colorKey: string, theme: Theme): string {
+  if (Object.prototype.hasOwnProperty.call(theme.modeAccents, colorKey)) {
+    return theme.modeAccents[colorKey];
+  }
+  return CELL_COLOR_PALETTE[colorKey] ?? theme.primary;
+}
+
+export function resolvePieceBorderColor(fillHex: string, isDark: boolean): string {
+  return blendHex(fillHex, '#000000', isDark ? 0.3 : 0.24);
+}
 
 export const HEX_BOARD_VIEW_SIZE = 360;
 export const HEX_BOARD_HEX_SIZE = 22;
@@ -61,13 +74,30 @@ interface HexBoardSvgProps {
   readonly cells: readonly GamePlayCellDTO[];
   readonly moveCount: number;
   readonly isDark: boolean;
+  readonly theme?: Theme;
   readonly onCellPress: (q: number, r: number) => void;
 }
 
-export function HexBoardSvg({ cells, moveCount, isDark, onCellPress }: HexBoardSvgProps) {
+export function HexBoardSvg({
+  cells,
+  moveCount,
+  isDark,
+  theme = LIGHT_THEME,
+  onCellPress,
+}: HexBoardSvgProps) {
+  const reduceMotion = useReducedMotion();
   const [dismissedFlashMove, setDismissedFlashMove] = useState<number>(-1);
   const hasCleared = cells.some((c) => c.justCleared);
   const flashActive = hasCleared && dismissedFlashMove !== moveCount;
+
+  const previewCells = useMemo(
+    () => cells.filter((c) => c.previewState !== 'NONE'),
+    [cells],
+  );
+  const previewSignature = useMemo(
+    () => previewCells.map((c) => `${c.key}:${c.previewState}`).join('|'),
+    [previewCells],
+  );
 
   useEffect(() => {
     if (!hasCleared) return;
@@ -77,9 +107,8 @@ export function HexBoardSvg({ cells, moveCount, isDark, onCellPress }: HexBoardS
 
   const drawRadius = 20;
   const center = HEX_BOARD_VIEW_SIZE / 2;
-  const emptyFill = isDark ? '#1E293B' : '#E2E8F0';
-  const emptyStroke = isDark ? '#334155' : '#CBD5E1';
-  const filledStroke = isDark ? '#0F172A' : '#FFFFFF';
+  const emptyFill = theme.surfaceSubdued;
+  const emptyStroke = blendHex(theme.borderDefault, theme.borderStrong, isDark ? 0.25 : 0.35);
 
   return (
     <View style={styles.container} accessibilityLabel="game-board">
@@ -91,37 +120,67 @@ export function HexBoardSvg({ cells, moveCount, isDark, onCellPress }: HexBoardS
       >
         {cells.map((cell) => {
           const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
-          let fill = cell.color ? (CELL_COLOR_PALETTE[cell.color] ?? '#0891B2') : emptyFill;
-          let stroke = cell.color ? filledStroke : emptyStroke;
+          const fill = cell.color ? resolvePieceColor(cell.color, theme) : emptyFill;
+          let activeFill = fill;
+          let stroke = cell.color ? resolvePieceBorderColor(fill, isDark) : emptyStroke;
           let fillOpacity = 1;
 
           if (flashActive && cell.justCleared) {
-            fill = '#FDE047';
-            stroke = '#F59E0B';
+            activeFill = theme.warning;
+            stroke = resolvePieceBorderColor(theme.warning, isDark);
             fillOpacity = 0.85;
-          } else if (cell.previewState === 'VALID') {
-            fill = '#10B981';
-            stroke = '#059669';
-            fillOpacity = 0.55;
-          } else if (cell.previewState === 'INVALID') {
-            fill = '#EF4444';
-            stroke = '#DC2626';
-            fillOpacity = 0.55;
           }
 
           return (
             <Polygon
               key={cell.key}
               points={hexPolygonPoints(center + x, center + y, drawRadius)}
-              fill={fill}
+              fill={activeFill}
               fillOpacity={fillOpacity}
               stroke={stroke}
-              strokeWidth={cell.previewState === 'NONE' && !(flashActive && cell.justCleared) ? 1.8 : 2.8}
+              strokeWidth={flashActive && cell.justCleared ? 2.4 : cell.color ? 1.8 : 1.5}
               onPress={() => onCellPress(cell.q, cell.r)}
             />
           );
         })}
       </Svg>
+
+      {previewCells.length > 0 ? (
+        <View pointerEvents="none" style={styles.previewOverlay}>
+          <AnimatedFade
+            triggerKey={previewSignature}
+            animateOnMount
+            fromOpacity={0.35}
+            fromScale={0.97}
+            durationMs={110}
+            reduceMotion={reduceMotion}
+            style={styles.previewOverlay}
+          >
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
+              style={styles.svg}
+            >
+              {previewCells.map((cell) => {
+                const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+                const color = cell.previewState === 'VALID' ? theme.success : theme.danger;
+
+                return (
+                  <Polygon
+                    key={`preview-${cell.key}`}
+                    points={hexPolygonPoints(center + x, center + y, drawRadius)}
+                    fill={color}
+                    fillOpacity={0.58}
+                    stroke={color}
+                    strokeWidth={2.8}
+                  />
+                );
+              })}
+            </Svg>
+          </AnimatedFade>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -131,6 +190,16 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  previewOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

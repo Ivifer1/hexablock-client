@@ -131,12 +131,6 @@ export function AuthScreen({
               pressed && styles.mockTogglePressed,
             ]}
           >
-            <View
-              style={[
-                styles.mockDot,
-                isMockEnabled && styles.mockDotActive,
-              ]}
-            />
             <Text
               style={[
                 styles.mockToggleLabel,
@@ -384,15 +378,6 @@ function createStyles(theme: Theme) {
     mockTogglePressed: {
       opacity: 0.85,
       transform: [{ scale: 0.96 }],
-    },
-    mockDot: {
-      width: 8,
-      height: 8,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.textTertiary,
-    },
-    mockDotActive: {
-      backgroundColor: theme.success,
     },
     mockToggleLabel: {
       fontSize: TYPOGRAPHY.caption.fontSize,

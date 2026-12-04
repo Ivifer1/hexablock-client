@@ -1,0 +1,175 @@
+import { render, fireEvent } from '@testing-library/react-native';
+import { AudioCatalog } from '../../../src/adapters/audio';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type ISoundEffectPlayer,
+  type SoundEffectId,
+} from '../../../src/application/ports';
+import {
+  DEFAULT_SYNTH_SFX_CATALOG,
+  SoundProvider,
+  UI_SOUND_EFFECTS,
+  WebAudioSynthDriver,
+  type WebAudioContextLike,
+  type WebAudioGainLike,
+  type WebAudioOscillatorLike,
+} from '../../../src/infrastructure/audio';
+import { LIGHT_THEME } from '../../../src/infrastructure/theme';
+import { AppButton } from '../../../src/infrastructure/ui';
+
+function createFakeAudioContext() {
+  const oscillators: {
+    type: string;
+    startedAt: number[];
+    stoppedAt: number[];
+    frequencies: number[];
+  }[] = [];
+  let resumed = false;
+
+  const ctx: WebAudioContextLike = {
+    currentTime: 1.0,
+    state: 'suspended',
+    destination: { connect: jest.fn() },
+    resume: () => {
+      resumed = true;
+    },
+    createOscillator: (): WebAudioOscillatorLike => {
+      const record = {
+        type: 'sine',
+        startedAt: [] as number[],
+        stoppedAt: [] as number[],
+        frequencies: [] as number[],
+      };
+      oscillators.push(record);
+      return {
+        get type() {
+          return record.type as 'sine';
+        },
+        set type(next) {
+          record.type = next;
+        },
+        frequency: {
+          setValueAtTime: (val) => {
+            record.frequencies.push(val);
+          },
+          exponentialRampToValueAtTime: jest.fn(),
+          linearRampToValueAtTime: jest.fn(),
+        },
+        connect: jest.fn(),
+        start: (when = 0) => {
+          record.startedAt.push(when);
+        },
+        stop: (when = 0) => {
+          record.stoppedAt.push(when);
+        },
+      };
+    },
+    createGain: (): WebAudioGainLike => ({
+      gain: {
+        setValueAtTime: jest.fn(),
+        exponentialRampToValueAtTime: jest.fn(),
+        linearRampToValueAtTime: jest.fn(),
+      },
+      connect: jest.fn(),
+    }),
+  };
+
+  return {
+    ctx,
+    oscillators,
+    wasResumed: () => resumed,
+  };
+}
+
+describe('WebAudioSynthDriver', () => {
+  it('synthesizes oscillator steps and resumes a suspended AudioContext when playing a registered cue', () => {
+    // Given
+    const fake = createFakeAudioContext();
+    const driver = new WebAudioSynthDriver({ contextFactory: () => fake.ctx });
+
+    // When
+    driver.playEffect('synth:ui.confirm');
+
+    // Then
+    expect(fake.wasResumed()).toBe(true);
+    expect(fake.oscillators).toHaveLength(2);
+    expect(fake.oscillators[0]?.frequencies[0]).toBeCloseTo(523.25);
+    expect(fake.oscillators[1]?.frequencies[0]).toBeCloseTo(659.25);
+  });
+
+  it('degrades silently without throwing when AudioContext is unavailable (LSP)', () => {
+    // Given
+    const driver = new WebAudioSynthDriver({ contextFactory: () => null });
+
+    // When / Then
+    expect(() => {
+      driver.playEffect('synth:ui.tap');
+      driver.playLoopingTrack('music:menu');
+      driver.pauseTrack();
+      driver.resumeTrack();
+      driver.stopTrack();
+    }).not.toThrow();
+  });
+
+  it('allows registering custom cues without modifying the driver (OCP)', () => {
+    // Given
+    const fake = createFakeAudioContext();
+    const driver = new WebAudioSynthDriver({ contextFactory: () => fake.ctx });
+    driver.registerCue('synth:custom.ping', {
+      steps: [{ frequencyHz: 880, durationSec: 0.05, gain: 0.08 }],
+    });
+
+    // When
+    driver.playEffect('synth:custom.ping');
+
+    // Then
+    expect(fake.oscillators).toHaveLength(1);
+    expect(fake.oscillators[0]?.frequencies[0]).toBe(880);
+  });
+});
+
+describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
+  it('resolves every standard sound effect and UI extension cue through AudioCatalog', () => {
+    // Given
+    const catalog = new AudioCatalog({ sfx: DEFAULT_SYNTH_SFX_CATALOG });
+
+    // When / Then
+    for (const id of Object.values(STANDARD_SOUND_EFFECTS)) {
+      expect(catalog.resolveSfx(id)).toBeDefined();
+    }
+    for (const id of Object.values(UI_SOUND_EFFECTS)) {
+      expect(catalog.resolveSfx(id)).toBeDefined();
+    }
+  });
+});
+
+describe('SoundProvider UI microsound integration', () => {
+  it('plays UI_TAP via the injected ISoundEffectPlayer when AppButton is pressed', async () => {
+    // Given
+    const played: SoundEffectId[] = [];
+    const player: ISoundEffectPlayer = {
+      playSfx: (id) => played.push(id),
+      isSfxEnabled: () => true,
+    };
+    const onPress = jest.fn();
+
+    const { getByTestId } = await render(
+      <SoundProvider player={player}>
+        <AppButton
+          testID="test-sound-btn"
+          label="Play"
+          onPress={onPress}
+          theme={LIGHT_THEME}
+          isDark={false}
+        />
+      </SoundProvider>,
+    );
+
+    // When
+    await fireEvent.press(getByTestId('test-sound-btn'));
+
+    // Then
+    expect(played).toEqual([STANDARD_SOUND_EFFECTS.UI_TAP]);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});

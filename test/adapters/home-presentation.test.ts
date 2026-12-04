@@ -469,7 +469,7 @@ describe('UC-005 & UC-006 Home presentation and navigation', () => {
     expect(destination).toBe('RANKING');
   });
 
-  it('should_emit_login_entry_when_points_is_opened_without_session', () => {
+  it('should_open_ranking_when_points_is_opened_without_session', () => {
     // Arrange
     const registry = new GameModeRegistry(modes);
     let destination: HomeDestination | null = null;
@@ -484,7 +484,7 @@ describe('UC-005 & UC-006 Home presentation and navigation', () => {
 
     // Assert
     expect(navigated).toBe(true);
-    expect(destination).toBe('LOGIN');
+    expect(destination).toBe('RANKING');
   });
 
   it('should_not_navigate_and_return_false_when_points_is_unavailable', () => {

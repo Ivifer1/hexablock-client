@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -11,6 +11,7 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { MOTION_SPRINGS, MOTION_TIMINGS } from './presets';
 import type {
@@ -249,6 +250,88 @@ function ReanimatedSwipeable({
         {children}
       </View>
     </GestureDetector>
+  );
+}
+
+const GHOST_FOLLOW_SPRING = { damping: 24, stiffness: 360, mass: 0.45 } as const;
+const GHOST_FADE_IN_MS = 110;
+
+export interface DragGhostController {
+  readonly x: SharedValue<number>;
+  readonly y: SharedValue<number>;
+  readonly scale: SharedValue<number>;
+  readonly opacity: SharedValue<number>;
+  readonly start: (x: number, y: number, activeOpacity: number, reduceMotion: boolean) => void;
+  readonly move: (x: number, y: number, reduceMotion: boolean) => void;
+}
+
+export function useDragGhostController(): DragGhostController {
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const scale = useSharedValue(1);
+  const opacity = useSharedValue(0);
+
+  const start = useCallback(
+    (nextX: number, nextY: number, activeOpacity: number, reduceMotion: boolean) => {
+      x.set(nextX);
+      y.set(nextY);
+      if (reduceMotion) {
+        scale.set(1.04);
+        opacity.set(activeOpacity);
+      } else {
+        scale.set(0.85);
+        opacity.set(0);
+        scale.set(withSpring(1.06, MOTION_SPRINGS.snappy));
+        opacity.set(withTiming(activeOpacity, { duration: GHOST_FADE_IN_MS }));
+      }
+    },
+    [x, y, scale, opacity],
+  );
+
+  const move = useCallback(
+    (nextX: number, nextY: number, reduceMotion: boolean) => {
+      if (reduceMotion) {
+        x.set(nextX);
+        y.set(nextY);
+      } else {
+        x.set(withSpring(nextX, GHOST_FOLLOW_SPRING));
+        y.set(withSpring(nextY, GHOST_FOLLOW_SPRING));
+      }
+    },
+    [x, y],
+  );
+
+  return { x, y, scale, opacity, start, move };
+}
+
+export interface AnimatedDragGhostProps {
+  readonly controller: DragGhostController;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}
+
+export function AnimatedDragGhost({
+  controller,
+  offsetX,
+  offsetY,
+  style,
+  children,
+}: AnimatedDragGhostProps) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: controller.opacity.value,
+    transform: [
+      { translateX: controller.x.value - offsetX },
+      { translateY: controller.y.value - offsetY },
+      { scale: controller.scale.value },
+    ],
+  }));
+
+  return (
+    <Animated.View pointerEvents="none" style={[style, animatedStyle]}>
+      {children}
+    </Animated.View>
   );
 }
 

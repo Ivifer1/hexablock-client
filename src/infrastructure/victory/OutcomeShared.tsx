@@ -168,7 +168,6 @@ export function ModeContextPill({
 
   return (
     <View testID={testID} style={styles.modePill}>
-      <View style={styles.modeDot} />
       <Text style={styles.modePillText}>{text}</Text>
     </View>
   );
@@ -229,12 +228,6 @@ function createStyles(theme: Theme, accentColor: string) {
       borderRadius: RADIUS.full,
       paddingHorizontal: SPACING.s4,
       paddingVertical: SPACING.s1,
-    },
-    modeDot: {
-      width: COMPONENT_SIZE.modeDot,
-      height: COMPONENT_SIZE.modeDot,
-      borderRadius: RADIUS.full,
-      backgroundColor: accentColor,
     },
     modePillText: {
       fontSize: TYPOGRAPHY.bodyMedium.fontSize,

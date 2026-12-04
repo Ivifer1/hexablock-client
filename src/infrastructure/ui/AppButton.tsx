@@ -6,6 +6,11 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type SoundEffectId,
+} from '../../application/ports';
+import { useSoundEffects } from '../audio';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { RADIUS, scaleButtonSize, type ButtonSize, type Theme } from '../theme';
 import {
@@ -36,6 +41,7 @@ export interface AppButtonProps {
   readonly badge?: ReactNode;
   readonly accessibilityLabel?: string;
   readonly testID?: string;
+  readonly soundEffect?: SoundEffectId | 'none';
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -60,16 +66,25 @@ export function AppButton({
   badge,
   accessibilityLabel,
   testID,
+  soundEffect = STANDARD_SOUND_EFFECTS.UI_TAP,
   style,
 }: AppButtonProps) {
   const [isPressed, setIsPressed] = useState(false);
   const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
   const metrics = scaleButtonSize(size, fontScale);
   const variantStyle = resolveButtonVariantStyle(variant, theme, isDark);
   const borderRadius = BUTTON_SHAPE_RADIUS[shape] ?? RADIUS.lg;
   const iconCtx: AppButtonIconContext = {
     color: variantStyle.iconColor,
     size: metrics.iconSize,
+  };
+
+  const handlePress = () => {
+    if (soundEffect !== 'none') {
+      sfx.playSfx(soundEffect);
+    }
+    onPress();
   };
 
   return (
@@ -85,7 +100,7 @@ export function AppButton({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ disabled }}
         disabled={disabled}
-        onPress={onPress}
+        onPress={handlePress}
         onPressIn={() => setIsPressed(true)}
         onPressOut={() => setIsPressed(false)}
         hitSlop={metrics.hitSlop}

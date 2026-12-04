@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LocaleCode, LocaleOptionDTO } from '../../application/dtos';
+import { STANDARD_SOUND_EFFECTS } from '../../application/ports';
+import { useSoundEffects } from '../audio';
 import {
   AnimatedPulse,
   AnimatedScale,
@@ -37,6 +39,7 @@ export function SettingsLanguageCard({
 }: SettingsLanguageCardProps) {
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
 
   return (
     <View style={styles.card}>
@@ -60,7 +63,10 @@ export function SettingsLanguageCard({
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
                 accessibilityLabel={option.nativeName}
-                onPress={() => onSelectLocale(option.code)}
+                onPress={() => {
+                  sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                  onSelectLocale(option.code);
+                }}
                 style={({ pressed }) => [
                   styles.option,
                   selected ? styles.optionSelected : styles.optionIdle,

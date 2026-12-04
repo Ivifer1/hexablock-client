@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import type { IAssetResolver } from '../../application/ports';
+import { STANDARD_SOUND_EFFECTS, type IAssetResolver } from '../../application/ports';
+import { useSoundEffects } from '../audio';
 import type { ModeIconComponent } from '../mode-icons';
 import { AnimatedScale, MOTION_SPRINGS } from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, blendHex, type Theme } from '../theme';
@@ -36,6 +37,7 @@ export function ModeSelectorTile({
   onSelectMode,
 }: ModeSelectorTileProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const sfx = useSoundEffects();
   const activeBg = blendHex(theme.surface, theme.primary, isDark ? 0.14 : 0.08);
   const activeBorder = isDark ? theme.primaryHover : theme.primary;
 
@@ -51,7 +53,10 @@ export function ModeSelectorTile({
         accessibilityRole="button"
         accessibilityLabel={modeName}
         accessibilityState={{ selected: isSelected }}
-        onPress={() => onSelectMode(mode)}
+        onPress={() => {
+          sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+          onSelectMode(mode);
+        }}
         style={({ pressed }) => [
           styles.tile,
           {

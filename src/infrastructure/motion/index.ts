@@ -8,9 +8,15 @@ export type {
   MotionTimingConfig,
   SwipeableSurfaceProps,
 } from './types';
+export {
+  AnimatedDragGhost,
+  reanimatedMotionAdapter,
+  useDragGhostController,
+  type AnimatedDragGhostProps,
+  type DragGhostController,
+} from './ReanimatedMotionAdapter';
 export { MOTION_SPRINGS, MOTION_TIMINGS } from './presets';
 export { useReducedMotion } from './useReducedMotion';
-export { reanimatedMotionAdapter } from './ReanimatedMotionAdapter';
 export {
   AnimatedFade,
   AnimatedPulse,

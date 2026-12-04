@@ -6,6 +6,8 @@ export const PAUSE_TEXT_CATALOG: Readonly<
   'pause.resume': { es: 'Reanudar', en: 'Resume' },
   'pause.restart': { es: 'Reiniciar', en: 'Restart' },
   'pause.settings': { es: 'Ajustes', en: 'Settings' },
+  'pause.sfx': { es: 'Sonidos', en: 'Sounds' },
+  'pause.music': { es: 'Música', en: 'Music' },
   'pause.exit': { es: 'Salir al menú', en: 'Exit to menu' },
   'pause.restart_confirm': {
     es: '¿Reiniciar? Perderás el avance actual.',
