@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { UI_SOUND_EFFECTS } from '../audio';
 import { BORDER_WIDTH, RADIUS, SPACING, type Theme } from '../theme';
 import { MusicNoteIcon, SoundEffectsIcon } from '../ui-icons/SettingsIcons';
 import { SettingsToggleRow } from './SettingsToggleRow';
@@ -46,6 +47,7 @@ export function SettingsAudioCard({
         icon={<SoundEffectsIcon color={theme.primary} size={22} />}
         theme={theme}
         isDark={isDark}
+        soundEffect={sfxEnabled ? UI_SOUND_EFFECTS.UI_TOGGLE : 'none'}
         onToggle={onToggleSfx}
       />
     </View>

@@ -8,7 +8,17 @@ import {
   MusicChannel,
   SilentAudioOutputDriver,
   SoundEffectChannel,
+  TieredLineClearSoundPolicy,
 } from '../adapters/audio';
+import {
+  DEFAULT_NATIVE_SFX_CATALOG,
+  DEFAULT_SYNTH_SFX_CATALOG,
+  ExpoAudioOutputDriver,
+  UI_SOUND_EFFECTS,
+  WebAudioSynthDriver,
+  hasWebAudioSupport,
+  isTestRuntime,
+} from './audio';
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
@@ -399,8 +409,20 @@ export class CompositionRoot {
       new ThemeController(this.themePreference, options.initialThemeMode ?? 'light');
     this.audioSettingsPreference =
       options.audioSettingsPreference ?? new InMemoryAudioSettingsPreference();
-    const audioDriver = options.audioOutputDriver ?? new SilentAudioOutputDriver();
-    this.audioCatalog = options.audioCatalog ?? new AudioCatalog();
+    const useWebAudio = hasWebAudioSupport();
+    const useNativeAudio = !useWebAudio && !isTestRuntime();
+    const audioDriver =
+      options.audioOutputDriver ??
+      (useWebAudio
+        ? new WebAudioSynthDriver()
+        : useNativeAudio
+          ? new ExpoAudioOutputDriver()
+          : new SilentAudioOutputDriver());
+    this.audioCatalog =
+      options.audioCatalog ??
+      new AudioCatalog({
+        sfx: useNativeAudio ? DEFAULT_NATIVE_SFX_CATALOG : DEFAULT_SYNTH_SFX_CATALOG,
+      });
     const sfxChannel = new SoundEffectChannel({
       driver: audioDriver,
       catalog: this.audioCatalog,
@@ -414,11 +436,18 @@ export class CompositionRoot {
     this.musicPlayer = audioManager;
     this.audioEngine = options.audioEngine ?? audioManager;
 
+    const tieredLinesClearSoundPolicy = new TieredLineClearSoundPolicy({
+      eventType: LINES_EVENT_TYPES.LINES_CLEARED,
+      singleClearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: UI_SOUND_EFFECTS.COMBO_SUPER,
+      megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
+    });
     const defaultLinesSoundPolicy = new GameEventSoundMapPolicy({
-      [LINES_EVENT_TYPES.LINES_CLEARED]: STANDARD_SOUND_EFFECTS.CLEAR,
       [LINES_EVENT_TYPES.TRAY_REFILLED]: STANDARD_SOUND_EFFECTS.TRAY_REFILL,
     });
     const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
+      tieredLinesClearSoundPolicy,
       defaultLinesSoundPolicy,
       ...(options.gameEventSoundPolicies ?? []),
     ]);
@@ -581,6 +610,8 @@ export class CompositionRoot {
       output: this.gamePlayOutput,
       catalog: this.modeRegistry,
       progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;

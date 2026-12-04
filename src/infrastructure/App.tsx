@@ -25,6 +25,7 @@ import type {
   VictoryViewDTO,
 } from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
+import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
@@ -314,6 +315,7 @@ export default function App() {
       navigationHandlers.pauseOrigin = 'GAME';
       navigationHandlers.defeatOrigin = 'GAME';
       compositionRoot.initializeGame(gameId);
+      compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
       setActiveScreen('GAME');
     };
     navigationHandlers.onRestartGame = () => {
@@ -358,6 +360,19 @@ export default function App() {
     };
   }, []);
 
+  const pauseAudioControls = {
+    sfxEnabled:
+      settingsView?.sfxEnabled ?? compositionRoot.soundEffectPlayer.isSfxEnabled(),
+    musicEnabled:
+      settingsView?.musicEnabled ?? compositionRoot.musicPlayer.isMusicEnabled(),
+    onToggleSfx: (enabled: boolean) => {
+      compositionRoot.settingsPreferencesController.setSfxEnabled(enabled);
+    },
+    onToggleMusic: (enabled: boolean) => {
+      compositionRoot.settingsPreferencesController.setMusicEnabled(enabled);
+    },
+  };
+
   const renderActiveScreen = (): ReactNode => {
     if (isBooting || !homeView) {
       return (
@@ -389,6 +404,7 @@ export default function App() {
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
             locale={locale}
+            audioControls={pauseAudioControls}
           />
         </>
       );
@@ -488,6 +504,7 @@ export default function App() {
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
             locale={locale}
+            audioControls={pauseAudioControls}
           />
         </>
       );
@@ -555,8 +572,10 @@ export default function App() {
   };
 
   return (
-    <MotionRoot style={{ backgroundColor: theme.bg }}>
-      {renderActiveScreen()}
-    </MotionRoot>
+    <SoundProvider player={compositionRoot.soundEffectPlayer}>
+      <MotionRoot style={{ backgroundColor: theme.bg }}>
+        {renderActiveScreen()}
+      </MotionRoot>
+    </SoundProvider>
   );
 }

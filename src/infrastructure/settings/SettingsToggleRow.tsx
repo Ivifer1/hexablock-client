@@ -1,5 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { SoundEffectId } from '../../application/ports';
+import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 
@@ -10,6 +12,7 @@ export interface SettingsToggleRowProps {
   readonly icon: ReactNode;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly soundEffect?: SoundEffectId | 'none';
   readonly onToggle: (nextValue: boolean) => void;
 }
 
@@ -25,10 +28,12 @@ export function SettingsToggleRow({
   icon,
   theme,
   isDark,
+  soundEffect = UI_SOUND_EFFECTS.UI_TOGGLE,
   onToggle,
 }: SettingsToggleRowProps) {
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
 
   return (
     <Pressable
@@ -36,7 +41,12 @@ export function SettingsToggleRow({
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked: value }}
-      onPress={() => onToggle(!value)}
+      onPress={() => {
+        if (soundEffect !== 'none') {
+          sfx.playSfx(soundEffect);
+        }
+        onToggle(!value);
+      }}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <View style={styles.labelGroup}>

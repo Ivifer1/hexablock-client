@@ -11,13 +11,15 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type { GamePlayViewDTO, TrayPieceViewDTO } from '../application/dtos';
-import type {
-  IGamePieceActionsController,
-  IGamePlayController,
-  ITextCatalog,
-  IThemeController,
-  LocaleCode,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IGamePieceActionsController,
+  type IGamePlayController,
+  type ITextCatalog,
+  type IThemeController,
+  type LocaleCode,
 } from '../application/ports';
+import { useSoundEffects } from './audio';
 import {
   HEX_BOARD_HEX_SIZE,
   HEX_BOARD_VIEW_SIZE,
@@ -121,14 +123,16 @@ export function GamePlayScreen({
   );
 
   const t = (key: string) => textCatalog.resolve(key, locale);
+  const sfx = useSoundEffects();
 
   const handlePausePress = useCallback(() => {
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
     if (onPause) {
       onPause();
     } else {
       controller.togglePause();
     }
-  }, [onPause, controller]);
+  }, [onPause, controller, sfx]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -574,7 +578,8 @@ function createStyles(theme: Theme, accentColor: string) {
       gap: SPACING.s4,
       paddingHorizontal: SPACING.s4,
       paddingVertical: SPACING.s2,
-      marginBottom: SPACING.s1,
+      marginTop: SPACING.s1,
+      marginBottom: SPACING.s5,
       borderRadius: RADIUS.full,
       backgroundColor: theme.surfaceSubdued,
       borderWidth: BORDER_WIDTH.thin,

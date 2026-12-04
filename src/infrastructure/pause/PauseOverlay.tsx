@@ -7,10 +7,10 @@ import type {
   LocaleCode,
 } from '../../application/ports';
 import type { PauseViewDTO } from '../../application/dtos';
+import { UI_SOUND_EFFECTS } from '../audio';
 import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
 import {
   BORDER_WIDTH,
-  COMPONENT_SIZE,
   ICON_SIZE,
   RADIUS,
   SPACING,
@@ -28,7 +28,15 @@ import {
   PlayTriangleIcon,
   RestartIcon,
 } from '../ui-icons/PauseIcons';
+import { MusicNoteIcon, SoundEffectsIcon } from '../ui-icons/SettingsIcons';
 import { PauseConfirmDialog } from './PauseConfirmDialog';
+
+export interface PauseAudioQuickControls {
+  readonly sfxEnabled: boolean;
+  readonly musicEnabled: boolean;
+  readonly onToggleSfx: (enabled: boolean) => void;
+  readonly onToggleMusic: (enabled: boolean) => void;
+}
 
 export interface PauseOverlayProps {
   readonly view: PauseViewDTO | null;
@@ -36,6 +44,7 @@ export interface PauseOverlayProps {
   readonly textCatalog: ITextCatalog;
   readonly themeController?: IThemeController;
   readonly locale?: LocaleCode;
+  readonly audioControls?: PauseAudioQuickControls;
 }
 
 const CARD_MAX_WIDTH = 326;
@@ -56,6 +65,7 @@ export function PauseOverlay({
   textCatalog,
   themeController,
   locale = 'es',
+  audioControls,
 }: PauseOverlayProps) {
   const { theme, isDark } = useTheme(themeController);
   const reduceMotion = useReducedMotion();
@@ -91,6 +101,8 @@ export function PauseOverlay({
   const resumeLabel = textCatalog.resolve('pause.resume', locale);
   const restartLabel = textCatalog.resolve('pause.restart', locale);
   const settingsLabel = textCatalog.resolve('pause.settings', locale);
+  const sfxLabel = textCatalog.resolve('pause.sfx', locale);
+  const musicLabel = textCatalog.resolve('pause.music', locale);
   const exitLabel = textCatalog.resolve('pause.exit', locale);
 
   return (
@@ -158,9 +170,60 @@ export function PauseOverlay({
                 </Text>
 
                 <View testID="pause-context-pill" style={styles.contextPill}>
-                  <View style={styles.contextDot} />
                   <Text style={styles.contextText}>{contextText}</Text>
                 </View>
+
+                {audioControls ? (
+                  <View style={styles.audioRow}>
+                    <AppButton
+                      testID="pause-sfx-toggle"
+                      label={sfxLabel}
+                      onPress={() => audioControls.onToggleSfx(!audioControls.sfxEnabled)}
+                      theme={theme}
+                      isDark={isDark}
+                      variant={audioControls.sfxEnabled ? 'primary' : 'secondary'}
+                      size="m"
+                      shape="pill"
+                      soundEffect={audioControls.sfxEnabled ? UI_SOUND_EFFECTS.UI_TOGGLE : 'none'}
+                      style={[
+                        styles.audioButton,
+                        !audioControls.sfxEnabled && styles.audioButtonMuted,
+                      ]}
+                      leftIcon={({ color }) => (
+                        <SoundEffectsIcon
+                          color={audioControls.sfxEnabled ? color : theme.textSecondary}
+                          size={ICON_SIZE.sm + 2}
+                          muted={!audioControls.sfxEnabled}
+                        />
+                      )}
+                    />
+
+                    <AppButton
+                      testID="pause-music-toggle"
+                      label={musicLabel}
+                      onPress={() =>
+                        audioControls.onToggleMusic(!audioControls.musicEnabled)
+                      }
+                      theme={theme}
+                      isDark={isDark}
+                      variant={audioControls.musicEnabled ? 'primary' : 'secondary'}
+                      size="m"
+                      shape="pill"
+                      soundEffect={UI_SOUND_EFFECTS.UI_TOGGLE}
+                      style={[
+                        styles.audioButton,
+                        !audioControls.musicEnabled && styles.audioButtonMuted,
+                      ]}
+                      leftIcon={({ color }) => (
+                        <MusicNoteIcon
+                          color={audioControls.musicEnabled ? color : theme.textSecondary}
+                          size={ICON_SIZE.sm + 2}
+                          muted={!audioControls.musicEnabled}
+                        />
+                      )}
+                    />
+                  </View>
+                ) : null}
 
                 <View style={styles.actions}>
                   <AppButton
@@ -285,17 +348,23 @@ function createStyles(theme: Theme, accentColor: string) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: blendHex(theme.surface, accentColor, TINT_RATIO.strong),
     },
-    contextDot: {
-      width: COMPONENT_SIZE.modeDot,
-      height: COMPONENT_SIZE.modeDot,
-      borderRadius: RADIUS.full,
-      backgroundColor: accentColor,
-    },
     contextText: {
       fontSize: TYPOGRAPHY.caption.fontSize,
       lineHeight: TYPOGRAPHY.caption.lineHeight,
       fontWeight: '600',
       color: accentColor,
+    },
+    audioRow: {
+      width: '100%',
+      flexDirection: 'row',
+      gap: SPACING.s3,
+      marginBottom: SPACING.s4,
+    },
+    audioButton: {
+      flex: 1,
+    },
+    audioButtonMuted: {
+      opacity: 0.58,
     },
     actions: {
       width: '100%',

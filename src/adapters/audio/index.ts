@@ -12,3 +12,5 @@ export type { MusicChannelDeps } from './MusicChannel';
 export { SilentAudioOutputDriver } from './SilentAudioOutputDriver';
 export { SoundEffectChannel } from './SoundEffectChannel';
 export type { SoundEffectChannelDeps } from './SoundEffectChannel';
+export { TieredLineClearSoundPolicy } from './TieredLineClearSoundPolicy';
+export type { TieredLineClearSoundConfig } from './TieredLineClearSoundPolicy';
