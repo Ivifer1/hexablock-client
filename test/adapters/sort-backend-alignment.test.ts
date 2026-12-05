@@ -139,7 +139,7 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
     const total = await source.getTotalLevels();
 
     expect(level.levelNumber).toBe(1);
-    expect(level.clearedStacks).toBe(3);
+    expect(level.clearedStacks).toBe(4);
     expect(total).toBe(10);
   });
 

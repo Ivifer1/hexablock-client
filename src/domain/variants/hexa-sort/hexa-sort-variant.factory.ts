@@ -24,6 +24,7 @@ import {
 } from './hexa-sort-scoring.policy';
 import {
   HEXA_SORT_BOARD_RADIUS,
+  HEXA_SORT_CLEAR_THRESHOLD,
   type HexaSortLevelConfig,
   type SortMove,
   type SortState,
@@ -90,6 +91,7 @@ export class HexaSortVariantFactory
   ): IGameRules<ColorStack, SortMove<HexCoord>, SortState<HexCoord, HexDirection>> {
     return new HexaSortRules<HexCoord, HexDirection>({
       pieceSource: pieceSource ?? this.createPieceSource(random),
+      clearThreshold: this.level.clearThreshold,
     });
   }
 
@@ -136,6 +138,7 @@ export class HexaSortVariantFactory
       currentStack: pieceSource.next(),
       goalsCompleted: 0,
       goalTarget: this.level.clearedStacks,
+      clearThreshold: this.level.clearThreshold ?? HEXA_SORT_CLEAR_THRESHOLD,
       levelNumber: this.level.levelNumber,
       score: 0,
       moveCount: 0,
