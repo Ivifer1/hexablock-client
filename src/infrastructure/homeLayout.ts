@@ -47,7 +47,7 @@ export function computeHomeLayoutMetrics(
   const horizontalPadding = narrow ? SPACING.s3 : wide ? SPACING.s12 : SPACING.s6;
   const fontScale = Math.max(0.82, Math.min(viewportWidth / 360, 1.12));
 
-  const menuHeight = narrow || compact ? 64 : wide ? 72 : 68;
+  const menuHeight = narrow || compact ? 68 : wide ? 76 : 72;
   const topSafeInset =
     platformOS === 'android'
       ? androidStatusBarHeight + (compact ? SPACING.s2 : SPACING.s4)
@@ -57,14 +57,16 @@ export function computeHomeLayoutMetrics(
           ? SPACING.s6
           : SPACING.s4;
   const bottomSafeInset =
-    platformOS === 'android'
-      ? SPACING.s8
-      : compact
-        ? SPACING.s4
-        : SPACING.s5;
+    platformOS === 'web'
+      ? SPACING.s2
+      : platformOS === 'android'
+        ? SPACING.s8
+        : compact
+          ? SPACING.s4
+          : SPACING.s5;
   const bodyPaddingBottom = compact ? SPACING.s2 : SPACING.s3;
   const mainBodyPaddingVertical = compact ? 0 : SPACING.s1;
-  const menuIconSize = narrow ? 22 : wide ? 28 : 24;
+  const menuIconSize = narrow || compact ? 22 : wide ? 26 : 24;
 
   const heroTitleFontSize = Math.round((narrow ? 24 : wide ? 34 : 30) * fontScale);
   const heroTitleLineHeight = Math.round((narrow ? 27 : wide ? 38 : 34) * fontScale);

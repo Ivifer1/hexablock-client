@@ -1,23 +1,43 @@
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
-import type { GamePlayViewDTO } from '../application/dtos';
-import type {
-  IGamePieceActionsController,
-  IGamePlayController,
-  ITextCatalog,
-  IThemeController,
-  LocaleCode,
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  AppState,
+  BackHandler,
+  StyleSheet,
+  View,
+} from 'react-native';
+import type { GamePlayViewDTO, TrayPieceViewDTO } from '../application/dtos';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IGamePieceActionsController,
+  type IGamePlayController,
+  type ITextCatalog,
+  type IThemeController,
+  type LocaleCode,
 } from '../application/ports';
-import { DefeatOverlay, PauseOverlay } from './game/GameOverlays';
+import { useSoundEffects } from './audio';
+import {
+  STANDARD_DRAG_FINGER_OFFSET_Y,
+  STANDARD_DRAG_GHOST_HALF_SIZE,
+  STANDARD_DRAG_GHOST_OPACITY,
+  STANDARD_DRAG_GHOST_SIZE,
+  useBoardTouchPreview,
+} from './game/dragInteraction';
+import { GameScreenLayout } from './game/GameScreenLayout';
 import {
   HEX_BOARD_HEX_SIZE,
   HEX_BOARD_VIEW_SIZE,
   HexBoardSvg,
+  axialToPixel,
   pixelToAxial,
 } from './game/HexBoardSvg';
 import { LineClearBanner } from './game/LineClearBanner';
 import { MiniPieceSvg, PieceTray } from './game/PieceTray';
-import { useTheme } from './theme/useTheme';
+import {
+  AnimatedDragGhost,
+  useDragGhostController,
+  useReducedMotion,
+} from './motion';
+import { resolveAccentColor, useTheme } from './theme';
 
 interface GamePlayScreenProps {
   readonly view: GamePlayViewDTO;
@@ -26,6 +46,8 @@ interface GamePlayScreenProps {
   readonly textCatalog: ITextCatalog;
   readonly themeController: IThemeController;
   readonly locale: LocaleCode;
+  readonly onBack?: () => void;
+  readonly onPause?: () => void;
 }
 
 interface BoardBounds {
@@ -35,10 +57,27 @@ interface BoardBounds {
   readonly height: number;
 }
 
-interface DragState {
-  readonly trayIndex: number;
-  readonly pageX: number;
-  readonly pageY: number;
+function formatElapsedTime(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function computePieceCentroidSvgOffset(
+  piece: TrayPieceViewDTO | null,
+): { readonly x: number; readonly y: number } {
+  if (!piece || piece.cells.length === 0) {
+    return { x: 0, y: 0 };
+  }
+  const pixels = piece.cells.map((c) => axialToPixel(c.q, c.r, HEX_BOARD_HEX_SIZE));
+  const minX = Math.min(...pixels.map((p) => p.x));
+  const maxX = Math.max(...pixels.map((p) => p.x));
+  const minY = Math.min(...pixels.map((p) => p.y));
+  const maxY = Math.max(...pixels.map((p) => p.y));
+  return {
+    x: (minX + maxX) / 2,
+    y: (minY + maxY) / 2,
+  };
 }
 
 export function GamePlayScreen({
@@ -48,18 +87,85 @@ export function GamePlayScreen({
   textCatalog,
   themeController,
   locale,
+  onBack,
+  onPause,
 }: GamePlayScreenProps) {
-  const { mode } = useTheme(themeController);
-  const isDark = mode === 'dark';
-  const bg = isDark ? '#0F172A' : '#F8FAFC';
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const textColor = isDark ? '#F8FAFC' : '#0F172A';
-  const mutedColor = isDark ? '#94A3B8' : '#64748B';
+  const { theme, isDark } = useTheme(themeController);
+  const resolvedAccent = resolveAccentColor(view.accentColor, theme);
+
   const t = (key: string) => textCatalog.resolve(key, locale);
+  const sfx = useSoundEffects();
+
+  const handleBackPress = useCallback(() => {
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    if (onBack) {
+      onBack();
+    } else {
+      controller.exitToHome();
+    }
+  }, [onBack, controller, sfx]);
+
+  const handlePausePress = useCallback(() => {
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    if (onPause) {
+      onPause();
+    } else {
+      controller.togglePause();
+    }
+  }, [onPause, controller, sfx]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      handlePausePress();
+      return true;
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [handlePausePress]);
+
+  useEffect(() => {
+    if (!onPause) {
+      return undefined;
+    }
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        onPause();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [onPause]);
 
   const boardRef = useRef<ComponentRef<typeof View>>(null);
   const boardBoundsRef = useRef<BoardBounds | null>(null);
-  const [dragState, setDragState] = useState<DragState | null>(null);
+  const lastPreviewKeyRef = useRef<string | null>(null);
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [hadProgress, setHadProgress] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  const isFreshMatch = view.moveCount === 0 && view.score === 0;
+  if (!isFreshMatch && !hadProgress) {
+    setHadProgress(true);
+  } else if (isFreshMatch && hadProgress) {
+    setHadProgress(false);
+    setElapsedSeconds(0);
+  }
+
+  useEffect(() => {
+    if (view.isPaused || view.isGameOver) {
+      return undefined;
+    }
+    const interval = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [view.isPaused, view.isGameOver]);
+  const dragGhost = useDragGhostController();
 
   const measureBoard = useCallback(() => {
     const node = boardRef.current as
@@ -77,50 +183,62 @@ export function GamePlayScreen({
   }, []);
 
   const resolveAxialFromPage = useCallback(
-    (pageX: number, pageY: number): { q: number; r: number } | null => {
+    (trayIndex: number, pageX: number, liftedPageY: number): { q: number; r: number } | null => {
       const bounds = boardBoundsRef.current;
       if (!bounds) return null;
       const inside =
         pageX >= bounds.x &&
         pageX <= bounds.x + bounds.width &&
-        pageY >= bounds.y &&
-        pageY <= bounds.y + bounds.height;
+        liftedPageY >= bounds.y &&
+        liftedPageY <= bounds.y + bounds.height;
       if (!inside) return null;
 
       const scaleX = HEX_BOARD_VIEW_SIZE / bounds.width;
       const scaleY = HEX_BOARD_VIEW_SIZE / bounds.height;
       const svgX = (pageX - bounds.x) * scaleX - HEX_BOARD_VIEW_SIZE / 2;
-      const svgY = (pageY - bounds.y) * scaleY - HEX_BOARD_VIEW_SIZE / 2;
-      return pixelToAxial(svgX, svgY, HEX_BOARD_HEX_SIZE);
+      const svgY = (liftedPageY - bounds.y) * scaleY - HEX_BOARD_VIEW_SIZE / 2;
+      const centroid = computePieceCentroidSvgOffset(view.tray[trayIndex] ?? null);
+      return pixelToAxial(svgX - centroid.x, svgY - centroid.y, HEX_BOARD_HEX_SIZE);
     },
-    [],
+    [view.tray],
   );
 
   const handleDragStart = useCallback(
     (trayIndex: number, pageX: number, pageY: number) => {
       measureBoard();
-      setDragState({ trayIndex, pageX, pageY });
+      lastPreviewKeyRef.current = null;
+      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
+      dragGhost.start(pageX, liftedY, STANDARD_DRAG_GHOST_OPACITY, reduceMotion);
+      setDraggingIndex(trayIndex);
     },
-    [measureBoard],
+    [measureBoard, dragGhost, reduceMotion],
   );
 
   const handleDragMove = useCallback(
     (trayIndex: number, pageX: number, pageY: number) => {
-      setDragState({ trayIndex, pageX, pageY });
-      const axial = resolveAxialFromPage(pageX, pageY);
+      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
+      dragGhost.move(pageX, liftedY, reduceMotion);
+      const axial = resolveAxialFromPage(trayIndex, pageX, liftedY);
+      const nextPreviewKey = axial ? `${axial.q},${axial.r}` : null;
+      if (nextPreviewKey === lastPreviewKeyRef.current) {
+        return;
+      }
+      lastPreviewKeyRef.current = nextPreviewKey;
       if (axial) {
         pieceActions.previewPlacement(trayIndex, axial.q, axial.r);
       } else {
         pieceActions.clearPreview();
       }
     },
-    [pieceActions, resolveAxialFromPage],
+    [pieceActions, resolveAxialFromPage, dragGhost, reduceMotion],
   );
 
   const handleDragEnd = useCallback(
     (trayIndex: number, pageX: number, pageY: number) => {
-      const axial = resolveAxialFromPage(pageX, pageY);
-      setDragState(null);
+      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
+      const axial = resolveAxialFromPage(trayIndex, pageX, liftedY);
+      lastPreviewKeyRef.current = null;
+      setDraggingIndex(null);
       if (axial) {
         void pieceActions.placePieceAt(trayIndex, axial.q, axial.r);
       } else {
@@ -130,49 +248,129 @@ export function GamePlayScreen({
     [pieceActions, resolveAxialFromPage],
   );
 
-  const draggedPiece = dragState ? view.tray[dragState.trayIndex] ?? null : null;
+  const selectedIndex = view.selectedTrayIndex;
+  const resolveDirectBoardCoord = useCallback(
+    (pageX: number, pageY: number) => {
+      if (selectedIndex === null) return null;
+      return resolveAxialFromPage(selectedIndex, pageX, pageY);
+    },
+    [resolveAxialFromPage, selectedIndex],
+  );
+
+  const handleDirectPreview = useCallback(
+    (q: number, r: number) => {
+      if (selectedIndex === null) return;
+      const nextKey = `${q},${r}`;
+      if (nextKey === lastPreviewKeyRef.current) return;
+      lastPreviewKeyRef.current = nextKey;
+      pieceActions.previewPlacement(selectedIndex, q, r);
+    },
+    [pieceActions, selectedIndex],
+  );
+
+  const handleDirectClear = useCallback(() => {
+    lastPreviewKeyRef.current = null;
+    pieceActions.clearPreview();
+  }, [pieceActions]);
+
+  const handleDirectCommit = useCallback(
+    (q: number, r: number) => {
+      lastPreviewKeyRef.current = null;
+      if (selectedIndex === null) return;
+      void pieceActions.placePieceAt(selectedIndex, q, r);
+    },
+    [pieceActions, selectedIndex],
+  );
+
+  const boardTouchResponder = useBoardTouchPreview({
+    enabled: selectedIndex !== null && !view.isPaused && !view.isGameOver,
+    onMeasureBoard: measureBoard,
+    resolveCoord: resolveDirectBoardCoord,
+    onPreview: handleDirectPreview,
+    onClearPreview: handleDirectClear,
+    onCommit: handleDirectCommit,
+  });
+
+  const handleSelectPiece = useCallback(
+    (idx: number) => {
+      controller.selectTrayPiece(idx);
+    },
+    [controller],
+  );
+
+  const handleRotatePiece = useCallback(
+    (idx: number) => {
+      pieceActions.rotateTrayPiece(idx);
+    },
+    [pieceActions],
+  );
+
+  const draggedPiece = draggingIndex !== null ? view.tray[draggingIndex] ?? null : null;
+
+  const feedbackSummary = view.lastPointsEarned
+    ? `+${view.lastPointsEarned} pts${
+        view.lastLinesCleared > 1
+          ? ` · COMBO x${view.lastLinesCleared}`
+          : view.lastLinesCleared === 1
+            ? ' · ¡Línea!'
+            : ''
+      }${view.streak > 1 ? ` · Racha x${view.streak}` : ''}`
+    : null;
 
   return (
-    <SafeAreaView style={[styles.page, { backgroundColor: bg }]}>
-      <View style={styles.hud}>
-        <Pressable
-          testID="game-pause-button"
-          onPress={() => controller.togglePause()}
-          style={[styles.pauseBtn, { backgroundColor: cardBg }]}
+    <GameScreenLayout
+      title={t(view.titleKey)}
+      backLabel={t('common.back')}
+      backTestID="game-back-button"
+      pauseLabel={t('game.pause')}
+      pauseTestID="game-pause-button"
+      transitionKey="gameplay-screen"
+      theme={theme}
+      isDark={isDark}
+      accentColor={resolvedAccent}
+      onBackPress={handleBackPress}
+      onPausePress={handlePausePress}
+      primaryMetrics={[
+        {
+          key: 'score',
+          label: t('common.score'),
+          value: String(view.score),
+        },
+        {
+          key: 'best',
+          label: t('common.best'),
+          value: String(view.bestScore),
+          accented: true,
+        },
+      ]}
+      feedbackText={feedbackSummary}
+      feedbackTriggerKey={`feedback-${view.moveCount}`}
+      stats={[
+        {
+          key: 'moves',
+          label: t('common.moves'),
+          value: String(view.moveCount),
+          testID: 'game-moves-value',
+        },
+        {
+          key: 'time',
+          label: t('common.time'),
+          value: formatElapsedTime(elapsedSeconds),
+          testID: 'game-time-value',
+        },
+      ]}
+      board={
+        <View
+          ref={boardRef}
+          onLayout={measureBoard}
+          style={styles.boardBox}
+          {...boardTouchResponder.panHandlers}
         >
-          <Text style={[styles.pauseText, { color: textColor }]}>II</Text>
-        </Pressable>
-
-        <View style={styles.titleBlock}>
-          <Text style={[styles.title, { color: textColor }]}>{t(view.titleKey)}</Text>
-          {view.lastPointsEarned ? (
-            <Text style={[styles.feedbackText, { color: view.accentColor }]}>
-              +{view.lastPointsEarned} pts
-              {view.lastLinesCleared > 1 ? ` · COMBO x${view.lastLinesCleared}!` : ''}
-              {view.lastLinesCleared === 1 ? ' · ¡Línea!' : ''}
-              {view.streak > 1 ? ` · Racha x${view.streak}` : ''}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={styles.scores}>
-          <View style={[styles.scorePill, { backgroundColor: cardBg }]}>
-            <Text style={[styles.scoreLabel, { color: mutedColor }]}>{t('common.score')}</Text>
-            <Text style={[styles.scoreValue, { color: textColor }]}>{view.score}</Text>
-          </View>
-          <View style={[styles.scorePill, { backgroundColor: cardBg }]}>
-            <Text style={[styles.scoreLabel, { color: mutedColor }]}>{t('common.best')}</Text>
-            <Text style={[styles.scoreValue, { color: view.accentColor }]}>{view.bestScore}</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.boardSection}>
-        <View ref={boardRef} onLayout={measureBoard} style={styles.boardBox}>
           <HexBoardSvg
             cells={view.cells}
             moveCount={view.moveCount}
             isDark={isDark}
+            theme={theme}
             onCellPress={(q, r) => {
               void controller.placeAtCell(q, r);
             }}
@@ -182,124 +380,48 @@ export function GamePlayScreen({
             linesCleared={view.lastLinesCleared}
             pointsEarned={view.lastPointsEarned ?? 0}
             streak={view.streak}
-            accentColor={view.accentColor}
+            accentColor={resolvedAccent}
+            theme={theme}
           />
         </View>
-      </View>
-
-      <View style={styles.traySection}>
+      }
+      tray={
         <PieceTray
           tray={view.tray}
-          accentColor={view.accentColor}
+          accentColor={resolvedAccent}
           isDark={isDark}
-          draggingIndex={dragState?.trayIndex ?? null}
-          onSelectPiece={(idx) => controller.selectTrayPiece(idx)}
-          onRotatePiece={(idx) => pieceActions.rotateTrayPiece(idx)}
+          theme={theme}
+          draggingIndex={draggingIndex}
+          onSelectPiece={handleSelectPiece}
+          onRotatePiece={handleRotatePiece}
           onDragStart={handleDragStart}
           onDragMove={handleDragMove}
           onDragEnd={handleDragEnd}
         />
-      </View>
-
-      {dragState && draggedPiece ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.floatingGhost,
-            {
-              left: dragState.pageX - 44,
-              top: dragState.pageY - 44,
-            },
-          ]}
-        >
-          <MiniPieceSvg piece={draggedPiece} hexSize={16} svgSize={88} />
-        </View>
-      ) : null}
-
-      {view.isPaused ? (
-        <PauseOverlay
-          title={t('pause.title')}
-          resumeLabel={t('pause.resume')}
-          restartLabel={t('pause.restart')}
-          exitLabel={t('pause.exit')}
-          accentColor={view.accentColor}
-          isDark={isDark}
-          onResume={() => controller.togglePause()}
-          onRestart={() => {
-            void controller.restart();
-          }}
-          onExit={() => controller.exitToHome()}
-        />
-      ) : null}
-
-      {view.isGameOver ? (
-        <DefeatOverlay
-          title={t('defeat.title_lines')}
-          reason={t('defeat.reason_lines')}
-          scoreLabel={t('common.score')}
-          bestLabel={t('common.best')}
-          newBestLabel={t('common.new_best')}
-          retryLabel={t('defeat.retry')}
-          homeLabel={t('common.home')}
-          score={view.score}
-          bestScore={view.bestScore}
-          isNewBest={view.isNewBest}
-          accentColor={view.accentColor}
-          isDark={isDark}
-          onRetry={() => {
-            void controller.restart();
-          }}
-          onHome={() => controller.exitToHome()}
-        />
-      ) : null}
-    </SafeAreaView>
+      }
+      overlay={
+        draggingIndex !== null && draggedPiece ? (
+          <AnimatedDragGhost
+            controller={dragGhost}
+            offsetX={STANDARD_DRAG_GHOST_HALF_SIZE}
+            offsetY={STANDARD_DRAG_GHOST_HALF_SIZE}
+            style={styles.floatingGhost}
+          >
+            <MiniPieceSvg
+              piece={draggedPiece}
+              hexSize={16}
+              svgSize={STANDARD_DRAG_GHOST_SIZE}
+              theme={theme}
+              isDark={isDark}
+            />
+          </AnimatedDragGhost>
+        ) : null
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    userSelect: 'none',
-  } as Record<string, unknown>,
-  hud: {
-    width: '100%',
-    maxWidth: 420,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  pauseBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pauseText: { fontSize: 15, fontWeight: '800', letterSpacing: 1 },
-  titleBlock: { flex: 1, paddingHorizontal: 6 },
-  title: { fontSize: 18, fontWeight: '700' },
-  feedbackText: { fontSize: 12, fontWeight: '700', marginTop: 2 },
-  scores: { flexDirection: 'row', gap: 8 },
-  scorePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignItems: 'center',
-    minWidth: 66,
-  },
-  scoreLabel: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase' },
-  scoreValue: { fontSize: 16, fontWeight: '800' },
-  boardSection: {
-    flex: 1,
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   boardBox: {
     width: '100%',
     maxWidth: 380,
@@ -307,13 +429,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  traySection: {
-    width: '100%',
-    alignItems: 'center',
-    paddingBottom: 12,
-  },
   floatingGhost: {
     position: 'absolute',
-    opacity: 0.9,
+    left: 0,
+    top: 0,
+    width: STANDARD_DRAG_GHOST_SIZE,
+    height: STANDARD_DRAG_GHOST_SIZE,
+    zIndex: 50,
   },
 });

@@ -33,6 +33,15 @@ export {
   HexaRelicGameController,
   type HexaRelicGameControllerConfig,
 } from './HexaRelicGameController';
+export {
+  HexaMergeGameController,
+  type HexaMergeGameControllerConfig,
+} from './HexaMergeGameController';
+export {
+  HexaSortGameController,
+  type HexaSortGameControllerConfig,
+  type SortLevelCompletedSummary,
+} from './HexaSortGameController';
 export { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 export { InMemoryAudioSettingsPreference } from './InMemoryAudioSettingsPreference';
 export { InMemoryLocalePreference } from './InMemoryLocalePreference';

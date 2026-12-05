@@ -1,5 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { STANDARD_SOUND_EFFECTS } from '../../application/ports';
+import { useSoundEffects } from '../audio';
+import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
 
 export interface BottomNavItemIconContext {
@@ -37,14 +40,16 @@ export function BottomNavBar<TKey extends string = string>({
   theme,
 }: BottomNavBarProps<TKey>) {
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const activeSlotSize = Math.round(iconSize * 1.35);
+  const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
+  const activeSlotSize = Math.round(iconSize * 1.25);
 
   return (
     <View
       style={[
         styles.bar,
         {
-          height: height + bottomSafeInset,
+          minHeight: height + bottomSafeInset,
           paddingTop: SPACING.s2,
           paddingBottom: bottomSafeInset,
         },
@@ -62,14 +67,25 @@ export function BottomNavBar<TKey extends string = string>({
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected, disabled: isDisabled }}
               accessibilityLabel={item.label}
-              onPress={item.onPress}
+              disabled={isDisabled}
+              onPress={
+                isDisabled
+                  ? undefined
+                  : () => {
+                      sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                      item.onPress();
+                    }
+              }
               style={({ pressed }) => [
                 styles.item,
                 isDisabled && styles.disabledItem,
                 pressed && !isDisabled && styles.pressedItem,
               ]}
             >
-              <View
+              <AnimatedScale
+                scale={isSelected ? 1.1 : 1}
+                spring={MOTION_SPRINGS.snappy}
+                reduceMotion={reduceMotion}
                 style={[
                   styles.iconSlot,
                   { width: activeSlotSize, height: activeSlotSize },
@@ -83,7 +99,7 @@ export function BottomNavBar<TKey extends string = string>({
                   iconSize,
                   activeSlotSize,
                 })}
-              </View>
+              </AnimatedScale>
               <Text
                 style={[styles.label, isSelected && styles.labelSelected]}
                 numberOfLines={1}
@@ -91,7 +107,13 @@ export function BottomNavBar<TKey extends string = string>({
                 {item.label}
               </Text>
               <View style={styles.activeDotSlot}>
-                {isSelected ? <View style={styles.activeDot} /> : null}
+                <AnimatedScale
+                  scale={isSelected ? 1 : 0}
+                  spring={MOTION_SPRINGS.snappy}
+                  reduceMotion={reduceMotion}
+                >
+                  {isSelected ? <View style={styles.activeDot} /> : null}
+                </AnimatedScale>
               </View>
             </Pressable>
           );
@@ -115,17 +137,16 @@ function createStyles(theme: Theme) {
       width: '100%',
       maxWidth: 480,
       alignSelf: 'center',
-      height: '100%',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
     item: {
       flex: 1,
-      height: '100%',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
+      paddingVertical: 2,
       minHeight: SPACING.touchTargetMin,
     },
     pressedItem: { opacity: 0.72 },

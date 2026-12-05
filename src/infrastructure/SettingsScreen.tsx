@@ -143,6 +143,7 @@ export function SettingsScreen({
                 eyebrowLabel={textCatalog.resolve('settings.account', activeLocale)}
                 session={view.session}
                 authenticatedTitle={authenticatedTitle}
+                guestLabel={textCatalog.resolve('points.guest_label', activeLocale)}
                 signInLabel={textCatalog.resolve('common.sign_in', activeLocale)}
                 logoutLabel={textCatalog.resolve('settings.logout', activeLocale)}
                 theme={theme}

@@ -1,7 +1,7 @@
 import { computeHomeLayoutMetrics } from '../../src/infrastructure/homeLayout';
 import { DEFAULT_HOME_MODE_DESCRIPTORS } from '../../src/infrastructure/homeModeDescriptors';
 import { HOME_TEXT_CATALOG } from '../../src/infrastructure/i18n/homeTranslations';
-import { BUTTON_SIZES, scaleButtonSize } from '../../src/infrastructure/theme';
+import { BUTTON_SIZES, SPACING, TYPOGRAPHY, scaleButtonSize } from '../../src/infrastructure/theme';
 
 describe('Home layout responsiveness and copy stability', () => {
   it('should_keep_game_descriptions_within_similar_lengths_when_checked_in_spanish_and_english', () => {
@@ -73,6 +73,27 @@ describe('Home layout responsiveness and copy stability', () => {
     for (const { width, height } of viewports) {
       const metrics = computeHomeLayoutMetrics(width, height, 'web', 0);
       expect(metrics.estimatedTotalHeight).toBeLessThanOrEqual(height);
+    }
+  });
+
+  it('should_reserve_enough_bottom_nav_height_for_icon_label_and_active_dot_on_desktop_and_compact_viewports', () => {
+    // Arrange
+    const viewports = [
+      { width: 320, height: 568 },
+      { width: 390, height: 844 },
+      { width: 768, height: 700 },
+      { width: 1280, height: 700 },
+      { width: 1440, height: 740 },
+      { width: 1280, height: 800 },
+    ];
+
+    // Act & Assert
+    for (const { width, height } of viewports) {
+      const metrics = computeHomeLayoutMetrics(width, height, 'web', 0);
+      const activeSlotSize = Math.round(metrics.menuIconSize * 1.25);
+      const requiredNavContentHeight =
+        SPACING.s2 + activeSlotSize + 3 + TYPOGRAPHY.caption.lineHeight + 3 + 6 + 4;
+      expect(metrics.menuHeight).toBeGreaterThanOrEqual(requiredNavContentHeight);
     }
   });
 

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text } from 'react-native';
-import type { IAssetResolver } from '../../application/ports';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { STANDARD_SOUND_EFFECTS, type IAssetResolver } from '../../application/ports';
+import { useSoundEffects } from '../audio';
 import type { ModeIconComponent } from '../mode-icons';
+import { AnimatedScale, MOTION_SPRINGS } from '../motion';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, blendHex, type Theme } from '../theme';
 import { renderModeIcon, type ExtendedHomeModeDTO } from './shared';
-
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export interface ModeSelectorTileProps {
   readonly mode: ExtendedHomeModeDTO;
@@ -37,34 +37,28 @@ export function ModeSelectorTile({
   onSelectMode,
 }: ModeSelectorTileProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const [scaleAnim] = useState(() => new Animated.Value(isSelected ? 1.04 : 1));
-
-  useEffect(() => {
-    const targetScale = isSelected ? 1.04 : 1;
-    if (reduceMotion) {
-      scaleAnim.setValue(targetScale);
-      return;
-    }
-    Animated.spring(scaleAnim, {
-      toValue: targetScale,
-      stiffness: 220,
-      damping: 18,
-      mass: 0.85,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
-  }, [isSelected, reduceMotion, scaleAnim]);
-
+  const sfx = useSoundEffects();
   const activeBg = blendHex(theme.surface, theme.primary, isDark ? 0.14 : 0.08);
   const activeBorder = isDark ? theme.primaryHover : theme.primary;
 
   return (
-    <Animated.View style={[styles.tileWrapper, { transform: [{ scale: scaleAnim }] }]}>
+    <AnimatedScale
+      scale={isSelected ? 1.04 : 1}
+      spring={MOTION_SPRINGS.tileSelection}
+      reduceMotion={reduceMotion}
+      style={styles.tileWrapper}
+    >
       <Pressable
         testID={`mode-tile-${mode.id}`}
         accessibilityRole="button"
         accessibilityLabel={modeName}
         accessibilityState={{ selected: isSelected }}
-        onPress={() => onSelectMode(mode)}
+        onPress={() => {
+          sfx.playSfx(
+            isSelected ? STANDARD_SOUND_EFFECTS.UI_CONFIRM : STANDARD_SOUND_EFFECTS.UI_TAP,
+          );
+          onSelectMode(mode);
+        }}
         style={({ pressed }) => [
           styles.tile,
           {
@@ -102,7 +96,7 @@ export function ModeSelectorTile({
           {shortLabel}
         </Text>
       </Pressable>
-    </Animated.View>
+    </AnimatedScale>
   );
 }
 

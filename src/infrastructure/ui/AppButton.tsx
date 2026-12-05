@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -6,6 +6,12 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type SoundEffectId,
+} from '../../application/ports';
+import { useSoundEffects } from '../audio';
+import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { RADIUS, scaleButtonSize, type ButtonSize, type Theme } from '../theme';
 import {
   resolveButtonVariantStyle,
@@ -35,6 +41,7 @@ export interface AppButtonProps {
   readonly badge?: ReactNode;
   readonly accessibilityLabel?: string;
   readonly testID?: string;
+  readonly soundEffect?: SoundEffectId | 'none';
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -59,8 +66,12 @@ export function AppButton({
   badge,
   accessibilityLabel,
   testID,
+  soundEffect = STANDARD_SOUND_EFFECTS.UI_TAP,
   style,
 }: AppButtonProps) {
+  const [isPressed, setIsPressed] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
   const metrics = scaleButtonSize(size, fontScale);
   const variantStyle = resolveButtonVariantStyle(variant, theme, isDark);
   const borderRadius = BUTTON_SHAPE_RADIUS[shape] ?? RADIUS.lg;
@@ -69,53 +80,68 @@ export function AppButton({
     size: metrics.iconSize,
   };
 
+  const handlePress = () => {
+    if (soundEffect !== 'none') {
+      sfx.playSfx(soundEffect);
+    }
+    onPress();
+  };
+
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={metrics.hitSlop}
-      style={({ pressed }) => [
-        styles.base,
-        {
-          minHeight: metrics.minHeight,
-          paddingHorizontal: metrics.paddingHorizontal,
-          paddingVertical: metrics.paddingVertical,
-          borderRadius,
-          gap: metrics.gap,
-          backgroundColor: variantStyle.backgroundColor,
-          borderColor: variantStyle.borderColor,
-          borderWidth: variantStyle.borderWidth,
-        },
-        variantStyle.shadowStyle,
-        fullWidth && styles.fullWidth,
-        disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
-        style,
-      ]}
+    <AnimatedScale
+      scale={isPressed && !disabled ? 0.96 : 1}
+      spring={MOTION_SPRINGS.snappy}
+      reduceMotion={reduceMotion}
+      style={[fullWidth && styles.fullWidth, style]}
     >
-      {leftIcon ? leftIcon(iconCtx) : null}
-      <Text
-        style={[
-          styles.label,
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={handlePress}
+        onPressIn={() => setIsPressed(true)}
+        onPressOut={() => setIsPressed(false)}
+        hitSlop={metrics.hitSlop}
+        style={({ pressed }) => [
+          styles.base,
           {
-            color: variantStyle.textColor,
-            fontSize: metrics.fontSize,
-            lineHeight: metrics.lineHeight,
-            fontWeight: variantStyle.fontWeight,
+            minHeight: metrics.minHeight,
+            paddingHorizontal: metrics.paddingHorizontal,
+            paddingVertical: metrics.paddingVertical,
+            borderRadius,
+            gap: metrics.gap,
+            backgroundColor: variantStyle.backgroundColor,
+            borderColor: variantStyle.borderColor,
+            borderWidth: variantStyle.borderWidth,
           },
+          variantStyle.shadowStyle,
+          fullWidth && styles.fullWidth,
+          disabled && styles.disabled,
+          pressed && !disabled && styles.pressed,
         ]}
-        numberOfLines={1}
-        ellipsizeMode="tail"
       >
-        {label}
-      </Text>
-      {rightIcon ? rightIcon(iconCtx) : null}
-      {badge}
-    </Pressable>
+        {leftIcon ? leftIcon(iconCtx) : null}
+        <Text
+          style={[
+            styles.label,
+            {
+              color: variantStyle.textColor,
+              fontSize: metrics.fontSize,
+              lineHeight: metrics.lineHeight,
+              fontWeight: variantStyle.fontWeight,
+            },
+          ]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          {label}
+        </Text>
+        {rightIcon ? rightIcon(iconCtx) : null}
+        {badge}
+      </Pressable>
+    </AnimatedScale>
   );
 }
 
@@ -132,8 +158,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.97 }],
+    opacity: 0.92,
   },
   label: {
     flexShrink: 1,

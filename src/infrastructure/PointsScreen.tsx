@@ -1,7 +1,37 @@
-import { useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { ITextCatalog, IThemeController, LocaleCode } from '../application/ports';
-import { useTheme } from './theme/useTheme';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import type {
+  IAssetResolver,
+  ITextCatalog,
+  IThemeController,
+  SupportedLocale,
+} from '../application/ports';
+import { HomeBottomMenu } from './home/HomeBottomMenu';
+import { computeHomeLayoutMetrics } from './homeLayout';
+import type { ModeIconComponent } from './mode-icons';
+import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from './motion';
+import { PointsProfileCard } from './points/PointsProfileCard';
+import { SettingsHeader } from './settings/SettingsHeader';
+import {
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  resolveAccentColor,
+  useTheme,
+  type Theme,
+} from './theme';
+import { IconBadge, MenuScreenShell } from './ui';
 
 export interface MatchHistoryItemView {
   readonly gameId: string;
@@ -15,6 +45,7 @@ export interface MatchHistoryItemView {
 export interface PointsEntryView {
   readonly gameId: string;
   readonly nameKey: string;
+  readonly iconKey?: string;
   readonly accentColor: string;
   readonly bestScore: number;
   readonly completedLevels: number;
@@ -26,9 +57,11 @@ interface PointsScreenProps {
   readonly displayName: string | null;
   readonly isAuthenticated: boolean;
   readonly entries: readonly PointsEntryView[];
+  readonly modeIconResolver?: IAssetResolver<ModeIconComponent>;
+  readonly showModeIconBackground?: boolean;
   readonly textCatalog: ITextCatalog;
   readonly themeController: IThemeController;
-  readonly locale: LocaleCode;
+  readonly locale: SupportedLocale;
   readonly onBackHome: () => void;
   readonly onOpenSettings: () => void;
   readonly onOpenAuth: () => void;
@@ -44,6 +77,8 @@ export function PointsScreen({
   displayName,
   isAuthenticated,
   entries,
+  modeIconResolver,
+  showModeIconBackground = false,
   textCatalog,
   themeController,
   locale,
@@ -51,212 +86,266 @@ export function PointsScreen({
   onOpenSettings,
   onOpenAuth,
 }: PointsScreenProps) {
-  const { mode } = useTheme(themeController);
-  const isDark = mode === 'dark';
-  const bg = isDark ? '#0F172A' : '#F8FAFC';
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const innerBg = isDark ? '#0F172A' : '#F1F5F9';
-  const borderColor = isDark ? '#334155' : '#E2E8F0';
-  const textColor = isDark ? '#F8FAFC' : '#0F172A';
-  const mutedColor = isDark ? '#94A3B8' : '#64748B';
+  const { theme, isDark } = useTheme(themeController);
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+
+  const layout = computeHomeLayoutMetrics(
+    viewportWidth,
+    viewportHeight,
+    Platform.OS,
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 0) : 0,
+  );
+
   const t = (key: string) => textCatalog.resolve(key, locale);
 
   const [expandedGameId, setExpandedGameId] = useState<string | null>(
     entries[0]?.gameId ?? null,
   );
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBackHome();
+      return true;
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [onBackHome]);
 
   return (
-    <SafeAreaView style={[styles.page, { backgroundColor: bg }]}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={onBackHome}
-          style={[styles.navBtn, { backgroundColor: cardBg, borderColor }]}
-        >
-          <Text style={[styles.navBtnText, { color: textColor }]}>← {t('common.home')}</Text>
-        </Pressable>
-        <Text style={[styles.title, { color: textColor }]}>{t('points.title')}</Text>
-        <Pressable
-          onPress={onOpenSettings}
-          style={[styles.navBtn, { backgroundColor: cardBg, borderColor }]}
-        >
-          <Text style={[styles.navBtnText, { color: textColor }]}>{t('settings.title')}</Text>
-        </Pressable>
-      </View>
+    <MenuScreenShell
+      theme={theme}
+      isDark={isDark}
+      horizontalPadding={layout.horizontalPadding}
+      topSafeInset={layout.topSafeInset}
+      scrollable
+      bodyPaddingBottom={SPACING.s6}
+      transitionKey="points-screen"
+      header={
+        <SettingsHeader
+          title={t('points.title')}
+          backLabel={t('common.back')}
+          theme={theme}
+          onBack={onBackHome}
+        />
+      }
+      bottomMenu={
+        <HomeBottomMenu
+          selectedMenu="POINTS"
+          isPointsAvailable
+          menuHeight={layout.menuHeight}
+          bottomSafeInset={layout.bottomSafeInset}
+          menuIconSize={layout.menuIconSize}
+          theme={theme}
+          textCatalog={textCatalog}
+          locale={locale}
+          onPressPoints={() => undefined}
+          onPressPlay={onBackHome}
+          onPressSettings={onOpenSettings}
+        />
+      }
+    >
+      <PointsProfileCard
+        displayName={displayName}
+        isAuthenticated={isAuthenticated}
+        guestLabel={t('points.guest_label')}
+        syncedHint={t('points.synced_hint')}
+        guestHint={t('points.guest_hint')}
+        signInLabel={t('common.sign_in')}
+        theme={theme}
+        isDark={isDark}
+        onOpenAuth={onOpenAuth}
+      />
 
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={[styles.profileCard, { backgroundColor: cardBg, borderColor }]}>
-          <Text style={[styles.profileName, { color: textColor }]}>
-            {isAuthenticated && displayName ? displayName : t('points.guest_label')}
-          </Text>
-          <Text style={[styles.profileSub, { color: mutedColor }]}>
-            {isAuthenticated ? t('points.synced_hint') : t('points.guest_hint')}
-          </Text>
-          {!isAuthenticated ? (
-            <Pressable style={styles.signInBtn} onPress={onOpenAuth}>
-              <Text style={styles.signInText}>{t('common.sign_in')}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        {entries.map((entry) => {
-          const isExpanded = expandedGameId === entry.gameId;
-          return (
-            <View
-              key={entry.gameId}
-              style={[
-                styles.modeCard,
-                { backgroundColor: cardBg, borderColor, borderLeftColor: entry.accentColor },
-              ]}
+      {entries.map((entry) => {
+        const isExpanded = expandedGameId === entry.gameId;
+        const resolvedAccent = resolveAccentColor(entry.accentColor, theme);
+        const ModeIcon = entry.iconKey ? modeIconResolver?.resolve(entry.iconKey) : undefined;
+        return (
+          <View key={entry.gameId} style={styles.modeCard}>
+            <Pressable
+              style={styles.modeHeader}
+              onPress={() => setExpandedGameId(isExpanded ? null : entry.gameId)}
             >
-              <Pressable
-                style={styles.modeHeader}
-                onPress={() => setExpandedGameId(isExpanded ? null : entry.gameId)}
-              >
+              <View style={styles.modeLeft}>
+                <IconBadge
+                  testID={`points-mode-icon-${entry.gameId}`}
+                  withBackground={showModeIconBackground}
+                  accentColor={resolvedAccent}
+                  isDark={isDark}
+                  size={showModeIconBackground ? 48 : 36}
+                  shape="rounded"
+                >
+                  {ModeIcon ? (
+                    <ModeIcon color={resolvedAccent} size={32} isSelected={false} />
+                  ) : (
+                    <Text style={[styles.modeIconFallback, { color: resolvedAccent }]}>
+                      {entry.gameId.slice(0, 1).toUpperCase()}
+                    </Text>
+                  )}
+                </IconBadge>
                 <View style={styles.modeInfo}>
-                  <Text style={[styles.modeName, { color: textColor }]}>{t(entry.nameKey)}</Text>
-                  <Text style={[styles.modeSub, { color: mutedColor }]}>
+                  <Text style={styles.modeName}>{t(entry.nameKey)}</Text>
+                  <Text style={styles.modeSub}>
                     {entry.totalLevels !== null
                       ? `${entry.completedLevels} / ${entry.totalLevels}`
                       : `${entry.history.length} ${t('points.matches_label')}`}{' '}
                     · {isExpanded ? '▲' : '▼'}
                   </Text>
                 </View>
-                <View style={styles.scoreBox}>
-                  <Text style={[styles.scoreValue, { color: entry.accentColor }]}>
-                    {entry.bestScore}
-                  </Text>
-                  <Text style={[styles.scoreUnit, { color: mutedColor }]}>{t('common.best')}</Text>
-                </View>
-              </Pressable>
+              </View>
+              <View style={styles.scoreBox}>
+                <Text style={[styles.scoreValue, { color: resolvedAccent }]}>
+                  {entry.bestScore}
+                </Text>
+                <Text style={styles.scoreUnit}>{t('common.best')}</Text>
+              </View>
+            </Pressable>
 
-              {isExpanded ? (
-                <View style={[styles.historyContainer, { borderTopColor: borderColor }]}>
-                  <Text style={[styles.historyTitle, { color: mutedColor }]}>
-                    {t('points.history_title')}
-                  </Text>
-                  {entry.history.length === 0 ? (
-                    <Text style={[styles.emptyHistory, { color: mutedColor }]}>
-                      {t('points.no_matches')}
-                    </Text>
-                  ) : (
-                    entry.history.map((match, idx) => (
-                      <View
-                        key={`${match.finishedAtIso}-${idx}`}
-                        style={[styles.historyRow, { backgroundColor: innerBg }]}
-                      >
-                        <View style={styles.historyLeft}>
-                          <Text style={[styles.historyScore, { color: textColor }]}>
-                            {match.score} pts
-                            {match.score === entry.bestScore && entry.bestScore > 0
-                              ? '  ★'
-                              : ''}
-                          </Text>
-                          <Text style={[styles.historyMeta, { color: mutedColor }]}>
-                            {match.moves} mov · {match.linesCleared} lín
-                            {match.maxStreak > 1 ? ` · racha x${match.maxStreak}` : ''}
-                          </Text>
-                        </View>
-                        <Text style={[styles.historyTime, { color: mutedColor }]}>
-                          {formatTime(match.finishedAtIso)}
+            {isExpanded ? (
+              <AnimatedFade
+                triggerKey={`history-${entry.gameId}`}
+                animateOnMount
+                fromOpacity={0}
+                fromScale={0.98}
+                durationMs={MOTION_TIMINGS.cardFade.durationMs}
+                reduceMotion={reduceMotion}
+                style={styles.historyContainer}
+              >
+                <Text style={styles.historyTitle}>{t('points.history_title')}</Text>
+                {entry.history.length === 0 ? (
+                  <Text style={styles.emptyHistory}>{t('points.no_matches')}</Text>
+                ) : (
+                  entry.history.map((match, idx) => (
+                    <View key={`${match.finishedAtIso}-${idx}`} style={styles.historyRow}>
+                      <View style={styles.historyLeft}>
+                        <Text style={styles.historyScore}>
+                          {match.score} pts
+                          {match.score === entry.bestScore && entry.bestScore > 0 ? '  ★' : ''}
+                        </Text>
+                        <Text style={styles.historyMeta}>
+                          {match.moves} mov · {match.linesCleared} lín
+                          {match.maxStreak > 1 ? ` · racha x${match.maxStreak}` : ''}
                         </Text>
                       </View>
-                    ))
-                  )}
-                </View>
-              ) : null}
-            </View>
-          );
-        })}
-      </ScrollView>
-    </SafeAreaView>
+                      <Text style={styles.historyTime}>{formatTime(match.finishedAtIso)}</Text>
+                    </View>
+                  ))
+                )}
+              </AnimatedFade>
+            ) : null}
+          </View>
+        );
+      })}
+    </MenuScreenShell>
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1 },
-  header: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  title: { fontSize: 20, fontWeight: '800' },
-  navBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  navBtnText: { fontSize: 13, fontWeight: '600' },
-  content: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 32,
-    gap: 12,
-  },
-  profileCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 18,
-    gap: 6,
-  },
-  profileName: { fontSize: 18, fontWeight: '700' },
-  profileSub: { fontSize: 13 },
-  signInBtn: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    backgroundColor: '#0891B2',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  signInText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  modeCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderLeftWidth: 5,
-    overflow: 'hidden',
-  },
-  modeHeader: {
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  modeInfo: { gap: 4 },
-  modeName: { fontSize: 16, fontWeight: '700' },
-  modeSub: { fontSize: 12.5 },
-  scoreBox: { alignItems: 'flex-end' },
-  scoreValue: { fontSize: 24, fontWeight: '800' },
-  scoreUnit: { fontSize: 11, fontWeight: '600' },
-  historyContainer: {
-    borderTopWidth: 1,
-    padding: 14,
-    gap: 8,
-  },
-  historyTitle: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  emptyHistory: { fontSize: 13, fontStyle: 'italic' },
-  historyRow: {
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  historyLeft: { gap: 2 },
-  historyScore: { fontSize: 14.5, fontWeight: '700' },
-  historyMeta: { fontSize: 12 },
-  historyTime: { fontSize: 12, fontWeight: '600' },
-});
+function createStyles(theme: Theme) {
+  return StyleSheet.create({
+    modeCard: {
+      backgroundColor: theme.surface,
+      borderRadius: RADIUS.lg,
+      borderWidth: BORDER_WIDTH.thin,
+      borderColor: theme.borderDefault,
+      overflow: 'hidden',
+      ...theme.shadowLow,
+    },
+    modeHeader: {
+      padding: SPACING.s4,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.s3,
+    },
+    modeLeft: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s3,
+    },
+    modeIconFallback: {
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    modeInfo: { flex: 1, minWidth: 0, gap: SPACING.s1 },
+    modeName: {
+      fontSize: TYPOGRAPHY.subtitle.fontSize,
+      lineHeight: TYPOGRAPHY.subtitle.lineHeight,
+      fontWeight: '700',
+      color: theme.textPrimary,
+    },
+    modeSub: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      color: theme.textSecondary,
+    },
+    scoreBox: { alignItems: 'flex-end' },
+    scoreValue: {
+      fontSize: TYPOGRAPHY.title1.fontSize,
+      lineHeight: 28,
+      fontWeight: '800',
+      fontVariant: ['tabular-nums'],
+    },
+    scoreUnit: {
+      fontSize: TYPOGRAPHY.overline.fontSize,
+      lineHeight: TYPOGRAPHY.overline.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: LETTER_SPACING.overline,
+    },
+    historyContainer: {
+      borderTopWidth: BORDER_WIDTH.thin,
+      borderTopColor: theme.borderDefault,
+      padding: SPACING.s4,
+      gap: SPACING.s2,
+    },
+    historyTitle: {
+      fontSize: TYPOGRAPHY.overline.fontSize,
+      lineHeight: TYPOGRAPHY.overline.lineHeight,
+      fontWeight: '700',
+      color: theme.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: LETTER_SPACING.overline,
+    },
+    emptyHistory: {
+      fontSize: TYPOGRAPHY.body.fontSize,
+      lineHeight: TYPOGRAPHY.body.lineHeight,
+      color: theme.textSecondary,
+      fontStyle: 'italic',
+    },
+    historyRow: {
+      backgroundColor: theme.surfaceSubdued,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: SPACING.s3,
+      paddingVertical: SPACING.s3,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    historyLeft: { gap: 2 },
+    historyScore: {
+      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
+      fontWeight: '700',
+      color: theme.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    historyMeta: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      color: theme.textSecondary,
+    },
+    historyTime: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
+      fontVariant: ['tabular-nums'],
+    },
+  });
+}

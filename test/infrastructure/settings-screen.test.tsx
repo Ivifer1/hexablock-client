@@ -275,7 +275,7 @@ describe('SettingsScreen UI (02 · Ajustes & UC-007)', () => {
         displayName: 'Leo',
       });
     expect(getByTestId('settings-account-avatar-icon')).toBeTruthy();
-    expect(queryByText('L')).toBeNull();
+    expect(getByText('L')).toBeTruthy();
     expect(getByText('Hola, Leo')).toBeTruthy();
 
     // Act: open dialog then cancel
@@ -286,7 +286,9 @@ describe('SettingsScreen UI (02 · Ajustes & UC-007)', () => {
 
     await fireEvent.press(getByTestId('settings-logout-cancel'));
     await rerenderLatest();
-    expect(queryByTestId('settings-logout-dialog')).toBeNull();
+    await waitFor(() => {
+      expect(queryByTestId('settings-logout-dialog')).toBeNull();
+    });
     expect(getByText('Hola, Leo')).toBeTruthy();
 
     // Act: open dialog then confirm
@@ -296,7 +298,9 @@ describe('SettingsScreen UI (02 · Ajustes & UC-007)', () => {
     await rerenderLatest();
 
     // Assert signed out
-    expect(queryByTestId('settings-logout-dialog')).toBeNull();
+    await waitFor(() => {
+      expect(queryByTestId('settings-logout-dialog')).toBeNull();
+    });
     expect(getByTestId('settings-signin-button')).toBeTruthy();
   });
 

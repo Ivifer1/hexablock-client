@@ -1,11 +1,37 @@
 import { StaticAssetResolver } from '../adapters/assets';
+import {
+  AudioCatalog,
+  AudioManager,
+  CompositeGameEventSoundPolicy,
+  GameAudioEventListener,
+  GameEventSoundMapPolicy,
+  MergeEventSoundPolicy,
+  MusicChannel,
+  SilentAudioOutputDriver,
+  SortEventSoundPolicy,
+  SoundEffectChannel,
+  TieredLineClearSoundPolicy,
+} from '../adapters/audio';
+import {
+  DEFAULT_NATIVE_SFX_CATALOG,
+  DEFAULT_SYNTH_SFX_CATALOG,
+  ExpoAudioOutputDriver,
+  UI_SOUND_EFFECTS,
+  WebAudioSynthDriver,
+  hasWebAudioSupport,
+  isTestRuntime,
+} from './audio';
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
   HttpClient,
   HttpLevelCatalogProvider,
   HttpProgressRepository,
+  HttpVariantLevelSource,
+  InMemoryLevelIdRegistry,
   InMemoryTokenStore,
+  LocalSortLevelSource,
+  mapRemoteSortLevel,
   type HttpFetch,
 } from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
@@ -17,9 +43,11 @@ import {
   GamePlayOutputStore,
   HomeOutputStore,
   LevelSelectionOutputStore,
+  MergePlayOutputStore,
   PauseOutputStore,
   RoguelikeOutputStore,
   SettingsOutputStore,
+  SortPlayOutputStore,
   VictoryOutputStore,
 } from '../adapters/state';
 import {
@@ -37,6 +65,8 @@ import {
   DefeatPresenter,
   HexaLinesGameController,
   HexaRelicGameController,
+  HexaMergeGameController,
+  HexaSortGameController,
   HomeController,
   type MatchCompletedSummary,
   HomePresenter,
@@ -52,7 +82,6 @@ import {
   LevelStarsMetricsPolicy,
   LocaleController,
   MockAuthGateway,
-  NoopAudioEngine,
   NoopAuthGateway,
   ObjectivesProgressMetricsPolicy,
   OutcomeMetricsPolicyRegistry,
@@ -78,52 +107,63 @@ import {
   type OutcomeFixtureCatalog,
 } from '../adapters/presentation';
 import type { GameModeDescriptor } from '../application/modes';
-import type {
-  IAssetResolver,
-  IAuthActionController,
-  IAuthFormController,
-  IAuthGatewayPort,
-  IAuthMockModeController,
-  IAuthNavigationPort,
-  IAuthValidationPolicy,
-  IAudioEnginePort,
-  IAudioSettingsPreference,
-  IDefeatController,
-  IDefeatNavigationPort,
-  IGameModeRegistry,
-  IGamePieceActionsController,
-  IGamePlayController,
-  IHomeController,
-  IHomeNavigationPort,
-  IHomeProgressProvider,
-  IHomeSelectionPreference,
-  IHomeSessionReader,
-  ILevelCatalogProvider,
-  ILevelSelectionController,
-  ILevelSelectionNavigationPort,
-  ILocaleCatalog,
-  ILocaleController,
-  ILocalePreference,
-  IOutcomeFixtureProvider,
-  IOutcomeMetricsPolicy,
-  IOutcomeMetricsPolicyRegistry,
-  IPauseController,
-  IPauseNavigationPort,
-  IRoguelikeActionsController,
-  IRoguelikeController,
-  IRoguelikeShopController,
-  ISessionActionsPort,
-  ISettingsAccountController,
-  ISettingsNavigationPort,
-  ISettingsPreferencesController,
-  ITextCatalog,
-  IThemeController,
-  IThemePreference,
-  IVictoryController,
-  IVictoryNavigationPort,
-  LocaleCode,
-  ThemeMode,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IAssetResolver,
+  type IAudioAssetCatalog,
+  type IAudioEnginePort,
+  type IAudioOutputDriver,
+  type IAudioSettingsPreference,
+  type IAuthActionController,
+  type IAuthFormController,
+  type IAuthGatewayPort,
+  type IAuthMockModeController,
+  type IAuthNavigationPort,
+  type IAuthValidationPolicy,
+  type IDefeatController,
+  type IDefeatNavigationPort,
+  type IGameAudioEventListener,
+  type IGameEventSoundPolicy,
+  type IGameModeRegistry,
+  type IGamePieceActionsController,
+  type IGamePlayController,
+  type IHomeController,
+  type IMergeGamePlayController,
+  type IHomeNavigationPort,
+  type IHomeProgressProvider,
+  type IHomeSelectionPreference,
+  type IHomeSessionReader,
+  type ILevelCatalogProvider,
+  type ILevelSelectionController,
+  type ILevelSelectionNavigationPort,
+  type ILocaleCatalog,
+  type ILocaleController,
+  type ILocalePreference,
+  type IMusicPlayer,
+  type IOutcomeFixtureProvider,
+  type IOutcomeMetricsPolicy,
+  type IOutcomeMetricsPolicyRegistry,
+  type IPauseController,
+  type IPauseNavigationPort,
+  type IRoguelikeActionsController,
+  type IRoguelikeController,
+  type IRoguelikeShopController,
+  type ISessionActionsPort,
+  type ISettingsAccountController,
+  type ISettingsNavigationPort,
+  type ISettingsPreferencesController,
+  type ISoundEffectPlayer,
+  type ISortMoveActionsController,
+  type ISortSessionController,
+  type ITextCatalog,
+  type IThemeController,
+  type IThemePreference,
+  type IVictoryController,
+  type IVictoryNavigationPort,
+  type LocaleCode,
+  type ThemeMode,
 } from '../application/ports';
+import { LINES_EVENT_TYPES } from '../domain/variants/hexa-lines';
 import type {
   AuthEntryOrigin,
   AuthScreenMode,
@@ -131,6 +171,7 @@ import type {
   LevelSelectionItemDTO,
   ScreenLoadState,
   SettingsEntryOrigin,
+  SortPlayViewDTO,
 } from '../application/dtos';
 import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
@@ -201,6 +242,9 @@ export interface CompositionRootOptions {
   readonly outcomeMetricsPolicies?: Readonly<Record<string, IOutcomeMetricsPolicy>>;
   readonly outcomeMetricsPolicyRegistry?: IOutcomeMetricsPolicyRegistry;
   readonly audioSettingsPreference?: IAudioSettingsPreference;
+  readonly audioOutputDriver?: IAudioOutputDriver;
+  readonly audioCatalog?: IAudioAssetCatalog;
+  readonly gameEventSoundPolicies?: readonly IGameEventSoundPolicy[];
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
   readonly localePreference?: ILocalePreference;
@@ -248,6 +292,8 @@ export class CompositionRoot {
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly gamePlayOutput: GamePlayOutputStore;
   public readonly roguelikeOutput: RoguelikeOutputStore;
+  public readonly mergePlayOutput: MergePlayOutputStore;
+  public readonly sortPlayOutput: SortPlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -259,6 +305,10 @@ export class CompositionRoot {
   public readonly themePreference: IThemePreference;
   public readonly themeController: IThemeController;
   public readonly audioSettingsPreference: IAudioSettingsPreference;
+  public readonly audioCatalog: IAudioAssetCatalog;
+  public readonly soundEffectPlayer: ISoundEffectPlayer;
+  public readonly musicPlayer: IMusicPlayer;
+  public readonly gameAudioListener: IGameAudioEventListener;
   public readonly audioEngine: IAudioEnginePort;
   public readonly localeCatalog: ILocaleCatalog;
   public readonly localePreference: ILocalePreference;
@@ -293,6 +343,9 @@ export class CompositionRoot {
   public readonly roguelikeController: IRoguelikeController;
   public readonly roguelikeActionsController: IRoguelikeActionsController;
   public readonly roguelikeShopController: IRoguelikeShopController;
+  public readonly mergeGamePlayController: IMergeGamePlayController;
+  public readonly sortSessionController: ISortSessionController;
+  public readonly sortMoveActions: ISortMoveActionsController;
   public readonly pauseNavigator: IPauseNavigationPort;
   public readonly pausePresenter: IPausePresenter;
   public readonly pauseController: IPauseController;
@@ -302,6 +355,7 @@ export class CompositionRoot {
   private readonly authState: AuthStateHolder;
   private readonly levelSelectionState: LevelSelectionStateHolder;
   private readonly sessionBestScores = new Map<GameId, number>();
+  private readonly sessionCompletedLevels = new Map<GameId, number>();
   private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
   private readonly progressRepository?: HttpProgressRepository;
   private readonly pauseState: PauseStateHolder;
@@ -349,12 +403,22 @@ export class CompositionRoot {
     this.controlsOutput = new GameControlsOutputStore();
     this.gamePlayOutput = new GamePlayOutputStore();
     this.roguelikeOutput = new RoguelikeOutputStore();
+    this.mergePlayOutput = new MergePlayOutputStore();
+    this.sortPlayOutput = new SortPlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
     this.pauseOutput = new PauseOutputStore();
     this.homeSelectionPreference = new HomeSelectionPreference();
-    this.progressProvider = options.progressProvider ?? new DefaultHomeProgressProvider();
+    this.progressProvider =
+      options.progressProvider ??
+      new DefaultHomeProgressProvider({
+        levels: (descriptor) => ({
+          kind: 'LEVELS',
+          completed: this.sessionCompletedLevels.get(descriptor.id) ?? 0,
+          total: descriptor.totalLevels ?? 0,
+        }),
+      });
     const defaultSessionReader = new InMemoryHomeSessionReader();
     const tokenStore = new InMemoryTokenStore();
     const resolvedApiBaseUrl = (
@@ -385,7 +449,55 @@ export class CompositionRoot {
       new ThemeController(this.themePreference, options.initialThemeMode ?? 'light');
     this.audioSettingsPreference =
       options.audioSettingsPreference ?? new InMemoryAudioSettingsPreference();
-    this.audioEngine = options.audioEngine ?? new NoopAudioEngine();
+    const useWebAudio = hasWebAudioSupport();
+    const useNativeAudio = !useWebAudio && !isTestRuntime();
+    const audioDriver =
+      options.audioOutputDriver ??
+      (useWebAudio
+        ? new WebAudioSynthDriver()
+        : useNativeAudio
+          ? new ExpoAudioOutputDriver()
+          : new SilentAudioOutputDriver());
+    this.audioCatalog =
+      options.audioCatalog ??
+      new AudioCatalog({
+        sfx: useNativeAudio ? DEFAULT_NATIVE_SFX_CATALOG : DEFAULT_SYNTH_SFX_CATALOG,
+      });
+    const sfxChannel = new SoundEffectChannel({
+      driver: audioDriver,
+      catalog: this.audioCatalog,
+    });
+    const musicChannel = new MusicChannel({
+      driver: audioDriver,
+      catalog: this.audioCatalog,
+    });
+    const audioManager = new AudioManager({ sfxChannel, musicChannel });
+    this.soundEffectPlayer = audioManager;
+    this.musicPlayer = audioManager;
+    this.audioEngine = options.audioEngine ?? audioManager;
+
+    const tieredLinesClearSoundPolicy = new TieredLineClearSoundPolicy({
+      eventType: LINES_EVENT_TYPES.LINES_CLEARED,
+      singleClearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: UI_SOUND_EFFECTS.COMBO_SUPER,
+      megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
+    });
+    const defaultLinesSoundPolicy = new GameEventSoundMapPolicy({
+      [LINES_EVENT_TYPES.TRAY_REFILLED]: STANDARD_SOUND_EFFECTS.TRAY_REFILL,
+    });
+    const mergeSoundPolicy = new MergeEventSoundPolicy();
+    const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
+      tieredLinesClearSoundPolicy,
+      defaultLinesSoundPolicy,
+      mergeSoundPolicy,
+      new SortEventSoundPolicy(),
+      ...(options.gameEventSoundPolicies ?? []),
+    ]);
+    this.gameAudioListener = new GameAudioEventListener({
+      sfxPlayer: this.soundEffectPlayer,
+      eventSoundPolicy: compositeEventSoundPolicy,
+    });
     this.localeCatalog = options.localeCatalog ?? new StaticLocaleCatalog(DEFAULT_LOCALES);
     this.localePreference = options.localePreference ?? new InMemoryLocalePreference();
     this.localeController =
@@ -479,11 +591,39 @@ export class CompositionRoot {
       presenter: this.authPresenter,
     });
     this.levelSelectionState = new LevelSelectionStateHolder();
+    const levelIdRegistry = new InMemoryLevelIdRegistry();
+    const remoteGameIdMap: Record<string, string> = {};
+    const levelBasedVariants = new Set<string>();
+    const maxStarsByVariant: Record<string, number> = {};
+    for (const desc of descriptors) {
+      if (desc.remoteGameId) {
+        remoteGameIdMap[desc.id] = desc.remoteGameId;
+      }
+      if (desc.entryKind === 'LEVELS') {
+        levelBasedVariants.add(desc.id);
+        maxStarsByVariant[desc.id] = desc.showsStars === false ? 0 : 3;
+      }
+    }
+    const progressRepository = httpClient
+      ? new HttpProgressRepository({
+          httpClient,
+          remoteGameIdMap,
+          levelBasedVariants,
+          maxStarsByVariant,
+          levelIdRegistry,
+        })
+      : undefined;
+    this.progressRepository = progressRepository;
     const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
       (httpClient
-        ? new HttpLevelCatalogProvider({ httpClient, fallback: fallbackLevelCatalog })
+        ? new HttpLevelCatalogProvider({
+            httpClient,
+            fallback: fallbackLevelCatalog,
+            levelIdRegistry,
+            progressRepository,
+          })
         : fallbackLevelCatalog);
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
@@ -527,20 +667,12 @@ export class CompositionRoot {
       () => this.defeatOutput.current,
       this.defeatNavigator,
     );
-    const remoteGameIdMap: Record<string, string> = {};
-    for (const desc of descriptors) {
-      if (desc.remoteGameId) {
-        remoteGameIdMap[desc.id] = desc.remoteGameId;
-      }
-    }
-    const progressRepository = httpClient
-      ? new HttpProgressRepository({ httpClient, remoteGameIdMap })
-      : undefined;
-    this.progressRepository = progressRepository;
     const linesController = new HexaLinesGameController({
       output: this.gamePlayOutput,
       catalog: this.modeRegistry,
       progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -569,6 +701,72 @@ export class CompositionRoot {
     this.roguelikeController = relicController;
     this.roguelikeActionsController = relicController;
     this.roguelikeShopController = relicController;
+    this.mergeGamePlayController = new HexaMergeGameController({
+      output: this.mergePlayOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+      onMatchCompleted: (summary) => {
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+      },
+    });
+    const localSortLevelSource = new LocalSortLevelSource();
+    const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
+    const sortLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'sort',
+          remoteGameId: sortRemoteGameId,
+          mapRemoteLevel: mapRemoteSortLevel,
+          fallback: localSortLevelSource,
+          levelIdRegistry,
+        })
+      : localSortLevelSource;
+    const sortController = new HexaSortGameController({
+      output: this.sortPlayOutput,
+      catalog: this.modeRegistry,
+      levelSource: sortLevelSource,
+      progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onLevelCompleted: (summary) => {
+        const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
+        if (summary.score > prev) {
+          this.sessionBestScores.set(summary.gameId, summary.score);
+        }
+        const prevCompleted = this.sessionCompletedLevels.get(summary.gameId) ?? 0;
+        if (summary.levelNumber > prevCompleted) {
+          this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
+        }
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(
+          summary.gameId,
+          [
+            {
+              gameId: summary.gameId,
+              score: summary.score,
+              moves: summary.moves,
+              linesCleared: summary.goalsCompleted,
+              maxStreak: 0,
+              finishedAtIso: summary.finishedAtIso,
+            },
+            ...list,
+          ].slice(0, 20),
+        );
+      },
+    });
+    this.sortSessionController = sortController;
+    this.sortMoveActions = sortController;
     this.pauseState = new PauseStateHolder({
       isOpen: false,
       gameId: descriptors[0]?.id ?? 'lines',
@@ -595,6 +793,41 @@ export class CompositionRoot {
       state,
       isPointsAvailable,
     });
+    if (state === 'NORMAL') {
+      void this.hydrateHomeProgress(isPointsAvailable);
+    }
+  }
+
+  private async hydrateHomeProgress(isPointsAvailable: boolean): Promise<void> {
+    if (!this.progressRepository || !this.sessionReader.getSnapshot().isAuthenticated) {
+      return;
+    }
+    const levelModes = this.modeRegistry
+      .findAll()
+      .filter((mode) => mode.entryKind === 'LEVELS');
+    let changed = false;
+    await Promise.all(
+      levelModes.map(async (mode) => {
+        try {
+          const remote = await this.progressRepository?.findByVariant(mode.id);
+          if (!remote) return;
+          const prev = this.sessionCompletedLevels.get(mode.id) ?? 0;
+          if (remote.completedCount !== prev) {
+            this.sessionCompletedLevels.set(mode.id, remote.completedCount);
+            changed = true;
+          }
+        } catch {
+          // Keep current local count when offline.
+        }
+      }),
+    );
+    if (changed) {
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state: 'NORMAL',
+        isPointsAvailable,
+      });
+    }
   }
 
   public initializeSettings(origin: SettingsEntryOrigin = 'HOME'): void {
@@ -644,10 +877,120 @@ export class CompositionRoot {
     this.roguelikeController.startRun(gameId);
   }
 
+  public initializeMergeGame(gameId: GameId): void {
+    void this.mergeGamePlayController.start(gameId);
+  }
+
+  public presentMergeDefeat(view: {
+    readonly gameId: GameId;
+    readonly score: number;
+    readonly bestScore: number;
+    readonly isNewBest: boolean;
+    readonly moveCount: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_lines' },
+      reasonLabel: { key: 'defeat.reason_merge' },
+      score: view.score,
+      reason: 'NO_VALID_MOVES',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.isNewBest,
+      secondaryStats: [
+        {
+          key: 'moves',
+          icon: 'GRID',
+          label: { key: 'common.moves' },
+          value: view.moveCount,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
+  }
+
+  public initializeSortLevel(levelNumber: number): void {
+    this.sortSessionController.startLevel(levelNumber);
+  }
+
+  public presentSortVictory(view: SortPlayViewDTO): void {
+    const hasNextLevel = view.levelNumber < view.totalLevels;
+    this.victoryPresenter.present({
+      gameId: view.gameId,
+      levelNumber: view.levelNumber,
+      title: { key: 'victory.title_level' },
+      score: view.score,
+      result: {
+        kind: 'OBJECTIVES',
+        goalsCompleted: view.goalsCompleted,
+        goalsTotal: view.goalTarget,
+        score: view.score,
+      },
+      isNewBest: view.score > 0 && view.score >= view.bestScore,
+      hasNextLevel,
+      canKeepPlaying: false,
+      availableActions: hasNextLevel
+        ? ['NEXT_LEVEL', 'REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME']
+        : ['REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME'],
+    });
+  }
+
+  public presentSortDefeat(view: SortPlayViewDTO): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      levelNumber: view.levelNumber,
+      title: { key: 'defeat.title_sort' },
+      reasonLabel: { key: 'defeat.reason_sort' },
+      score: view.score,
+      reason: 'BOARD_FULL',
+      completedGoals: view.goalsCompleted,
+      totalGoals: view.goalTarget,
+      bestScore: view.bestScore,
+      isNewBest: false,
+      tone: 'DEFEAT',
+      availableActions: ['RETRY', 'GO_TO_LEVELS', 'GO_HOME'],
+    });
+  }
+
+  public presentGameDefeat(view: {
+    readonly gameId: GameId;
+    readonly score: number;
+    readonly bestScore: number;
+    readonly isNewBest: boolean;
+    readonly moveCount: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_lines' },
+      reasonLabel: { key: 'defeat.reason_lines' },
+      score: view.score,
+      reason: 'NO_PIECE_FITS',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.isNewBest,
+      secondaryStats: [
+        {
+          key: 'moves',
+          icon: 'GRID',
+          label: { key: 'common.moves' },
+          value: view.moveCount,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
+  }
+
   public async loadPointsSummary(): Promise<
     readonly {
       readonly gameId: GameId;
       readonly nameKey: string;
+      readonly iconKey: string;
       readonly accentColor: string;
       readonly bestScore: number;
       readonly completedLevels: number;
@@ -671,14 +1014,31 @@ export class CompositionRoot {
             // Keep local session best score on network error.
           }
         }
+        const sessionHistory = this.matchHistoryByGameId.get(mode.id) ?? [];
+        const history: readonly MatchCompletedSummary[] =
+          sessionHistory.length > 0
+            ? sessionHistory
+            : bestScore > 0 || completedLevels > 0
+              ? [
+                  {
+                    gameId: mode.id,
+                    score: bestScore,
+                    moves: 0,
+                    linesCleared: completedLevels,
+                    maxStreak: 0,
+                    finishedAtIso: new Date().toISOString(),
+                  },
+                ]
+              : [];
         return {
           gameId: mode.id,
           nameKey: mode.nameKey,
+          iconKey: mode.iconKey,
           accentColor: mode.accentColor,
           bestScore,
           completedLevels,
           totalLevels: mode.totalLevels ?? null,
-          history: this.matchHistoryByGameId.get(mode.id) ?? [],
+          history,
         };
       }),
     );

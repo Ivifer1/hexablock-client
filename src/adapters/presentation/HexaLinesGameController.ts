@@ -5,17 +5,25 @@ import type {
   GamePlayViewDTO,
   TrayPieceViewDTO,
 } from '../../application/dtos';
-import type {
-  IGameModeCatalog,
-  IGamePieceActionsController,
-  IGamePlayController,
-  IProgressRepository,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IGameAudioEventListener,
+  type IGameModeCatalog,
+  type IGamePieceActionsController,
+  type IGamePlayController,
+  type IProgressRepository,
+  type ISoundEffectPlayer,
+  type IUseCase,
 } from '../../application/ports';
 import type { IGamePlayOutputPort } from '../../application/ports/output/IGamePlayOutputPort';
-import { ApplyMoveUseCase } from '../../application/use-cases/apply-move.use-case';
+import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
+import {
+  ApplyMoveUseCase,
+  type ApplyMoveRequest,
+} from '../../application/use-cases/apply-move.use-case';
 import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
-import { GameEngine } from '../../domain/engine';
+import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { SeededRandom } from '../../domain/random/seeded-random';
 import { GameStatus } from '../../domain/rules/game-status';
 import { PiecePlacementValidationService } from '../../domain/services/piece-placement-validation.service';
@@ -44,6 +52,8 @@ export interface HexaLinesGameControllerConfig {
   readonly output: IGamePlayOutputPort;
   readonly catalog: IGameModeCatalog;
   readonly progressRepository?: IProgressRepository;
+  readonly audioListener?: IGameAudioEventListener;
+  readonly sfxPlayer?: ISoundEffectPlayer;
   readonly onExitHome: () => void;
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
@@ -73,6 +83,8 @@ export class HexaLinesGameController
   private readonly catalog: IGameModeCatalog;
   private readonly progressRepository?: IProgressRepository;
   private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly audioListener?: IGameAudioEventListener;
+  private readonly sfxPlayer?: ISoundEffectPlayer;
   private readonly onExitHome: () => void;
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
@@ -83,10 +95,9 @@ export class HexaLinesGameController
     LinesMove<HexCoord>,
     LinesState<HexCoord, HexDirection>
   >;
-  private applyMoveUseCase?: ApplyMoveUseCase<
-    HexaLinesColor,
-    LinesMove<HexCoord>,
-    LinesState<HexCoord, HexDirection>
+  private applyMoveUseCase?: IUseCase<
+    ApplyMoveRequest<LinesMove<HexCoord>>,
+    MoveOutcome<LinesState<HexCoord, HexDirection>>
   >;
   private activeGameId: GameId = '';
   private titleKey = 'game.lines.name';
@@ -112,6 +123,8 @@ export class HexaLinesGameController
     this.recordProgressUseCase = config.progressRepository
       ? new RecordProgressUseCase(config.progressRepository)
       : undefined;
+    this.audioListener = config.audioListener;
+    this.sfxPlayer = config.sfxPlayer;
     this.onExitHome = config.onExitHome;
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.onMatchCompleted = config.onMatchCompleted;
@@ -134,9 +147,15 @@ export class HexaLinesGameController
     if (!this.canInteract()) return;
     if (!this.engine?.getState().tray[trayIndex]) return;
 
-    this.selectedTrayIndex = this.selectedTrayIndex === trayIndex ? null : trayIndex;
+    if (this.selectedTrayIndex === trayIndex) {
+      this.rotateTrayPiece(trayIndex);
+      return;
+    }
+
+    this.selectedTrayIndex = trayIndex;
     this.preview = null;
     this.lastClearedKeys = new Set();
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
     this.presentCurrentState();
   }
 
@@ -148,6 +167,7 @@ export class HexaLinesGameController
     this.selectedTrayIndex = trayIndex;
     this.preview = null;
     this.lastClearedKeys = new Set();
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.PIECE_ROTATE);
     this.presentCurrentState();
   }
 
@@ -282,7 +302,13 @@ export class HexaLinesGameController
       undoLimit: this.factory.createUndoLimit(),
     });
     const startUseCase = new StartGameUseCase(this.engine);
-    this.applyMoveUseCase = new ApplyMoveUseCase(this.engine);
+    const baseApplyMove = new ApplyMoveUseCase(this.engine);
+    this.applyMoveUseCase = this.audioListener
+      ? new AudioFeedbackUseCaseDecorator({
+          inner: baseApplyMove,
+          audioListener: this.audioListener,
+        })
+      : baseApplyMove;
 
     const initialState = this.factory.createInitialState(pieceSource);
     await startUseCase.execute({ initialState });

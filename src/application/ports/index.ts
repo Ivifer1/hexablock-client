@@ -14,11 +14,26 @@ export type {
   AuthFormFields,
   IAuthValidationPolicy,
 } from './IAuthValidationPolicy';
+export {
+  STANDARD_MUSIC_TRACKS,
+  STANDARD_SOUND_EFFECTS,
+} from './audio-types';
+export type {
+  AudioResourceSource,
+  MusicTrackId,
+  SoundEffectId,
+} from './audio-types';
+export type { IAudioAssetCatalog } from './IAudioAssetCatalog';
 export type { IAudioEnginePort } from './IAudioEnginePort';
+export type { IAudioOutputDriver } from './IAudioOutputDriver';
 export type {
   AudioSettingsSnapshot,
   IAudioSettingsPreference,
 } from './IAudioSettingsPreference';
+export type { IGameAudioEventListener } from './IGameAudioEventListener';
+export type { IGameEventSoundPolicy } from './IGameEventSoundPolicy';
+export type { IMusicPlayer } from './IMusicPlayer';
+export type { ISoundEffectPlayer } from './ISoundEffectPlayer';
 export type { IClockPort } from './IClockPort';
 export type { IDefeatController } from './IDefeatController';
 export type { IDefeatNavigationPort } from './IDefeatNavigationPort';
@@ -26,6 +41,7 @@ export type { IErrorReporterPort } from './IErrorReporterPort';
 export type { IGameModeCatalog, IGameModeRegistry } from './IGameModeRegistry';
 export type { IGamePieceActionsController } from './IGamePieceActionsController';
 export type { IGamePlayController } from './IGamePlayController';
+export type { IMergeGamePlayController } from './IMergeGamePlayController';
 export type { IGameSessionStore } from './IGameSessionStore';
 export type { IHomeController } from './IHomeController';
 export type { HomeDestination, IHomeNavigationPort } from './IHomeNavigationPort';
@@ -57,10 +73,14 @@ export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';
 export type { ISettingsNavigationPort } from './ISettingsNavigationPort';
 export type { ISettingsPreferencesController } from './ISettingsPreferencesController';
+export type { ISortSessionController } from './ISortGamePlayController';
+export type { ISortMoveActionsController } from './ISortMoveActionsController';
+export type { ISortGamePlayOutputPort } from './output/ISortGamePlayOutputPort';
 export type { ITextCatalog, LocaleCode, SupportedLocale } from './ITextCatalog';
 export type { IThemeController } from './IThemeController';
 export type { IThemePreference, ThemeMode } from './IThemePreference';
 export type { IUseCase } from './IUseCase';
+export type { IVariantLevelSource } from './IVariantLevelSource';
 export type { IVictoryController } from './IVictoryController';
 export type { IVictoryNavigationPort } from './IVictoryNavigationPort';
 export type { PreferenceSaveResult } from './PreferenceSaveResult';

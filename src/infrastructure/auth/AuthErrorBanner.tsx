@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
 import {
   BORDER_WIDTH,
   RADIUS,
@@ -22,16 +23,26 @@ export function AuthErrorBanner({
   isDark,
 }: AuthErrorBannerProps) {
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
+  const reduceMotion = useReducedMotion();
 
   return (
-    <View
-      testID="auth-error-banner"
-      accessibilityRole="alert"
-      style={styles.banner}
+    <AnimatedFade
+      triggerKey={message}
+      animateOnMount
+      fromOpacity={0}
+      fromScale={0.97}
+      durationMs={MOTION_TIMINGS.cardFade.durationMs}
+      reduceMotion={reduceMotion}
     >
-      <AlertCircleIcon color={theme.danger} size={20} />
-      <Text style={styles.message}>{message}</Text>
-    </View>
+      <View
+        testID="auth-error-banner"
+        accessibilityRole="alert"
+        style={styles.banner}
+      >
+        <AlertCircleIcon color={theme.danger} size={20} />
+        <Text style={styles.message}>{message}</Text>
+      </View>
+    </AnimatedFade>
   );
 }
 

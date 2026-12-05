@@ -58,9 +58,9 @@ export class HomeController implements IHomeController {
     this.navigator.navigate('SETTINGS');
   }
 
-  public openPoints(hasSession: boolean, isAvailable = true): boolean {
+  public openPoints(_hasSession: boolean, isAvailable = true): boolean {
     if (!isAvailable) return false;
-    this.navigator.navigate(hasSession ? 'RANKING' : 'LOGIN');
+    this.navigator.navigate('RANKING');
     return true;
   }
 

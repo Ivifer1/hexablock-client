@@ -20,7 +20,11 @@ export type {
   AppButtonVariantStrategy,
   AppButtonVariantStyle,
 } from './buttonVariants';
+export { IconBadge } from './IconBadge';
+export type { IconBadgeProps, IconBadgeShape } from './IconBadge';
 export { MenuBackground, buildMenuHexPatternSvg } from './MenuBackground';
 export type { MenuBackgroundProps } from './MenuBackground';
 export { MenuScreenShell } from './MenuScreenShell';
 export type { MenuScreenShellProps } from './MenuScreenShell';
+export { UserAvatar } from './UserAvatar';
+export type { UserAvatarProps } from './UserAvatar';

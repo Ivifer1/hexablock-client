@@ -1,7 +1,13 @@
-import type { LevelSelectionItemDTO } from '../../application/dtos';
+import type { LevelSelectionItemDTO, LevelStatus } from '../../application/dtos';
 import type { GameModeDescriptor } from '../../application/modes';
-import type { ILevelCatalogProvider, LevelCatalogResult } from '../../application/ports';
+import type {
+  ILevelCatalogProvider,
+  IProgressRepository,
+  LevelCatalogResult,
+} from '../../application/ports';
+import type { GameProgress } from '../../domain/progress';
 import type { HttpClient } from './http-client';
+import type { InMemoryLevelIdRegistry } from './InMemoryLevelIdRegistry';
 
 interface RemoteLevelSummary {
   readonly id: string;
@@ -16,19 +22,26 @@ interface RemoteLevelsListResponse {
 export interface HttpLevelCatalogProviderConfig {
   readonly httpClient: HttpClient;
   readonly fallback?: ILevelCatalogProvider;
+  readonly levelIdRegistry?: InMemoryLevelIdRegistry;
+  readonly progressRepository?: IProgressRepository;
 }
 
 /**
  * HTTP adapter implementing ILevelCatalogProvider against GET /api/v1/levels?gameId=...
- * Falls back to an offline provider when the backend is unreachable.
+ * Merges persisted player progress (when available) to compute COMPLETED / AVAILABLE / LOCKED
+ * statuses, and falls back to an offline provider when the backend is unreachable or empty.
  */
 export class HttpLevelCatalogProvider implements ILevelCatalogProvider {
   private readonly httpClient: HttpClient;
   private readonly fallback?: ILevelCatalogProvider;
+  private readonly levelIdRegistry?: InMemoryLevelIdRegistry;
+  private readonly progressRepository?: IProgressRepository;
 
   public constructor(config: HttpLevelCatalogProviderConfig) {
     this.httpClient = config.httpClient;
     this.fallback = config.fallback;
+    this.levelIdRegistry = config.levelIdRegistry;
+    this.progressRepository = config.progressRepository;
   }
 
   public async loadLevels(descriptor: GameModeDescriptor): Promise<LevelCatalogResult> {
@@ -40,10 +53,13 @@ export class HttpLevelCatalogProvider implements ILevelCatalogProvider {
         `/api/v1/levels?gameId=${query}`,
       );
 
-      if (response.ok && Array.isArray(response.data?.items)) {
+      if (response.ok && Array.isArray(response.data?.items) && response.data.items.length > 0) {
+        const sorted = [...response.data.items].sort((a, b) => a.order - b.order);
+        this.registerRemoteIds(descriptor.id, sorted);
+        const progress = await this.loadProgressSafely(descriptor.id);
         return {
           ok: true,
-          levels: this.mapItems(response.data.items),
+          levels: this.mapItems(sorted, progress),
           isOffline: false,
         };
       }
@@ -54,14 +70,52 @@ export class HttpLevelCatalogProvider implements ILevelCatalogProvider {
     return this.loadOfflineFallback(descriptor);
   }
 
-  private mapItems(items: readonly RemoteLevelSummary[]): readonly LevelSelectionItemDTO[] {
-    const sorted = [...items].sort((a, b) => a.order - b.order);
-    return sorted.map((item, index) => ({
-      levelNumber: item.order,
-      status: index === 0 ? 'AVAILABLE' : 'LOCKED',
-      stars: 0,
-      bestScore: null,
-    }));
+  private registerRemoteIds(
+    variantId: string,
+    items: readonly RemoteLevelSummary[],
+  ): void {
+    for (const item of items) {
+      if (typeof item.id === 'string' && item.id.length > 0) {
+        this.levelIdRegistry?.register(variantId, item.order, item.id);
+      }
+    }
+  }
+
+  private async loadProgressSafely(variantId: string): Promise<GameProgress | undefined> {
+    if (!this.progressRepository) {
+      return undefined;
+    }
+    try {
+      return await this.progressRepository.findByVariant(variantId);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private mapItems(
+    sorted: readonly RemoteLevelSummary[],
+    progress: GameProgress | undefined,
+  ): readonly LevelSelectionItemDTO[] {
+    let previousCompleted = true;
+    const savedBest = progress && progress.bestScore > 0 ? progress.bestScore : null;
+    return sorted.map((item) => {
+      const isCompleted = progress?.hasCompleted(item.order) ?? false;
+      const status = this.resolveStatus(isCompleted, previousCompleted);
+      previousCompleted = isCompleted;
+      return {
+        levelNumber: item.order,
+        status,
+        stars: isCompleted ? (progress?.starsFor(item.order) ?? 0) : 0,
+        bestScore: isCompleted ? savedBest : null,
+      };
+    });
+  }
+
+  private resolveStatus(isCompleted: boolean, previousCompleted: boolean): LevelStatus {
+    if (isCompleted) {
+      return 'COMPLETED';
+    }
+    return previousCompleted ? 'AVAILABLE' : 'LOCKED';
   }
 
   private async loadOfflineFallback(descriptor: GameModeDescriptor): Promise<LevelCatalogResult> {
