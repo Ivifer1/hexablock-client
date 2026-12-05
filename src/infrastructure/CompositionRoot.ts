@@ -1,3 +1,4 @@
+import backendConfig from './config/backend.json';
 import { StaticAssetResolver } from '../adapters/assets';
 import {
   AudioCatalog,
@@ -414,7 +415,7 @@ export class CompositionRoot {
     const resolvedApiBaseUrl = (
       options.apiBaseUrl ??
       process.env.EXPO_PUBLIC_API_URL ??
-      ''
+      backendConfig.apiBaseUrl
     ).trim();
     const httpClient =
       resolvedApiBaseUrl.length > 0
