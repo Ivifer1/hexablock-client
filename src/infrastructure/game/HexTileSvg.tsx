@@ -21,14 +21,11 @@ export const CELL_COLOR_PALETTE: Readonly<Record<string, string>> = {
  * Calm tonal teal palette for Hexa Lines, where color has no matching rule
  * and contrast is reserved for the luminous gold line-clear highlight.
  */
-export const LINES_TONAL_PALETTE: Readonly<Record<string, string>> = {
-  cyan: '#0891B2',
-  blue: '#0E7490',
-  emerald: '#0D9488',
-  amber: '#0891B2',
-  violet: '#0E7490',
-  rose: '#0D9488',
-};
+export const LINES_TEAL_MOSAIC_SHADES: readonly string[] = [
+  '#0891B2',
+  '#0E7490',
+  '#0D9488',
+];
 
 export const LINES_CLEAR_GOLD_FILL = '#F59E0B';
 export const LINES_CLEAR_GOLD_STROKE = '#FDE68A';
@@ -43,11 +40,13 @@ export function resolvePieceColor(colorKey: string, theme: Theme): string {
   return theme.primary;
 }
 
-export function resolveLinesPieceColor(colorKey: string, theme: Theme): string {
-  if (Object.prototype.hasOwnProperty.call(LINES_TONAL_PALETTE, colorKey)) {
-    return LINES_TONAL_PALETTE[colorKey];
-  }
-  return theme.primary;
+export function resolveLinesPieceColor(_colorKey: string, _theme: Theme): string {
+  return LINES_TEAL_MOSAIC_SHADES[0];
+}
+
+export function resolveLinesCellMosaicColor(q: number, r: number): string {
+  const hash = Math.abs(q * 7 + r * 13 + q * r * 3);
+  return LINES_TEAL_MOSAIC_SHADES[hash % LINES_TEAL_MOSAIC_SHADES.length];
 }
 
 export function resolvePieceBorderColor(fillHex: string, isDark: boolean): string {

@@ -12,6 +12,7 @@ import {
   axialToPixel,
   hexPolygonPoints,
   pixelToAxial,
+  resolveLinesCellMosaicColor,
   resolveLinesPieceColor,
   resolvePieceBorderColor,
   resolvePieceColor,
@@ -22,6 +23,7 @@ export {
   axialToPixel,
   hexPolygonPoints,
   pixelToAxial,
+  resolveLinesCellMosaicColor,
   resolveLinesPieceColor,
   resolvePieceBorderColor,
   resolvePieceColor,
@@ -230,7 +232,7 @@ export function HexBoardSvg({
               cy={cy}
               radius={drawRadius}
               colorKey={cell.color}
-              fillOverride={resolveLinesPieceColor(cell.color, theme)}
+              fillOverride={resolveLinesCellMosaicColor(cell.q, cell.r)}
               theme={theme}
               isDark={isDark}
               onPress={() => onCellPress(cell.q, cell.r)}
@@ -269,7 +271,7 @@ export function HexBoardSvg({
                     cy={CELL_POP_SVG_SIZE / 2}
                     radius={drawRadius}
                     colorKey={cell.color ?? 'cyan'}
-                    fillOverride={resolveLinesPieceColor(cell.color ?? 'cyan', theme)}
+                    fillOverride={resolveLinesCellMosaicColor(cell.q, cell.r)}
                     theme={theme}
                     isDark={isDark}
                   />
