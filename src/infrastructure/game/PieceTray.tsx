@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
 import type { TrayPieceViewDTO } from '../../application/dtos';
 import {
   AnimatedFade,
@@ -13,7 +14,6 @@ import {
 import { BORDER_WIDTH, LIGHT_THEME, RADIUS, SPACING, type Theme } from '../theme';
 import {
   axialToPixel,
-  hexPolygonPoints,
   resolvePieceBorderColor,
   resolvePieceColor,
 } from './HexBoardSvg';
@@ -60,12 +60,13 @@ export function MiniPieceSvg({
   return (
     <Svg width={svgSize} height={svgSize} viewBox={`0 0 ${boxSpan} ${boxSpan}`}>
       {pixels.map((pos, idx) => (
-        <Polygon
+        <Path
           key={`${piece.id}-${idx}`}
-          points={hexPolygonPoints(pos.x + offsetX, pos.y + offsetY, hexSize - 1.5)}
+          d={buildRoundedHexPath(pos.x + offsetX, pos.y + offsetY, hexSize - 1.5)}
           fill={fill}
           stroke={stroke}
           strokeWidth={1.5}
+          strokeLinejoin="round"
         />
       ))}
     </Svg>
@@ -77,17 +78,20 @@ const TRAY_DEAL_STAGGER_MS = 45;
 const DRAG_ACTIVATION_DISTANCE = 8;
 const ROTATE_HIT_SLOP = { top: 14, right: 14, bottom: 16, left: 16 } as const;
 
-interface PieceDragResponderCallbacks {
+export interface PieceDragResponderCallbacks {
   readonly slotIndex: number;
+  readonly isSelected: boolean;
   readonly onSelectPiece: (trayIndex: number) => void;
+  readonly onRotatePiece: (trayIndex: number) => void;
   readonly onDragStart: (trayIndex: number, pageX: number, pageY: number) => void;
   readonly onDragMove: (trayIndex: number, pageX: number, pageY: number) => void;
   readonly onDragEnd: (trayIndex: number, pageX: number, pageY: number) => void;
 }
 
-function createStablePieceDragController(initial: PieceDragResponderCallbacks) {
+export function createStablePieceDragController(initial: PieceDragResponderCallbacks) {
   let callbacks = initial;
   let hasDragged = false;
+  let wasSelectedOnGrant = false;
   let lastX = 0;
   let lastY = 0;
 
@@ -106,9 +110,12 @@ function createStablePieceDragController(initial: PieceDragResponderCallbacks) {
     onPanResponderTerminationRequest: () => !hasDragged,
     onPanResponderGrant: (evt) => {
       hasDragged = false;
+      wasSelectedOnGrant = callbacks.isSelected;
       lastX = evt.nativeEvent.pageX;
       lastY = evt.nativeEvent.pageY;
-      callbacks.onSelectPiece(callbacks.slotIndex);
+      if (!wasSelectedOnGrant) {
+        callbacks.onSelectPiece(callbacks.slotIndex);
+      }
     },
     onPanResponderMove: (evt, gestureState) => {
       const x = gestureState.moveX || evt.nativeEvent.pageX;
@@ -127,9 +134,18 @@ function createStablePieceDragController(initial: PieceDragResponderCallbacks) {
       callbacks.onDragMove(callbacks.slotIndex, x, y);
     },
     onPanResponderRelease: (evt, gestureState) => {
+      if (!hasDragged) {
+        if (wasSelectedOnGrant) {
+          callbacks.onRotatePiece(callbacks.slotIndex);
+        }
+        wasSelectedOnGrant = false;
+        return;
+      }
+      wasSelectedOnGrant = false;
       finishDrag(gestureState.moveX || evt.nativeEvent.pageX, gestureState.moveY || evt.nativeEvent.pageY);
     },
     onPanResponderTerminate: (evt, gestureState) => {
+      wasSelectedOnGrant = false;
       finishDrag(gestureState.moveX || evt.nativeEvent.pageX, gestureState.moveY || evt.nativeEvent.pageY);
     },
   });
@@ -270,7 +286,9 @@ function DraggableTraySlot({
   const [dragController] = useState(() =>
     createStablePieceDragController({
       slotIndex,
+      isSelected: piece.isSelected,
       onSelectPiece,
+      onRotatePiece,
       onDragStart,
       onDragMove,
       onDragEnd,
@@ -280,12 +298,14 @@ function DraggableTraySlot({
   useEffect(() => {
     dragController.setCallbacks({
       slotIndex,
+      isSelected: piece.isSelected,
       onSelectPiece,
+      onRotatePiece,
       onDragStart,
       onDragMove,
       onDragEnd,
     });
-  }, [dragController, slotIndex, onSelectPiece, onDragStart, onDragMove, onDragEnd]);
+  }, [dragController, slotIndex, piece.isSelected, onSelectPiece, onRotatePiece, onDragStart, onDragMove, onDragEnd]);
 
   return (
     <View style={styles.slotContent}>
