@@ -143,7 +143,9 @@ describe('CompositionRoot', () => {
 
   it('should_wire_auth_controllers_with_toggleable_mock_gateway_defaulting_off', async () => {
     // Arrange
-    const defaultRoot = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS);
+    const defaultRoot = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS, undefined, undefined, {
+      apiBaseUrl: '',
+    });
     defaultRoot.initializeAuth('LOGIN', 'HOME');
     defaultRoot.authFormController.setIdentifier('leo@hexablock.app');
     defaultRoot.authFormController.setPassword('password123');

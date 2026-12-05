@@ -4,6 +4,12 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const backendConfig = require('../src/infrastructure/config/backend.json');
+const expoRequire = createRequire(require.resolve('expo/package.json'));
+const { parseProjectEnv } = createRequire(expoRequire.resolve('@expo/cli/package.json'))('@expo/env');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
@@ -25,7 +31,7 @@ const expoArgs = existsSync(localExpoBin)
 function readEnvValue(envPath, key) {
   if (!existsSync(envPath)) return undefined;
   const content = readFileSync(envPath, 'utf8');
-  const pattern = new RegExp(`^${key}\\s*=\\s*(.+)$`);
+  const pattern = new RegExp(`^${key}\\s*=\\s*(.*)$`);
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
@@ -38,7 +44,7 @@ function readEnvValue(envPath, key) {
 }
 
 function isLocalOrPrivateHost(hostname) {
-  const host = hostname.toLowerCase();
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
   if (/^10\.\d+\.\d+\.\d+$/.test(host)) return true;
   if (/^192\.168\.\d+\.\d+$/.test(host)) return true;
@@ -63,38 +69,44 @@ function getCurrentLanIpv4() {
   return null;
 }
 
-function resolveExpoApiEnv(port) {
-  const configuredUrl =
-    process.env.EXPO_PUBLIC_API_URL ??
-    readEnvValue(path.join(clientRoot, '.env'), 'EXPO_PUBLIC_API_URL');
-  const lanIp = getCurrentLanIpv4();
-  if (!lanIp) return process.env;
+function resolveConfiguredApiUrl() {
+  const inherited = process.env.EXPO_PUBLIC_API_URL;
+  if (inherited !== undefined) return inherited.trim();
+  // Use the same dotenv precedence, comments and expansion as Expo CLI.
+  const { env } = parseProjectEnv(clientRoot, {
+    mode: process.env.NODE_ENV ?? 'development',
+    silent: true,
+    systemEnv: process.env,
+  });
+  return (env.EXPO_PUBLIC_API_URL ?? backendConfig.apiBaseUrl).trim();
+}
 
-  if (!configuredUrl) {
-    const url = `http://${lanIp}:${port}`;
-    console.log(`[dev] Using EXPO_PUBLIC_API_URL=${url}`);
-    return { ...process.env, EXPO_PUBLIC_API_URL: url };
-  }
-
+function usesLocalBackend(apiUrl) {
   try {
-    const parsed = new URL(configuredUrl);
-    if (isLocalOrPrivateHost(parsed.hostname) && parsed.hostname !== lanIp) {
-      parsed.hostname = lanIp;
-      const updatedUrl = parsed.toString().replace(/\/$/, '');
-      console.log(`[dev] Overriding local EXPO_PUBLIC_API_URL -> ${updatedUrl}`);
-      return { ...process.env, EXPO_PUBLIC_API_URL: updatedUrl };
-    }
+    return isLocalOrPrivateHost(new URL(apiUrl).hostname);
   } catch {
-    // Keep configured value when URL is malformed.
+    // Empty/offline and malformed overrides must never start local services.
+    return false;
   }
+}
 
-  return process.env;
+function resolveExpoApiEnv() {
+  const configuredUrl = resolveConfiguredApiUrl();
+  const lanIp = getCurrentLanIpv4();
+  let url = configuredUrl;
+  if (lanIp && usesLocalBackend(configuredUrl)) {
+    const parsed = new URL(configuredUrl);
+    if (parsed.hostname !== lanIp) {
+      parsed.hostname = lanIp;
+      url = parsed.toString().replace(/\/$/, '');
+      console.log(`[dev] Overriding local EXPO_PUBLIC_API_URL -> ${url}`);
+    }
+  }
+  return { ...process.env, EXPO_PUBLIC_API_URL: url };
 }
 
 function resolveBackendPort() {
-  const apiUrl =
-    process.env.EXPO_PUBLIC_API_URL ??
-    readEnvValue(path.join(clientRoot, '.env'), 'EXPO_PUBLIC_API_URL');
+  const apiUrl = resolveConfiguredApiUrl();
   if (apiUrl) {
     try {
       const parsed = new URL(apiUrl);
@@ -263,12 +275,17 @@ async function ensureLocalMongo() {
 }
 
 async function main() {
+  const configuredUrl = resolveConfiguredApiUrl();
   const port = resolveBackendPort();
   let mongoChild = null;
   let backendChild = null;
 
   if (process.env.SKIP_BACKEND === '1') {
     console.log('[dev] SKIP_BACKEND=1 set — starting Expo only.');
+  } else if (!usesLocalBackend(configuredUrl)) {
+    console.log(configuredUrl
+      ? '[dev] Using configured API — starting Expo only.'
+      : '[dev] HTTP disabled — starting Expo only.');
   } else if (!existsSync(path.join(backendDir, 'package.json'))) {
     console.log(`[dev] Backend not found at ${backendDir} — starting Expo only.`);
   } else if (await isLocalServiceRunning(port)) {
@@ -291,7 +308,7 @@ async function main() {
     });
   }
 
-  const expoEnv = resolveExpoApiEnv(port);
+  const expoEnv = resolveExpoApiEnv();
   const expoChild = spawn(expoBin, expoArgs, {
     cwd: clientRoot,
     stdio: 'inherit',
