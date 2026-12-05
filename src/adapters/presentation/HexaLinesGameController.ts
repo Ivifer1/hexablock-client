@@ -234,10 +234,10 @@ export class HexaLinesGameController
   }
 
   public async restart(): Promise<void> {
-    if (this.engine) {
-      const state = this.engine.getState();
-      await this.persistScoreIfImproved(state);
-      this.recordMatchHistoryOnce(state);
+    const previousState = this.engine?.getState();
+    if (previousState) {
+      this.recordMatchHistoryOnce(previousState);
+      void this.persistScoreIfImproved(previousState);
     }
     await this.bootFreshEngine();
   }
