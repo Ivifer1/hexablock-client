@@ -32,7 +32,12 @@ Increase difficulty in both variants purely through variant-specific strategies 
 
 | Type | Kind | Layer | Responsibility (one sentence) |
 | --- | --- | --- | --- |
-| `HexaSortLevelConfig` (updated) | interface | domain | Adds optional per-level `clearThreshold` alongside existing `boardCells`, `colors`, `initialStacks`, and height bounds. |
+| `IBoardShapeModifier<TCoord>` (new) | interface (Strategy) | domain | Geometry- and variant-agnostic contract transforming an `IBoardShape<TCoord>` into a new immutable `IBoardShape<TCoord>`. |
+| `FilteredBoardShape<TCoord>` (new) | class (Decorator) | domain | Immutable generic `IBoardShape<TCoord>` decorator retaining coordinates accepted by a predicate (enforcing non-empty board invariant). |
+| `CarveHolesShapeModifier<TCoord>` (new) | class (Strategy) | domain | Generic map modifier carving hole coordinates from any `IBoardShape<TCoord>` across any variant or grid geometry. |
+| `CompositeBoardShapeModifier<TCoord>` (new) | class (Composite) | domain | Applies an ordered pipeline of `IBoardShapeModifier<TCoord>` instances to a base shape. |
+| `BoardBuilder` / `HexBoardBuilder` (updated) | class (Builder) | domain | Adds fluent `withShapeModifier(...)` / `withShapeModifiers(...)` support before `build()`. |
+| `HexaSortLevelConfig` (updated) | interface | domain | Adds optional per-level `clearThreshold` and `shapeModifiers` alongside existing `boardCells`, `colors`, `initialStacks`, and height bounds. |
 | `SortState` (updated) | interface | domain | Exposes active `clearThreshold` on immutable gameplay state so presentation reads the level's exact threshold. |
 | `HEXA_SORT_LEVELS` (updated) | config data | domain | Defines 10 progressive Hexa Sort levels with board holes, rising `clearThreshold` (10→15), earlier `initialStacks`, more colors, and higher segment counts. |
 | `HexaSortVariantFactory` (updated) | class (Abstract Factory) | domain | Wires `level.clearThreshold` into `HexaSortRules` and `createInitialState`. |
@@ -89,21 +94,22 @@ Increase difficulty in both variants purely through variant-specific strategies 
 3. **Hexa Lines quota curve:** Are the default stages (`trays 1–3: min 1 hard 5-cell`, `trays 4–7: min 2 hard 5-cell`, `trays 8+: min 2 hard 5-cell + 3rd slot >= 4 cells`) the right difficulty ramp, or do you want it even steeper/gentler?
 
 ## Implementation notes
+- **Generic Map Modifiers (`src/domain/topology/board-shape-modifier.ts` & `BoardBuilder`):**
+  - Introduced `IBoardShapeModifier<TCoord>`, `FilteredBoardShape<TCoord>` (Decorator), `CarveHolesShapeModifier<TCoord>` (Strategy), and `CompositeBoardShapeModifier<TCoord>` (Composite), all constrained only by `TCoord extends ICoord` so they work on hexagonal, triangular, or square grids and across any game variant.
+  - Added `withShapeModifier(...)` and `withShapeModifiers(...)` to `BoardBuilder` and `HexBoardBuilder`.
+  - Replaced the Sort-specific `radius2WithoutHoles` helper in `hexa-sort-levels.ts` with `CarveHolesShapeModifier<HexCoord>` and wired optional `shapeModifiers` into both `HexaSortVariantFactory` and `HexaLinesVariantFactory`.
 - **Hexa Sort:**
-  - Added optional `clearThreshold?: number` to `HexaSortLevelConfig` and required `clearThreshold: number` to `SortState` in `src/domain/variants/hexa-sort/hexa-sort-types.ts`.
-  - Updated all 10 levels in `src/domain/variants/hexa-sort/hexa-sort-levels.ts` with `radius2WithoutHoles(...)` (19 cells in L1 down to 14 cells in L10), progressive `clearThreshold` (10→15), 4→5→6 colors, `maxSegmentsPerStack` 3→4, higher `clearedStacks` goals (4→12), and pre-placed mixed `initialStacks` from L1 onward (placing L1's initial stacks on `(-2, 2)` and `(2, -2)` so `(0, 0)` remains open).
-  - Updated `HexaSortVariantFactory` to forward `this.level.clearThreshold` into `HexaSortRules` and `createInitialState`, and updated `HexaSortGameController` to publish `state.clearThreshold`.
+  - Added optional `clearThreshold?: number` and `shapeModifiers?: readonly IBoardShapeModifier<HexCoord>[]` to `HexaSortLevelConfig` and required `clearThreshold: number` to `SortState`.
+  - Updated all 10 levels in `hexa-sort-levels.ts` with progressive `CarveHolesShapeModifier` holes (19 → 14 cells), progressive `clearThreshold` (10 → 15), 4 → 5 → 6 colors, `maxSegmentsPerStack` 3 → 4, higher `clearedStacks` goals (4 → 12), and pre-placed mixed `initialStacks` from L1 onward.
+  - Updated `HexaSortVariantFactory` to reuse `this.createBoardShape()` in `createInitialState` and forward `clearThreshold`; updated `HexaSortGameController` to publish `state.clearThreshold`.
 - **Hexa Lines:**
-  - Expanded `HEX_LINES_PIECE_SPECS` in `src/domain/variants/hexa-lines/hexa-lines-piece-catalog.ts` from 15 to 25 pieces with 10 awkward 4- and 5-cell polyhex shapes (tridents, open C-rings, asymmetric T, long hooks, fork, wide staircase).
-  - Added `QuotaLinesPieceSource<TCoord>` in `src/domain/variants/hexa-lines/quota-lines-piece-source.ts` (Strategy implementing `IPieceSource<LinesPiece<TCoord>>`) with deterministic tray batching, Fisher-Yates shuffling via `IRandom`, and default escalating stages (`trays 1–3: min 1 hard`, `trays 4–7: min 2 hard`, `trays 8+: min 2 hard + filler >= 4 cells`).
-  - Wired `QuotaLinesPieceSource` in `HexaLinesVariantFactory.createPieceSource` and exported it from `src/domain/variants/hexa-lines/index.ts`.
-- **Deviation:** `hook-5-a` offsets were adjusted to `[[0,0],[1,0],[2,0],[2,-1],[2,-2]]` so all 5 cells are hex-adjacent.
+  - Expanded `HEX_LINES_PIECE_SPECS` from 15 to 25 pieces with 10 awkward 4- and 5-cell polyhex shapes.
+  - Added `QuotaLinesPieceSource<TCoord>` (`IPieceSource<LinesPiece<TCoord>>`) with deterministic tray batching, Fisher-Yates shuffling via `IRandom`, and escalating stages (`trays 1–3: min 1 hard`, `trays 4–7: min 2 hard`, `trays 8+: min 2 hard + filler >= 4 cells`), wired in `HexaLinesVariantFactory`.
 
 ## Verification
 - `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors).
 - `npm run lint`: PASS (`eslint .`, 0 errors; 3 pre-existing warnings in untouched lines).
-- `npm test`: PASS (**68/68 suites, 508/508 tests**, including architecture boundary, SOLID, and LSP contract tests).
-- Red/green check: verified `sort-backend-alignment.test.ts` failed immediately when Level 1 `clearedStacks` changed from 3 to 4, and verified new tests assert threshold enforcement (`10 < 12` does not clear, `12 >= 12` clears), hole placement rejection, 25-piece catalog bounds, and deterministic quota escalation.
+- `npm test`: PASS (**69/69 suites, 514/514 tests**, including `board-shape-modifier.test.ts`, architecture boundary, SOLID, and LSP contract tests).
 
 ## AI usage
 - Tool / Model: Antigravity (Gemini 4 Neon).

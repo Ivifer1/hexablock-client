@@ -1,29 +1,16 @@
+import { CarveHolesShapeModifier } from '../../topology/board-shape-modifier';
+import { HexCoord } from '../../topology/hex-coord';
 import type { HexaSortColor } from './color-stack';
-import {
-  HEXA_SORT_BOARD_RADIUS,
-  type HexaSortBoardCellCoord,
-  type HexaSortLevelConfig,
-} from './hexa-sort-types';
+import type { HexaSortLevelConfig } from './hexa-sort-types';
 
 function freezeColors(colors: readonly HexaSortColor[]): readonly HexaSortColor[] {
   return Object.freeze(colors);
 }
 
-function radius2WithoutHoles(
-  holes: readonly HexaSortBoardCellCoord[],
-): readonly HexaSortBoardCellCoord[] {
-  const holeKeys = new Set(holes.map((h) => `${h.q},${h.r}`));
-  const cells: HexaSortBoardCellCoord[] = [];
-  for (let q = -HEXA_SORT_BOARD_RADIUS; q <= HEXA_SORT_BOARD_RADIUS; q += 1) {
-    const rMin = Math.max(-HEXA_SORT_BOARD_RADIUS, -q - HEXA_SORT_BOARD_RADIUS);
-    const rMax = Math.min(HEXA_SORT_BOARD_RADIUS, -q + HEXA_SORT_BOARD_RADIUS);
-    for (let r = rMin; r <= rMax; r += 1) {
-      if (!holeKeys.has(`${q},${r}`)) {
-        cells.push(Object.freeze({ q, r }));
-      }
-    }
-  }
-  return Object.freeze(cells);
+function carveHoles(...coords: readonly (readonly [number, number])[]) {
+  return Object.freeze([
+    new CarveHolesShapeModifier<HexCoord>(coords.map(([q, r]) => new HexCoord(q, r))),
+  ]);
 }
 
 /**
@@ -32,7 +19,7 @@ function radius2WithoutHoles(
  * >= 2 unique colors, 1 <= minHeight <= maxHeight < clearThreshold, deterministic seed).
  *
  * Difficulty scales across three axes:
- * - Progressive board holes (19 cells in L1 down to 14 cells in L10).
+ * - Generic CarveHolesShapeModifier map modifiers (19 cells in L1 down to 14 cells in L10).
  * - Progressive stack clear threshold (10 in L1-L2 up to 15 in L10).
  * - More colors (4 -> 5 -> 6), mixed initial stacks from L1, and 3-4 segments per stack.
  */
@@ -60,7 +47,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 5,
     maxSegmentsPerStack: 3,
     seed: 1002,
-    boardCells: radius2WithoutHoles([{ q: 0, r: 0 }]),
+    shapeModifiers: carveHoles([0, 0]),
     initialStacks: Object.freeze([
       { q: -1, r: 0, tiles: freezeColors(['rose', 'rose', 'amber', 'amber']) },
       { q: 1, r: 0, tiles: freezeColors(['blue', 'blue', 'emerald', 'emerald']) },
@@ -75,7 +62,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 6,
     maxSegmentsPerStack: 3,
     seed: 1003,
-    boardCells: radius2WithoutHoles([{ q: 0, r: 0 }]),
+    shapeModifiers: carveHoles([0, 0]),
     initialStacks: Object.freeze([
       { q: 0, r: -1, tiles: freezeColors(['violet', 'violet', 'rose', 'rose']) },
       { q: -1, r: 1, tiles: freezeColors(['emerald', 'emerald', 'amber']) },
@@ -91,10 +78,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 6,
     maxSegmentsPerStack: 3,
     seed: 1004,
-    boardCells: radius2WithoutHoles([
-      { q: -1, r: 0 },
-      { q: 1, r: 0 },
-    ]),
+    shapeModifiers: carveHoles([-1, 0], [1, 0]),
     initialStacks: Object.freeze([
       { q: 0, r: 0, tiles: freezeColors(['emerald', 'emerald', 'rose', 'rose']) },
       { q: 0, r: -1, tiles: freezeColors(['blue', 'blue', 'amber', 'amber']) },
@@ -110,10 +94,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 6,
     maxSegmentsPerStack: 3,
     seed: 1005,
-    boardCells: radius2WithoutHoles([
-      { q: 0, r: -1 },
-      { q: 0, r: 1 },
-    ]),
+    shapeModifiers: carveHoles([0, -1], [0, 1]),
     initialStacks: Object.freeze([
       { q: 0, r: 0, tiles: freezeColors(['amber', 'amber', 'rose', 'rose']) },
       { q: 1, r: -1, tiles: freezeColors(['blue', 'blue', 'cyan', 'cyan']) },
@@ -130,11 +111,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 7,
     maxSegmentsPerStack: 3,
     seed: 1006,
-    boardCells: radius2WithoutHoles([
-      { q: 0, r: 0 },
-      { q: 1, r: -1 },
-      { q: -1, r: 1 },
-    ]),
+    shapeModifiers: carveHoles([0, 0], [1, -1], [-1, 1]),
     initialStacks: Object.freeze([
       { q: 0, r: -1, tiles: freezeColors(['violet', 'violet', 'blue', 'blue']) },
       { q: 1, r: 0, tiles: freezeColors(['amber', 'amber', 'emerald', 'emerald']) },
@@ -151,11 +128,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 7,
     maxSegmentsPerStack: 3,
     seed: 1007,
-    boardCells: radius2WithoutHoles([
-      { q: -1, r: 0 },
-      { q: 1, r: -1 },
-      { q: 0, r: 1 },
-    ]),
+    shapeModifiers: carveHoles([-1, 0], [1, -1], [0, 1]),
     initialStacks: Object.freeze([
       { q: 0, r: -1, tiles: freezeColors(['rose', 'rose', 'violet', 'violet']) },
       { q: 0, r: 0, tiles: freezeColors(['emerald', 'emerald', 'blue', 'blue']) },
@@ -172,12 +145,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 7,
     maxSegmentsPerStack: 4,
     seed: 1008,
-    boardCells: radius2WithoutHoles([
-      { q: 0, r: 0 },
-      { q: -1, r: 0 },
-      { q: 1, r: -1 },
-      { q: 0, r: 1 },
-    ]),
+    shapeModifiers: carveHoles([0, 0], [-1, 0], [1, -1], [0, 1]),
     initialStacks: Object.freeze([
       { q: 0, r: -1, tiles: freezeColors(['cyan', 'cyan', 'rose', 'rose', 'amber']) },
       { q: 1, r: 0, tiles: freezeColors(['violet', 'violet', 'blue', 'blue']) },
@@ -195,12 +163,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 8,
     maxSegmentsPerStack: 4,
     seed: 1009,
-    boardCells: radius2WithoutHoles([
-      { q: -1, r: 0 },
-      { q: 1, r: 0 },
-      { q: 0, r: -1 },
-      { q: 0, r: 1 },
-    ]),
+    shapeModifiers: carveHoles([-1, 0], [1, 0], [0, -1], [0, 1]),
     initialStacks: Object.freeze([
       { q: 0, r: 0, tiles: freezeColors(['blue', 'blue', 'amber', 'amber', 'violet']) },
       { q: 1, r: -1, tiles: freezeColors(['violet', 'violet', 'rose', 'rose']) },
@@ -218,13 +181,7 @@ export const HEXA_SORT_LEVELS: readonly HexaSortLevelConfig[] = Object.freeze([
     maxHeight: 8,
     maxSegmentsPerStack: 4,
     seed: 1010,
-    boardCells: radius2WithoutHoles([
-      { q: 0, r: 0 },
-      { q: -1, r: 0 },
-      { q: 1, r: 0 },
-      { q: 0, r: -1 },
-      { q: 0, r: 1 },
-    ]),
+    shapeModifiers: carveHoles([0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]),
     initialStacks: Object.freeze([
       { q: 1, r: -1, tiles: freezeColors(['amber', 'amber', 'violet', 'violet', 'rose']) },
       { q: -1, r: 1, tiles: freezeColors(['emerald', 'emerald', 'blue', 'blue', 'cyan']) },

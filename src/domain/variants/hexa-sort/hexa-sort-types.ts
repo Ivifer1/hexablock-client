@@ -1,5 +1,7 @@
 import type { IBoard } from '../../board/iboard';
 import type { BaseGameState } from '../../rules/game-state';
+import type { IBoardShapeModifier } from '../../topology/board-shape-modifier';
+import type { HexCoord } from '../../topology/hex-coord';
 import type { ICoord } from '../../topology/icoord';
 import type { ColorStack, HexaSortColor } from './color-stack';
 
@@ -54,5 +56,6 @@ export interface HexaSortLevelConfig {
   readonly clearThreshold?: number;
   readonly seed: number;
   readonly boardCells?: readonly HexaSortBoardCellCoord[];
+  readonly shapeModifiers?: readonly IBoardShapeModifier<HexCoord>[];
   readonly initialStacks?: readonly HexaSortInitialStack[];
 }
