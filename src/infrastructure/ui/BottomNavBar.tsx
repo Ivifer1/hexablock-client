@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { STANDARD_SOUND_EFFECTS } from '../../application/ports';
 import { useSoundEffects } from '../audio';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
@@ -138,7 +138,15 @@ export function BottomNavBar<TKey extends string = string>({
                     <View
                       style={[
                         styles.prominentIconWrap,
-                        isSelected ? theme.shadowGlowPrimary : theme.shadowLow,
+                        Platform.OS === 'web'
+                          ? {
+                              filter: isSelected
+                                ? `drop-shadow(0px 4px 14px ${withAlpha(theme.primary, isDark ? '73' : '4D')})`
+                                : 'drop-shadow(0px 2px 6px rgba(0, 0, 0, 0.25))',
+                            }
+                          : isSelected
+                            ? theme.shadowGlowPrimary
+                            : theme.shadowLow,
                       ]}
                     >
                       {item.renderIcon({

@@ -1,89 +1,370 @@
-/** Raw SVG markup matching `assets/ui/home-previews/*.svg` for Expo Go / Web / Jest. */
-import { buildRoundedHexPath, buildRoundedPolygonPath } from '../board/BoardViewportMath';
+/**
+ * Full-bleed hexagonal viewport SVG previews matching each real game's
+ * geometry, palette, and tile rendering pipeline (`HexBoardSvg`,
+ * `GameBoardView` + `NumericTileContentRenderer`, `HexStackBoardSvg`, and
+ * `PolygonCellShapeRenderer`).
+ *
+ * Each preview renders in a 220×220 viewBox clipped to the inner hexagon of
+ * `HexShowcaseFrame` so the game board fills the showcase edge-to-edge.
+ * Kept in sync with `assets/ui/home-previews/*.svg` for Expo Go / Web / Jest.
+ */
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
+import { resolveNumericTilePalette } from '../board/renderers/NumericTileContentRenderer';
+import {
+  CELL_COLOR_PALETTE,
+  axialToPixel,
+  resolvePieceBorderColor,
+} from '../game/HexTileSvg';
+import { DARK_THEME, blendHex } from '../theme';
 
-const HONEYCOMB_CENTERS: readonly (readonly [number, number])[] = [
-  [62.3, 40],
-  [90, 40],
-  [117.7, 40],
-  [48.45, 64],
-  [76.15, 64],
-  [103.85, 64],
-  [131.55, 64],
-  [34.6, 88],
-  [62.3, 88],
-  [90, 88],
-  [117.7, 88],
-  [145.4, 88],
-  [48.45, 112],
-  [76.15, 112],
-  [103.85, 112],
-  [131.55, 112],
-  [62.3, 136],
-  [90, 136],
-  [117.7, 136],
-];
+const VIEW_SIZE = 220;
+const CENTER = VIEW_SIZE / 2;
+const INNER_CLIP_HEX = buildRoundedHexPath(CENTER, CENTER, 98.5, 0.16);
+const EMPTY_CELL_FILL = '#23293A';
+const EMPTY_CELL_STROKE = '#30384F';
 
-const HONEYCOMB_CELLS = HONEYCOMB_CENTERS.map(
-  ([cx, cy]) => `<path d="${buildRoundedHexPath(cx, cy, 14.5)}"/>`,
-).join('');
-
-const HONEYCOMB_GROUP = `<g fill="#1C2233" stroke="#2E3750" stroke-width="1.2" stroke-linejoin="round">${HONEYCOMB_CELLS}</g>`;
-
-function beveledHex(cx: number, cy: number, top: string, bevel: string, stroke: string): string {
-  const r = 14.5;
-  const d = 5;
-  const bevelPath = buildRoundedHexPath(cx, cy + d, r);
-  const topPath = buildRoundedHexPath(cx, cy, r);
-
-  return (
-    `<path d="${bevelPath}" fill="${bevel}"/>` +
-    `<path d="${topPath}" fill="${top}" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"/>`
-  );
+interface AxialCoord {
+  readonly q: number;
+  readonly r: number;
 }
 
-function mergePreviewTile(
+function coordKey(q: number, r: number): string {
+  return `${q},${r}`;
+}
+
+function generateRegularHexCoords(radius: number): readonly AxialCoord[] {
+  const coords: AxialCoord[] = [];
+  for (let q = -radius; q <= radius; q += 1) {
+    const rMin = Math.max(-radius, -q - radius);
+    const rMax = Math.min(radius, -q + radius);
+    for (let r = rMin; r <= rMax; r += 1) {
+      coords.push({ q, r });
+    }
+  }
+  return coords;
+}
+
+function fmt(value: number): string {
+  return Number(value.toFixed(2)).toString();
+}
+
+function renderEmptyCell(
   cx: number,
   cy: number,
-  top: string,
-  bevel: string,
-  stroke: string,
-  label: string,
-  textFill: string,
+  radius: number,
+  strokeWidth: number,
 ): string {
-  const r = 21;
-  const bevelPath = buildRoundedHexPath(cx, cy + 6, r);
-  const topPath = buildRoundedHexPath(cx, cy, r);
+  return `<path d="${buildRoundedHexPath(cx, cy, radius)}" fill="${EMPTY_CELL_FILL}" stroke="${EMPTY_CELL_STROKE}" stroke-width="${fmt(strokeWidth)}" stroke-linejoin="round"/>`;
+}
+
+function renderFilledHexTile(
+  cx: number,
+  cy: number,
+  radius: number,
+  fill: string,
+  strokeWidth: number,
+  strokeOverride?: string,
+): string {
+  const stroke = strokeOverride ?? resolvePieceBorderColor(fill, true);
+  return `<path d="${buildRoundedHexPath(cx, cy, radius)}" fill="${fill}" stroke="${stroke}" stroke-width="${fmt(strokeWidth)}" stroke-linejoin="round"/>`;
+}
+
+function wrapFullBleedHexSvg(idPrefix: string, body: string): string {
+  const clipId = `${idPrefix}-hex-clip`;
+  const vigId = `${idPrefix}-hex-vignette`;
   return (
-    `<path d="${bevelPath}" fill="${bevel}"/>` +
-    `<path d="${topPath}" fill="${top}" stroke="${stroke}" stroke-width="1.6"/>` +
-    `<text x="${cx}" y="${cy + 6}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="18" fill="${textFill}">${label}</text>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${VIEW_SIZE}" height="${VIEW_SIZE}" viewBox="0 0 ${VIEW_SIZE} ${VIEW_SIZE}" fill="none">` +
+    `<defs>` +
+    `<clipPath id="${clipId}"><path d="${INNER_CLIP_HEX}"/></clipPath>` +
+    `<radialGradient id="${vigId}" cx="50%" cy="50%" r="55%">` +
+    `<stop offset="58%" stop-color="#151821" stop-opacity="0"/>` +
+    `<stop offset="100%" stop-color="#0D1017" stop-opacity="0.62"/>` +
+    `</radialGradient>` +
+    `</defs>` +
+    `<g clip-path="url(#${clipId})">${body}<rect x="0" y="0" width="${VIEW_SIZE}" height="${VIEW_SIZE}" fill="url(#${vigId})"/></g>` +
+    `</svg>`
   );
 }
 
-function sortPreviewSlice(
-  cx: number,
-  topY: number,
-  halfW: number,
-  sideOffsetY: number,
-  midH: number,
-  fill: string,
-  stroke: string,
-): string {
-  const path = buildRoundedPolygonPath([
-    { x: cx, y: topY },
-    { x: cx + halfW, y: topY + sideOffsetY },
-    { x: cx + halfW, y: topY + sideOffsetY + midH },
-    { x: cx, y: topY + sideOffsetY * 2 + midH },
-    { x: cx - halfW, y: topY + sideOffsetY + midH },
-    { x: cx - halfW, y: topY + sideOffsetY },
-  ]);
-  return `<path d="${path}" fill="${fill}" stroke="${stroke}"/>`;
+/**
+ * Hexa Lines preview: full-bleed hex board with calm tonal teal pieces and a
+ * luminous gold completed line spanning the center row.
+ */
+function buildHexaLinesPreviewSvg(): string {
+  const hexSize = 23.5;
+  const drawRadius = 21.3;
+  const coords = generateRegularHexCoords(3);
+
+  const tonalPieces: Readonly<Record<string, string>> = {
+    '-1,-2': '#0E7490',
+    '0,-2': '#0891B2',
+    '1,-2': '#0E7490',
+    '2,-2': '#0891B2',
+    '-2,-1': '#0E7490',
+    '0,-1': '#0891B2',
+    '1,-1': '#0D9488',
+    '-2,1': '#0E7490',
+    '-1,1': '#0891B2',
+    '2,1': '#0D9488',
+    '-2,2': '#0D9488',
+    '-1,2': '#0891B2',
+    '0,2': '#0E7490',
+    '1,2': '#0891B2',
+  };
+
+  const cellsMarkup = coords
+    .map(({ q, r }) => {
+      const { x, y } = axialToPixel(q, r, hexSize);
+      const cx = CENTER + x;
+      const cy = CENTER + y;
+
+      if (r === 0) {
+        return renderFilledHexTile(cx, cy, drawRadius, '#F59E0B', 2, '#FDE68A');
+      }
+
+      const tone = tonalPieces[coordKey(q, r)];
+      if (tone) {
+        return renderFilledHexTile(cx, cy, drawRadius, tone, 1.6);
+      }
+
+      return renderEmptyCell(cx, cy, drawRadius, 1.4);
+    })
+    .join('');
+
+  const goldGlow =
+    `<line x1="12" y1="${CENTER}" x2="${VIEW_SIZE - 12}" y2="${CENTER}" stroke="#FEF3C7" stroke-width="10" stroke-linecap="round" opacity="0.16"/>` +
+    `<line x1="12" y1="${CENTER}" x2="${VIEW_SIZE - 12}" y2="${CENTER}" stroke="#FEF3C7" stroke-width="2.5" stroke-linecap="round" opacity="0.55"/>`;
+
+  return wrapFullBleedHexSvg('lines', `<g>${cellsMarkup}</g>${goldGlow}`);
 }
 
-export const HEXA_LINES_PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">${HONEYCOMB_GROUP}${beveledHex(62.3, 40, '#7B4BC9', '#552F96', '#9F75E8')}${beveledHex(90, 40, '#7B4BC9', '#552F96', '#9F75E8')}${beveledHex(117.7, 40, '#7B4BC9', '#552F96', '#9F75E8')}${beveledHex(131.55, 64, '#7B4BC9', '#552F96', '#9F75E8')}${beveledHex(48.45, 64, '#14B8A6', '#0E7490', '#22D3EE')}${beveledHex(34.6, 88, '#0891B2', '#0E7490', '#22D3EE')}${beveledHex(62.3, 88, '#14B8A6', '#0E7490', '#22D3EE')}${beveledHex(48.45, 112, '#0891B2', '#0E7490', '#22D3EE')}${beveledHex(117.7, 88, '#F59E0B', '#B45309', '#FCD34D')}${beveledHex(103.85, 112, '#E8A200', '#B45309', '#FCD34D')}${beveledHex(131.55, 112, '#F59E0B', '#B45309', '#FCD34D')}${beveledHex(117.7, 136, '#E8A200', '#B45309', '#FCD34D')}</svg>`;
+function computeNumericFontSize(label: string): number {
+  if (label.length <= 1) {
+    return 17;
+  }
+  if (label.length === 2) {
+    return 15;
+  }
+  return 12.5;
+}
 
-export const HEXA_MERGE_PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">${HONEYCOMB_GROUP}<g stroke-linejoin="round">${mergePreviewTile(90, 60, '#0891B2', '#0E7490', '#22D3EE', '16', '#FFFFFF')}${mergePreviewTile(56, 110, '#059669', '#065F46', '#34D399', '4', '#FFFFFF')}${mergePreviewTile(124, 110, '#E8A200', '#906400', '#FCD34D', '8', '#1B1B1F')}</g></svg>`;
+/**
+ * Hexa Merge preview: full-bleed hex board with real `NUMERIC_TILE_PALETTE`
+ * power-of-2 tiles and a luminous highlight border on the focal center tile.
+ */
+function buildHexaMergePreviewSvg(): string {
+  const hexSize = 27.5;
+  const drawRadius = 25.0;
+  const coords = generateRegularHexCoords(3);
 
-export const HEXA_SORT_PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">${HONEYCOMB_GROUP}<g stroke-linejoin="round" stroke-width="1.4">${sortPreviewSlice(50, 104, 18, 10.4, 16.6, '#2F6BD6', '#1D4285')}${sortPreviewSlice(50, 95, 18, 10.4, 16.6, '#7C3AED', '#4C1D95')}${sortPreviewSlice(50, 86, 18, 10.4, 16.6, '#D9482B', '#872D1B')}${sortPreviewSlice(130, 104, 18, 10.4, 16.6, '#059669', '#065F46')}${sortPreviewSlice(130, 95, 18, 10.4, 16.6, '#E8A200', '#906400')}${sortPreviewSlice(130, 86, 18, 10.4, 16.6, '#0891B2', '#0E7490')}${sortPreviewSlice(90, 74, 20, 11.5, 18.5, '#2F6BD6', '#1D4285')}${sortPreviewSlice(90, 64, 20, 11.5, 18.5, '#2F6BD6', '#60A5FA')}${sortPreviewSlice(90, 54, 20, 11.5, 18.5, '#D9482B', '#FB7185')}${sortPreviewSlice(90, 44, 20, 11.5, 18.5, '#EF4444', '#FCA5A5')}</g></svg>`;
+  const tileValues: Readonly<Record<string, number>> = {
+    '0,-2': 4,
+    '1,-2': 2,
+    '-1,-1': 8,
+    '0,-1': 128,
+    '1,-1': 16,
+    '2,-1': 2,
+    '-2,0': 2,
+    '-1,0': 32,
+    '0,0': 64,
+    '1,0': 32,
+    '2,0': 4,
+    '-2,1': 4,
+    '-1,1': 16,
+    '0,1': 8,
+    '1,1': 4,
+    '-1,2': 2,
+    '0,2': 16,
+  };
 
-export const HEXA_FIT_PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">${HONEYCOMB_GROUP}<path d="${buildRoundedHexPath(90, 92, 46)}" fill="none" stroke="#F59E0B" stroke-width="1.8" stroke-dasharray="4 3" stroke-linejoin="round" stroke-opacity="0.7"/>${beveledHex(76.15, 64, '#2F9A4A', '#1D5F2E', '#4ADE80')}${beveledHex(62.3, 88, '#2F9A4A', '#1D5F2E', '#4ADE80')}${beveledHex(90, 88, '#2F9A4A', '#1D5F2E', '#4ADE80')}${beveledHex(103.85, 64, '#E8A200', '#906400', '#FCD34D')}${beveledHex(117.7, 88, '#E8A200', '#906400', '#FCD34D')}${beveledHex(103.85, 112, '#E8A200', '#906400', '#FCD34D')}${beveledHex(76.15, 112, '#7B4BC9', '#552F96', '#A78BFA')}${beveledHex(90, 136, '#7B4BC9', '#552F96', '#A78BFA')}</svg>`;
+  const markup = coords
+    .map(({ q, r }) => {
+      const { x, y } = axialToPixel(q, r, hexSize);
+      const cx = CENTER + x;
+      const cy = CENTER + y;
+      const value = tileValues[coordKey(q, r)];
+
+      if (value === undefined) {
+        return renderEmptyCell(cx, cy, drawRadius, 1.5);
+      }
+
+      const palette = resolveNumericTilePalette(value);
+      const label = String(value);
+      const fontSize = computeNumericFontSize(label);
+      const textFill = palette.textColor ?? DARK_THEME.primaryFg;
+      const isHero = q === 0 && r === 0;
+      const stroke = isHero
+        ? blendHex(palette.fill, '#FFFFFF', 0.52)
+        : palette.stroke;
+      const strokeWidth = isHero ? 2.2 : 1.6;
+
+      return (
+        `<path d="${buildRoundedHexPath(cx, cy, drawRadius)}" fill="${palette.fill}" stroke="${stroke}" stroke-width="${fmt(strokeWidth)}" stroke-linejoin="round"/>` +
+        `<text x="${fmt(cx)}" y="${fmt(cy + fontSize * 0.36)}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="${fmt(fontSize)}" fill="${textFill}">${label}</text>`
+      );
+    })
+    .join('');
+
+  return wrapFullBleedHexSvg('merge', `<g>${markup}</g>`);
+}
+
+function countTopRun(tiles: readonly string[]): number {
+  if (tiles.length === 0) {
+    return 0;
+  }
+  const top = tiles[tiles.length - 1];
+  let count = 0;
+  for (let i = tiles.length - 1; i >= 0; i -= 1) {
+    if (tiles[i] !== top) {
+      break;
+    }
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * Hexa Sort preview: full-bleed hex board with back-to-front layered stacks
+ * matching `HexStackBoardSvg` + `HexTileStackSvg` and bold white count badges.
+ */
+function buildHexaSortPreviewSvg(): string {
+  const hexSize = 26.5;
+  const drawRadius = 23.8;
+  const layerStepY = 4.0;
+  const centerY = CENTER + 12;
+
+  const stacks: Readonly<Record<string, readonly string[]>> = {
+    '0,-2': ['blue', 'blue', 'blue'],
+    '-1,-1': ['amber', 'amber', 'cyan', 'cyan', 'cyan'],
+    '1,-1': ['rose', 'emerald', 'emerald', 'emerald', 'emerald'],
+    '-2,0': ['emerald', 'emerald'],
+    '0,0': ['violet', 'violet', 'violet', 'violet', 'violet', 'violet'],
+    '1,0': ['cyan', 'cyan', 'rose', 'rose', 'rose'],
+    '-1,1': ['blue', 'blue', 'amber', 'amber', 'amber'],
+    '1,1': ['violet', 'cyan', 'cyan', 'cyan'],
+    '0,2': ['amber', 'rose', 'rose'],
+  };
+
+  const sortedCoords = [...generateRegularHexCoords(3)].sort((a, b) => {
+    const pyA = axialToPixel(a.q, a.r, hexSize).y;
+    const pyB = axialToPixel(b.q, b.r, hexSize).y;
+    if (pyA !== pyB) {
+      return pyA - pyB;
+    }
+    return a.q - b.q;
+  });
+
+  const baseLayer = sortedCoords
+    .map(({ q, r }) => {
+      const { x, y } = axialToPixel(q, r, hexSize);
+      return renderEmptyCell(CENTER + x, centerY + y, drawRadius, 1.4);
+    })
+    .join('');
+
+  const stacksLayer = sortedCoords
+    .map(({ q, r }) => {
+      const tiles = stacks[coordKey(q, r)];
+      if (!tiles || tiles.length === 0) {
+        return '';
+      }
+
+      const { x, y } = axialToPixel(q, r, hexSize);
+      const cx = CENTER + x;
+      const baseCy = centerY + y;
+      const topCy = baseCy - (tiles.length - 1) * layerStepY;
+      const badge = String(countTopRun(tiles));
+
+      const layersMarkup = tiles
+        .map((colorKey, layerIdx) =>
+          renderFilledHexTile(
+            cx,
+            baseCy - layerIdx * layerStepY,
+            drawRadius,
+            CELL_COLOR_PALETTE[colorKey] ?? DARK_THEME.primary,
+            1.5,
+          ),
+        )
+        .join('');
+
+      const badgeMarkup = `<text x="${fmt(cx)}" y="${fmt(topCy + 5.5)}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="15" fill="#FFFFFF">${badge}</text>`;
+
+      return `<g>${layersMarkup}${badgeMarkup}</g>`;
+    })
+    .join('');
+
+  return wrapFullBleedHexSvg('sort', `<g>${baseLayer}</g><g>${stacksLayer}</g>`);
+}
+
+/**
+ * Hexa Fit preview: full-bleed hex board with clean solid color-coded polyhex
+ * pieces surrounding a 3-cell glowing target silhouette in the center.
+ */
+function buildHexaFitPreviewSvg(): string {
+  const hexSize = 25.5;
+  const drawRadius = 23.2;
+  const coords = generateRegularHexCoords(3);
+
+  const pieceColors: Readonly<Record<string, string>> = {
+    // Emerald piece (left)
+    '-1,-1': 'emerald',
+    '-2,0': 'emerald',
+    '-1,0': 'emerald',
+    '-2,1': 'emerald',
+    // Amber piece (top-right)
+    '0,-2': 'amber',
+    '1,-2': 'amber',
+    '1,-1': 'amber',
+    '2,-1': 'amber',
+    // Violet piece (bottom-left)
+    '-1,1': 'violet',
+    '0,1': 'violet',
+    '-1,2': 'violet',
+    '0,2': 'violet',
+    // Cyan piece (right)
+    '2,0': 'cyan',
+    '1,1': 'cyan',
+    '2,1': 'cyan',
+    '1,2': 'cyan',
+    // Rose piece (top-left edge)
+    '-2,-1': 'rose',
+    '-1,-2': 'rose',
+  };
+
+  const targetGap = new Set(['0,-1', '0,0', '1,0']);
+
+  const markup = coords
+    .map(({ q, r }) => {
+      const { x, y } = axialToPixel(q, r, hexSize);
+      const cx = CENTER + x;
+      const cy = CENTER + y;
+      const key = coordKey(q, r);
+
+      if (targetGap.has(key)) {
+        return (
+          `<path d="${buildRoundedHexPath(cx, cy, drawRadius)}" fill="#171C28" stroke="#F59E0B" stroke-opacity="0.85" stroke-width="2" stroke-dasharray="5 3" stroke-linejoin="round"/>` +
+          `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="2.6" fill="#F59E0B" opacity="0.75"/>`
+        );
+      }
+
+      const colorKey = pieceColors[key];
+      if (colorKey) {
+        return renderFilledHexTile(
+          cx,
+          cy,
+          drawRadius,
+          CELL_COLOR_PALETTE[colorKey] ?? DARK_THEME.primary,
+          1.6,
+        );
+      }
+
+      return renderEmptyCell(cx, cy, drawRadius, 1.4);
+    })
+    .join('');
+
+  return wrapFullBleedHexSvg('fit', `<g>${markup}</g>`);
+}
+
+export const HEXA_LINES_PREVIEW_SVG = buildHexaLinesPreviewSvg();
+export const HEXA_MERGE_PREVIEW_SVG = buildHexaMergePreviewSvg();
+export const HEXA_SORT_PREVIEW_SVG = buildHexaSortPreviewSvg();
+export const HEXA_FIT_PREVIEW_SVG = buildHexaFitPreviewSvg();

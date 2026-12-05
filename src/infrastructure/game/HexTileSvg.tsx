@@ -17,12 +17,35 @@ export const CELL_COLOR_PALETTE: Readonly<Record<string, string>> = {
   blue: '#2563EB',
 };
 
+/**
+ * Calm tonal teal palette for Hexa Lines, where color has no matching rule
+ * and contrast is reserved for the luminous gold line-clear highlight.
+ */
+export const LINES_TONAL_PALETTE: Readonly<Record<string, string>> = {
+  cyan: '#0891B2',
+  blue: '#0E7490',
+  emerald: '#0D9488',
+  amber: '#0891B2',
+  violet: '#0E7490',
+  rose: '#0D9488',
+};
+
+export const LINES_CLEAR_GOLD_FILL = '#F59E0B';
+export const LINES_CLEAR_GOLD_STROKE = '#FDE68A';
+
 export function resolvePieceColor(colorKey: string, theme: Theme): string {
   if (Object.prototype.hasOwnProperty.call(CELL_COLOR_PALETTE, colorKey)) {
     return CELL_COLOR_PALETTE[colorKey];
   }
   if (Object.prototype.hasOwnProperty.call(theme.modeAccents, colorKey)) {
     return theme.modeAccents[colorKey];
+  }
+  return theme.primary;
+}
+
+export function resolveLinesPieceColor(colorKey: string, theme: Theme): string {
+  if (Object.prototype.hasOwnProperty.call(LINES_TONAL_PALETTE, colorKey)) {
+    return LINES_TONAL_PALETTE[colorKey];
   }
   return theme.primary;
 }
@@ -116,6 +139,7 @@ export interface HexFilledTileSvgProps {
   readonly cy: number;
   readonly radius: number;
   readonly colorKey: string;
+  readonly fillOverride?: string;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly isFlashing?: boolean;
@@ -131,20 +155,23 @@ export function HexFilledTileSvg({
   cy,
   radius,
   colorKey,
+  fillOverride,
   theme,
   isDark,
   isFlashing = false,
   onPress,
 }: HexFilledTileSvgProps) {
-  const baseFill = resolvePieceColor(colorKey, theme);
-  const fill = isFlashing ? theme.warning : baseFill;
-  const stroke = resolvePieceBorderColor(fill, isDark);
+  const baseFill = fillOverride ?? resolvePieceColor(colorKey, theme);
+  const fill = isFlashing ? LINES_CLEAR_GOLD_FILL : baseFill;
+  const stroke = isFlashing
+    ? LINES_CLEAR_GOLD_STROKE
+    : resolvePieceBorderColor(fill, isDark);
 
   return (
     <Path
       d={buildRoundedHexPath(cx, cy, radius)}
       fill={fill}
-      fillOpacity={isFlashing ? 0.85 : 1}
+      fillOpacity={isFlashing ? 0.94 : 1}
       stroke={stroke}
       strokeWidth={isFlashing ? 2.4 : 1.8}
       strokeLinejoin="round"

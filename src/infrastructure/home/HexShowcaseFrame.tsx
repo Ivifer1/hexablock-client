@@ -41,13 +41,25 @@ export interface HexShowcaseFrameProps {
   readonly fallbackPreviewRenderer?: (props: ShowcaseFallbackRenderProps) => ReactNode;
 }
 
-const HEX_PATH = buildRoundedHexPath(110, 110, 94);
+const HEX_PATH = buildRoundedHexPath(110, 110, 100);
 
 function buildHexShowcaseFrameSvg(
   fillColor: string,
+  axisLineColor: string,
+): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220" fill="none">
+    <path d="${HEX_PATH}" fill="${fillColor}"/>
+    <g stroke="${axisLineColor}" stroke-opacity="0.06" stroke-width="1">
+      <line x1="110" y1="28" x2="110" y2="192"/>
+      <line x1="38" y1="70" x2="182" y2="150"/>
+      <line x1="182" y1="70" x2="38" y2="150"/>
+    </g>
+  </svg>`;
+}
+
+function buildHexShowcaseBorderSvg(
   primaryColor: string,
   highlightColor: string,
-  axisLineColor: string,
 ): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220" fill="none">
     <defs>
@@ -57,13 +69,7 @@ function buildHexShowcaseFrameSvg(
         <stop offset="100%" stop-color="${highlightColor}"/>
       </linearGradient>
     </defs>
-    <path d="${HEX_PATH}" stroke="${primaryColor}" stroke-opacity="0.28" stroke-width="8" stroke-linejoin="round"/>
-    <path d="${HEX_PATH}" fill="${fillColor}" stroke="url(#hexBorderGrad)" stroke-width="4" stroke-linejoin="round"/>
-    <g stroke="${axisLineColor}" stroke-opacity="0.06" stroke-width="1">
-      <line x1="110" y1="28" x2="110" y2="192"/>
-      <line x1="38" y1="70" x2="182" y2="150"/>
-      <line x1="182" y1="70" x2="38" y2="150"/>
-    </g>
+    <path d="${HEX_PATH}" fill="none" stroke="url(#hexBorderGrad)" stroke-width="4" stroke-linejoin="round"/>
   </svg>`;
 }
 
@@ -99,11 +105,13 @@ export function HexShowcaseFrame({
     () =>
       buildHexShowcaseFrameSvg(
         theme.centerSurface,
-        theme.primary,
-        theme.primaryHover,
         theme.primaryFg,
       ),
-    [theme.centerSurface, theme.primary, theme.primaryHover, theme.primaryFg],
+    [theme.centerSurface, theme.primaryFg],
+  );
+  const borderSvg = useMemo(
+    () => buildHexShowcaseBorderSvg(theme.primary, theme.primaryHover),
+    [theme.primary, theme.primaryHover],
   );
   const fallbackSize = Math.round(showcaseSize * 0.45);
   const fallbackSvg = useMemo(
@@ -152,20 +160,13 @@ export function HexShowcaseFrame({
           style={[
             styles.showcaseAura,
             {
-              width: showcaseSize * 0.96,
-              height: showcaseSize * 0.96,
-              borderRadius: (showcaseSize * 0.96) / 2,
+              width: showcaseSize * 0.9,
+              height: showcaseSize * 0.9,
+              borderRadius: (showcaseSize * 0.9) / 2,
               backgroundColor: withAlpha(theme.primary, isDark ? '24' : '18'),
             },
           ]}
         />
-        <View pointerEvents="none" style={styles.frameSvgLayer}>
-          {frameRenderer ? (
-            frameRenderer({ size: showcaseSize, theme })
-          ) : (
-            <SvgXml xml={frameSvg} width={showcaseSize} height={showcaseSize} />
-          )}
-        </View>
 
         <Pressable
           testID="home-preview-button"
@@ -181,12 +182,20 @@ export function HexShowcaseFrame({
             triggerKey={pulseKey}
             spring={MOTION_SPRINGS.corePulse}
             reduceMotion={reduceMotion}
-            style={styles.previewLayer}
+            style={[styles.previewLayer, { width: showcaseSize, height: showcaseSize }]}
           >
+            <View pointerEvents="none" style={styles.frameSvgLayer}>
+              {frameRenderer ? (
+                frameRenderer({ size: showcaseSize, theme })
+              ) : (
+                <SvgXml xml={frameSvg} width={showcaseSize} height={showcaseSize} />
+              )}
+            </View>
+
             {activePreview ? (
               <HomePreviewVisual
                 preview={activePreview}
-                size={Math.round(showcaseSize * 0.72)}
+                size={showcaseSize}
                 testID="home-center-preview"
                 reduceMotion={reduceMotion}
               />
@@ -202,6 +211,12 @@ export function HexShowcaseFrame({
                 testID="home-center-preview"
               />
             )}
+
+            {!frameRenderer ? (
+              <View pointerEvents="none" style={styles.frameBorderOverlay}>
+                <SvgXml xml={borderSvg} width={showcaseSize} height={showcaseSize} />
+              </View>
+            ) : null}
           </AnimatedPulse>
         </Pressable>
       </SwipeableSurface>
@@ -257,12 +272,17 @@ function createStyles(theme: Theme) {
     },
     showcaseAura: {
       position: 'absolute',
-      ...theme.shadowGlowPrimary,
     },
     frameSvgLayer: {
       ...StyleSheet.absoluteFill,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    frameBorderOverlay: {
+      ...StyleSheet.absoluteFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 3,
     },
     previewPressable: {
       width: '100%',

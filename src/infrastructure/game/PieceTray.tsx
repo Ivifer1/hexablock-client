@@ -14,8 +14,8 @@ import {
 import { BORDER_WIDTH, LIGHT_THEME, RADIUS, SPACING, type Theme } from '../theme';
 import {
   axialToPixel,
+  resolveLinesPieceColor,
   resolvePieceBorderColor,
-  resolvePieceColor,
 } from './HexBoardSvg';
 
 interface PieceTrayProps {
@@ -54,7 +54,7 @@ export function MiniPieceSvg({
   const centerY = (minY + maxY) / 2;
   const offsetX = boxSpan / 2 - centerX;
   const offsetY = boxSpan / 2 - centerY;
-  const fill = resolvePieceColor(piece.color, theme);
+  const fill = resolveLinesPieceColor(piece.color, theme);
   const stroke = resolvePieceBorderColor(fill, isDark);
 
   return (

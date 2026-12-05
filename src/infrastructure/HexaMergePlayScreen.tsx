@@ -38,7 +38,7 @@ import { useHexArrowKeyboardControls } from './game/useHexArrowKeyboardControls'
 import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import { useReducedMotion } from './motion';
-import { resolveAccentColor, useTheme } from './theme';
+import { blendHex, resolveAccentColor, useTheme } from './theme';
 
 export interface HexaMergePlayScreenProps {
   readonly view: MergePlayViewDTO;
@@ -52,6 +52,38 @@ export interface HexaMergePlayScreenProps {
 }
 
 const NUMERIC_CONTENT_RENDERER = new NumericTileContentRenderer();
+const HERO_TILE_MIN_VALUE = 4;
+const HERO_TILE_STROKE_WIDTH = 2.4;
+
+function highlightHighestMergeTile(
+  board: MergePlayViewDTO['board'],
+  highestTile: number,
+): MergePlayViewDTO['board'] {
+  if (highestTile < HERO_TILE_MIN_VALUE) {
+    return board;
+  }
+
+  let changed = false;
+  const cells = board.cells.map((cell) => {
+    if (!cell.occupied || !cell.visual || cell.visual.value !== highestTile) {
+      return cell;
+    }
+    changed = true;
+    const heroStroke = cell.visual.fill
+      ? blendHex(cell.visual.fill, '#FFFFFF', 0.52)
+      : cell.visual.stroke;
+    return {
+      ...cell,
+      visual: {
+        ...cell.visual,
+        stroke: heroStroke,
+        strokeWidth: HERO_TILE_STROKE_WIDTH,
+      },
+    };
+  });
+
+  return changed ? { ...board, cells } : board;
+}
 
 function createMergeSwipeResponder(
   isInteractionDisabled: boolean,
@@ -172,8 +204,12 @@ export function HexaMergePlayScreen({
   }, [activeTransition]);
 
   const displayBoard = useMemo(
-    () => maskAnimatedBoardCells(view.board, activeTransition),
-    [view.board, activeTransition],
+    () =>
+      highlightHighestMergeTile(
+        maskAnimatedBoardCells(view.board, activeTransition),
+        view.highestTile,
+      ),
+    [view.board, view.highestTile, activeTransition],
   );
 
   const handleBackPress = useCallback(() => {
