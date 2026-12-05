@@ -56,3 +56,12 @@ Fase 1 was largely AI-assisted and reviewed against the repository's Clean Archi
 - Scope: instructions only; existing tests, production, runners and dependencies remain unchanged.
 - Verification: structural readback and instruction-content checks; no runtime behavior changed.
 - Publication targets `dev`; retired `.claude` files are not restored. Previous local work based on `main` is preserved separately.
+
+## Shared Render API configuration (2026-12-05)
+
+Ivifer Pita approved the shared API default and remote-only Expo startup design.
+Codex prepared an isolated local branch, preserving explicit remote/local/offline
+overrides and keeping all database credentials on the backend. Tests use fake
+network/process boundaries, never live Render or Atlas services. No publication,
+merge, level seed or iPhone runtime verification is implied by this change.
+Verification results are recorded in `docs/ai/change-records/chore__shared-backend-url.md`.
