@@ -86,6 +86,7 @@ describe('HexaSortPlayScreen', () => {
     expect(getByTestId('sort-level-value').props.children).toBe('5');
     expect(getByLabelText('sort-goal-progress').props.children).toBe('2 / 6');
     expect(getByLabelText('sort-score-value').props.children).toBe('320');
+    expect(getByTestId('sort-combo-banner')).toBeTruthy();
     expect(getByLabelText('sort-game-board')).toBeTruthy();
     expect(getByLabelText('sort-next-stack-tray')).toBeTruthy();
 
@@ -94,5 +95,25 @@ describe('HexaSortPlayScreen', () => {
 
     await fireEvent.press(getByTestId('sort-back-button'));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_not_render_static_rule_hint_badge_when_turn_has_no_points', async () => {
+    const { session, actions } = createStubControllers();
+    const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
+    const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
+
+    const { queryByTestId } = await render(
+      <HexaSortPlayScreen
+        view={{ ...SAMPLE_SORT_VIEW, moveCount: 0, lastPointsEarned: null, lastCascadeDepth: 0 }}
+        sessionController={session}
+        moveActions={actions}
+        textCatalog={catalog}
+        themeController={themeController}
+        locale="es"
+      />,
+    );
+
+    expect(queryByTestId('game-feedback-badge')).toBeNull();
+    expect(queryByTestId('sort-combo-banner')).toBeNull();
   });
 });

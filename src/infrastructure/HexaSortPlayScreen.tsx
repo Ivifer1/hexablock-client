@@ -21,6 +21,7 @@ import {
   STANDARD_DRAG_GHOST_SIZE,
   useBoardTouchPreview,
 } from './game/dragInteraction';
+import { EndlessFeedbackBanner } from './game/EndlessFeedbackBanner';
 import { GameScreenLayout } from './game/GameScreenLayout';
 import {
   HexStackBoardSvg,
@@ -57,14 +58,6 @@ function formatElapsedTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-function formatTemplate(template: string, params: Record<string, string | number>): string {
-  let result = template;
-  for (const [key, value] of Object.entries(params)) {
-    result = result.replace(`{${key}}`, String(value));
-  }
-  return result;
 }
 
 export function HexaSortPlayScreen({
@@ -233,15 +226,10 @@ export function HexaSortPlayScreen({
   }, [sessionController, onPause, sfx]);
 
   const t = (key: string) => textCatalog.resolve(key, locale);
-  const ruleHint = formatTemplate(t('sort.rule_hint'), { n: view.clearThreshold });
-  const feedbackText =
-    view.lastPointsEarned !== null && view.lastPointsEarned > 0
-      ? `+${view.lastPointsEarned} pts${
-          view.lastCascadeDepth > 1
-            ? ` · ${formatTemplate(t('sort.cascade_combo'), { n: view.lastCascadeDepth })}`
-            : ''
-        }`
-      : ruleHint;
+  const hasTurnPoints = view.lastPointsEarned !== null && view.lastPointsEarned > 0;
+  const sortComboMultiplier = hasTurnPoints
+    ? Math.max(1, view.lastCascadeDepth, view.lastStacksCleared)
+    : 0;
 
   return (
     <GameScreenLayout
@@ -271,8 +259,24 @@ export function HexaSortPlayScreen({
           accessibilityLabel: 'sort-goal-progress',
         },
       ]}
-      feedbackText={feedbackText}
-      feedbackTriggerKey={`sort-feedback-${view.moveCount}`}
+      feedbackNode={
+        <EndlessFeedbackBanner
+          triggerKey={view.moveCount}
+          comboMultiplier={sortComboMultiplier}
+          pointsEarned={view.lastPointsEarned ?? 0}
+          accentColor={resolvedAccent}
+          theme={theme}
+          comboTestID="sort-combo-banner"
+          labels={{
+            singleLabel:
+              view.lastStacksCleared > 0 ? t('sort.stack_cleared') : t('sort.cascade_single'),
+            comboLabel: t('game.combo_label'),
+            superComboLabel: t('game.super_combo_label'),
+            megaComboLabel: t('game.mega_combo_label'),
+            newBestLabel: t('common.new_best'),
+          }}
+        />
+      }
       stats={[
         {
           key: 'level',

@@ -79,5 +79,6 @@ export const GAME_TEXT_CATALOG: Readonly<
   'sort.undo': { es: 'Deshacer', en: 'Undo' },
   'sort.redo': { es: 'Rehacer', en: 'Redo' },
   'sort.stack_cleared': { es: '¡PILA COMPLETA!', en: 'STACK CLEARED!' },
+  'sort.cascade_single': { es: 'CASCADA', en: 'CASCADE' },
   'sort.cascade_combo': { es: '¡CASCADA ×{n}!', en: 'CASCADE ×{n}!' },
 };

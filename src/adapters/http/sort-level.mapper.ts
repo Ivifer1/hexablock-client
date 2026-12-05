@@ -1,8 +1,11 @@
-import type {
-  HexaSortBoardCellCoord,
-  HexaSortColor,
-  HexaSortLevelConfig,
+import {
+  HEXA_SORT_LEVELS,
+  type HexaSortBoardCellCoord,
+  type HexaSortColor,
+  type HexaSortLevelConfig,
 } from '../../domain/variants/hexa-sort';
+
+const FULL_RADIUS_2_CELL_COUNT = 19;
 
 export interface RemoteLevelPayload {
   readonly id?: unknown;
@@ -16,6 +19,7 @@ export interface RemoteLevelPayload {
     readonly goal?: {
       readonly clearedStacks?: unknown;
     };
+    readonly clearThreshold?: unknown;
     readonly colors?: unknown;
     readonly stackHeight?: {
       readonly min?: unknown;
@@ -120,6 +124,38 @@ function parseStackHeightBounds(
   return { minHeight, maxHeight };
 }
 
+function resolveBoardOverrides(
+  localPreset: HexaSortLevelConfig | undefined,
+  boardCells: readonly HexaSortBoardCellCoord[] | undefined,
+): Partial<Pick<HexaSortLevelConfig, 'shapeModifiers' | 'initialStacks'>> {
+  if (!localPreset) {
+    return {};
+  }
+  const cellCount = boardCells?.length ?? FULL_RADIUS_2_CELL_COUNT;
+  const overrides: {
+    shapeModifiers?: HexaSortLevelConfig['shapeModifiers'];
+    initialStacks?: HexaSortLevelConfig['initialStacks'];
+  } = {};
+  if (cellCount >= FULL_RADIUS_2_CELL_COUNT && localPreset.shapeModifiers?.length) {
+    overrides.shapeModifiers = localPreset.shapeModifiers;
+  }
+  if (cellCount >= 14 && localPreset.initialStacks?.length) {
+    overrides.initialStacks = localPreset.initialStacks;
+  }
+  return overrides;
+}
+
+function resolveLocalDifficultyOverrides(
+  order: number,
+  remoteClearThreshold: unknown,
+  boardCells: readonly HexaSortBoardCellCoord[] | undefined,
+): Partial<Pick<HexaSortLevelConfig, 'clearThreshold' | 'shapeModifiers' | 'initialStacks'>> {
+  const localPreset = HEXA_SORT_LEVELS.find((level) => level.levelNumber === order);
+  const clearThreshold = parsePositiveInt(remoteClearThreshold) ?? localPreset?.clearThreshold;
+  const boardOverrides = resolveBoardOverrides(localPreset, boardCells);
+  return clearThreshold === undefined ? boardOverrides : { clearThreshold, ...boardOverrides };
+}
+
 /**
  * Pure mapper converting a backend Level JSON (level-format.md Hexa Sort section)
  * into the client domain HexaSortLevelConfig.
@@ -139,6 +175,8 @@ export function mapRemoteSortLevel(raw: RemoteLevelPayload): HexaSortLevelConfig
   }
 
   const boardCells = parseBoardCells(raw.board?.cells);
+  const overrides = resolveLocalDifficultyOverrides(order, sort.clearThreshold, boardCells);
+
   return Object.freeze({
     levelNumber: order,
     clearedStacks,
@@ -148,5 +186,6 @@ export function mapRemoteSortLevel(raw: RemoteLevelPayload): HexaSortLevelConfig
     maxSegmentsPerStack: Math.min(3, Math.max(2, Math.floor(bounds.maxHeight / 2))),
     seed: resolveSeed(sort.seed, order),
     ...(boardCells ? { boardCells } : {}),
+    ...overrides,
   });
 }
