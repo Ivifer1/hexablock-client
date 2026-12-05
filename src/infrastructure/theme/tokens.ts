@@ -78,6 +78,7 @@ export const MODE_PALETTE = {
   emerald: '#059669',
   violet: '#7C3AED',
   amber: '#D97706',
+  rose: '#E11D48',
 } as const;
 
 export type ButtonSize = 's' | 'm' | 'l';
@@ -231,6 +232,7 @@ export const LIGHT_THEME = {
     emerald: '#059669',
     violet: '#7C3AED',
     amber: '#D97706',
+    rose: '#E11D48',
   } as Readonly<Record<string, string>>,
 
   shadowLow: {
@@ -292,6 +294,7 @@ export const DARK_THEME = {
     emerald: '#34D399',
     violet: '#A78BFA',
     amber: '#F59E0B',
+    rose: '#FB7185',
   } as Readonly<Record<string, string>>,
 
   shadowLow: {

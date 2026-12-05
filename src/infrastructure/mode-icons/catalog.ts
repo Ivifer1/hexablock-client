@@ -1,6 +1,7 @@
 import { FitIcon } from './FitIcon';
 import { LinesIcon } from './LinesIcon';
 import { MergeIcon } from './MergeIcon';
+import { RelicIcon } from './RelicIcon';
 import { SortIcon } from './SortIcon';
 import type { ModeIconCatalog } from './types';
 
@@ -13,4 +14,5 @@ export const modeIconCatalog: ModeIconCatalog = {
   fit: FitIcon,
   sort: SortIcon,
   merge: MergeIcon,
+  relic: RelicIcon,
 };

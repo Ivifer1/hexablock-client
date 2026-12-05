@@ -29,6 +29,10 @@ export {
   type HexaLinesGameControllerConfig,
   type MatchCompletedSummary,
 } from './HexaLinesGameController';
+export {
+  HexaRelicGameController,
+  type HexaRelicGameControllerConfig,
+} from './HexaRelicGameController';
 export { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 export { InMemoryAudioSettingsPreference } from './InMemoryAudioSettingsPreference';
 export { InMemoryLocalePreference } from './InMemoryLocalePreference';

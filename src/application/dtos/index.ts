@@ -64,3 +64,16 @@ export type {
   VictoryResultSummary,
   VictoryViewDTO,
 } from './victory.dto';
+export type {
+  RoguelikeCellDTO,
+  RoguelikeHandTileDTO,
+  RoguelikeLastHandDTO,
+  RoguelikePatternInfoDTO,
+  RoguelikePowerUpDTO,
+  RoguelikeRelicDTO,
+  RoguelikeShopExtraDTO,
+  RoguelikeShopRelicDTO,
+  RoguelikeShopViewDTO,
+  RoguelikeStageNodeDTO,
+  RoguelikeViewDTO,
+} from './roguelike.dto';

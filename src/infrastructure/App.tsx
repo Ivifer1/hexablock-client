@@ -20,6 +20,7 @@ import type {
   LevelNumber,
   LevelSelectionViewDTO,
   PauseViewDTO,
+  RoguelikeViewDTO,
   SettingsEntryOrigin,
   SettingsViewDTO,
   VictoryViewDTO,
@@ -36,6 +37,7 @@ import { LevelSelectionScreen } from './LevelSelectionScreen';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
 import { PointsScreen, type PointsEntryView } from './PointsScreen';
 import { PauseOverlay } from './pause';
+import { RoguelikeGameScreen } from './roguelike';
 import { SettingsScreen } from './SettingsScreen';
 import { TemporaryMatchScreen } from './TemporaryMatchScreen';
 import { AppLoadingScreen } from './ui';
@@ -50,6 +52,7 @@ type ActiveScreen =
   | 'VICTORY'
   | 'DEFEAT'
   | 'GAME'
+  | 'ROGUELIKE'
   | 'POINTS';
 
 interface TempMatchContext {
@@ -72,6 +75,7 @@ const navigationHandlers: {
   onAdvanceTempLevel: (gameId: GameId) => void;
   onReplayTempMatch: (gameId: GameId) => void;
   onOpenGame: (gameId: GameId) => void;
+  onOpenRoguelike: (gameId: GameId) => void;
   onOpenPoints: () => void;
   onGoBackHome: () => void;
 } = {
@@ -84,6 +88,7 @@ const navigationHandlers: {
   onAdvanceTempLevel: () => undefined,
   onReplayTempMatch: () => undefined,
   onOpenGame: () => undefined,
+  onOpenRoguelike: () => undefined,
   onOpenPoints: () => undefined,
   onGoBackHome: () => undefined,
 };
@@ -99,6 +104,9 @@ const HOME_DESTINATION_HANDLERS: Readonly<
   },
   DIRECT: (targetGameId) => {
     if (targetGameId) navigationHandlers.onOpenGame(targetGameId);
+  },
+  ROGUELIKE: (targetGameId) => {
+    if (targetGameId) navigationHandlers.onOpenRoguelike(targetGameId);
   },
 };
 
@@ -242,6 +250,9 @@ export default function App() {
   const [gamePlayView, setGamePlayView] = useState<GamePlayViewDTO | null>(
     () => compositionRoot.gamePlayOutput.current ?? null,
   );
+  const [roguelikeView, setRoguelikeView] = useState<RoguelikeViewDTO | null>(
+    () => compositionRoot.roguelikeOutput.current ?? null,
+  );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
@@ -297,6 +308,10 @@ export default function App() {
       compositionRoot.initializeGame(gameId);
       setActiveScreen('GAME');
     };
+    navigationHandlers.onOpenRoguelike = (gameId) => {
+      compositionRoot.initializeRoguelike(gameId);
+      setActiveScreen('ROGUELIKE');
+    };
     navigationHandlers.onOpenPoints = () => {
       setActiveScreen('POINTS');
       void compositionRoot.loadPointsSummary().then(setPointsEntries);
@@ -314,6 +329,8 @@ export default function App() {
     const unsubscribeVictory = compositionRoot.victoryOutput.subscribe(setVictoryView);
     const unsubscribeDefeat = compositionRoot.defeatOutput.subscribe(setDefeatView);
     const unsubscribeGame = compositionRoot.gamePlayOutput.subscribe(setGamePlayView);
+    const unsubscribeRoguelike =
+      compositionRoot.roguelikeOutput.subscribe(setRoguelikeView);
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
     return () => {
       clearTimeout(bootTimer);
@@ -324,6 +341,7 @@ export default function App() {
       unsubscribeVictory();
       unsubscribeDefeat();
       unsubscribeGame();
+      unsubscribeRoguelike();
       unsubscribePause();
     };
   }, []);
@@ -332,6 +350,18 @@ export default function App() {
     return (
       <AppLoadingScreen
         title={compositionRoot.textCatalog.resolve('app.title', locale)}
+        themeController={compositionRoot.themeController}
+      />
+    );
+  }
+
+  if (activeScreen === 'ROGUELIKE' && roguelikeView) {
+    return (
+      <RoguelikeGameScreen
+        view={roguelikeView}
+        controller={compositionRoot.roguelikeController}
+        actionsController={compositionRoot.roguelikeActionsController}
+        shopController={compositionRoot.roguelikeShopController}
         themeController={compositionRoot.themeController}
       />
     );

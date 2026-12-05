@@ -6,5 +6,6 @@ export type { IGameHudOutputPort } from './IGameHudOutputPort';
 export type { ILevelSelectionOutputPort } from './ILevelSelectionOutputPort';
 export type { IHomeOutputPort } from './IHomeOutputPort';
 export type { IPauseOutputPort } from './IPauseOutputPort';
+export type { IRoguelikeOutputPort } from './IRoguelikeOutputPort';
 export type { ISettingsOutputPort } from './ISettingsOutputPort';
 export type { IVictoryOutputPort } from './IVictoryOutputPort';

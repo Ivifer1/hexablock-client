@@ -18,6 +18,7 @@ import {
   HomeOutputStore,
   LevelSelectionOutputStore,
   PauseOutputStore,
+  RoguelikeOutputStore,
   SettingsOutputStore,
   VictoryOutputStore,
 } from '../adapters/state';
@@ -35,6 +36,7 @@ import {
   DefeatController,
   DefeatPresenter,
   HexaLinesGameController,
+  HexaRelicGameController,
   HomeController,
   type MatchCompletedSummary,
   HomePresenter,
@@ -107,6 +109,9 @@ import type {
   IOutcomeMetricsPolicyRegistry,
   IPauseController,
   IPauseNavigationPort,
+  IRoguelikeActionsController,
+  IRoguelikeController,
+  IRoguelikeShopController,
   ISessionActionsPort,
   ISettingsAccountController,
   ISettingsNavigationPort,
@@ -242,6 +247,7 @@ export class CompositionRoot {
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly gamePlayOutput: GamePlayOutputStore;
+  public readonly roguelikeOutput: RoguelikeOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -284,6 +290,9 @@ export class CompositionRoot {
   public readonly defeatController: IDefeatController;
   public readonly gamePlayController: IGamePlayController;
   public readonly gamePieceActions: IGamePieceActionsController;
+  public readonly roguelikeController: IRoguelikeController;
+  public readonly roguelikeActionsController: IRoguelikeActionsController;
+  public readonly roguelikeShopController: IRoguelikeShopController;
   public readonly pauseNavigator: IPauseNavigationPort;
   public readonly pausePresenter: IPausePresenter;
   public readonly pauseController: IPauseController;
@@ -339,6 +348,7 @@ export class CompositionRoot {
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
     this.gamePlayOutput = new GamePlayOutputStore();
+    this.roguelikeOutput = new RoguelikeOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
@@ -545,6 +555,20 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    const relicController = new HexaRelicGameController({
+      output: this.roguelikeOutput,
+      catalog: this.modeRegistry,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+    });
+    this.roguelikeController = relicController;
+    this.roguelikeActionsController = relicController;
+    this.roguelikeShopController = relicController;
     this.pauseState = new PauseStateHolder({
       isOpen: false,
       gameId: descriptors[0]?.id ?? 'lines',
@@ -614,6 +638,10 @@ export class CompositionRoot {
 
   public initializeGame(gameId: GameId): void {
     void this.gamePlayController.start(gameId);
+  }
+
+  public initializeRoguelike(gameId: GameId): void {
+    this.roguelikeController.startRun(gameId);
   }
 
   public async loadPointsSummary(): Promise<
