@@ -87,13 +87,34 @@ export function formatPolygonPoints(vertices: readonly Point2D[]): string {
   return vertices.map((v) => `${v.x.toFixed(2)},${v.y.toFixed(2)}`).join(' ');
 }
 
+export const STANDARD_HEX_CORNER_RADIUS_RATIO = 0.12;
+
+/**
+ * Generates the 6 vertices of a pointy-top regular hexagon centered at (cx, cy).
+ */
+export function buildPointyHexVertices(
+  cx: number,
+  cy: number,
+  radius: number,
+): readonly Point2D[] {
+  const vertices: Point2D[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const angle = ((-90 + 60 * i) * Math.PI) / 180;
+    vertices.push({
+      x: cx + radius * Math.cos(angle),
+      y: cy + radius * Math.sin(angle),
+    });
+  }
+  return vertices;
+}
+
 /**
  * Builds a closed SVG path `d` string for ANY polygon (hexagons, triangles,
  * squares, etc.) with smooth quadratic Bezier rounded corners.
  */
 export function buildRoundedPolygonPath(
   vertices: readonly Point2D[],
-  cornerRadiusRatio: number = 0.14,
+  cornerRadiusRatio: number = STANDARD_HEX_CORNER_RADIUS_RATIO,
 ): string {
   const count = vertices.length;
   if (count < 3) {
@@ -131,4 +152,17 @@ export function buildRoundedPolygonPath(
 
   commands.push('Z');
   return commands.join(' ');
+}
+
+/**
+ * Builds the canonical rounded pointy-top hexagon SVG path centered at (cx, cy).
+ * Single source of truth for all hexagons across boards, trays, menus, previews, and icons.
+ */
+export function buildRoundedHexPath(
+  cx: number,
+  cy: number,
+  radius: number,
+  cornerRadiusRatio: number = STANDARD_HEX_CORNER_RADIUS_RATIO,
+): string {
+  return buildRoundedPolygonPath(buildPointyHexVertices(cx, cy, radius), cornerRadiusRatio);
 }

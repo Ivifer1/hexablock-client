@@ -20,6 +20,11 @@ export type {
   AppButtonVariantStrategy,
   AppButtonVariantStyle,
 } from './buttonVariants';
+export {
+  HEADER_ACTION_ICON_SIZE,
+  HeaderIconButton,
+} from './HeaderIconButton';
+export type { HeaderIconButtonProps } from './HeaderIconButton';
 export { IconBadge } from './IconBadge';
 export type { IconBadgeProps, IconBadgeShape } from './IconBadge';
 export { MenuBackground, buildMenuHexPatternSvg } from './MenuBackground';

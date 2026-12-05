@@ -120,6 +120,10 @@ describe('HexaMergeGameController & MergeEventSoundPolicy (UC-001..UC-003, AOP A
 
     // Then (Assert)
     expect(output.current?.moveCount).toBeGreaterThan(0);
+    const piecePlaceCount = sfxPlayer.played.filter(
+      (id) => id === STANDARD_SOUND_EFFECTS.PIECE_PLACE,
+    ).length;
+    expect(piecePlaceCount).toBe(1);
     expect(
       sfxPlayer.played.some(
         (id) =>
@@ -128,6 +132,22 @@ describe('HexaMergeGameController & MergeEventSoundPolicy (UC-001..UC-003, AOP A
           id === STANDARD_SOUND_EFFECTS.COMBO,
       ),
     ).toBe(true);
+  });
+
+  it('should_emit_move_rejected_only_once_when_slide_does_not_move_any_tile', async () => {
+    // Given (Arrange): slide repeatedly in one direction until tiles hit the edge
+    const { controller, sfxPlayer } = createTestHarness(42);
+    await controller.start('merge');
+    for (let i = 0; i < 6; i += 1) {
+      await controller.slide(HexDirection.EAST);
+    }
+
+    // When (Act): slide again in the same blocked direction
+    sfxPlayer.played.length = 0;
+    await controller.slide(HexDirection.EAST);
+
+    // Then (Assert): MOVE_REJECTED fires exactly once (via AOP audio listener, no duplicate)
+    expect(sfxPlayer.played).toEqual([STANDARD_SOUND_EFFECTS.MOVE_REJECTED]);
   });
 
   it('should_support_1_move_undo_through_undo_redo_use_case_and_update_can_undo_flag', async () => {
@@ -225,5 +245,41 @@ describe('HexaMergeGameController & MergeEventSoundPolicy (UC-001..UC-003, AOP A
     // When (Act): restart clears turnTransition
     await controller.restart();
     expect(output.current?.turnTransition).toBeNull();
+  });
+
+  it('should_escalate_merge_sound_cues_based_on_consecutive_merge_chain', () => {
+    // Given (Arrange)
+    const policy = new MergeEventSoundPolicy({
+      singleMergeSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: 'game.combo.super',
+      megaComboSoundId: 'game.combo.mega',
+    });
+
+    // When / Then (Assert)
+    expect(
+      policy.resolveSounds({
+        type: 'merge:tiles-merged',
+        payload: { mergeCount: 1, mergeChain: 1 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.CLEAR]);
+    expect(
+      policy.resolveSounds({
+        type: 'merge:tiles-merged',
+        payload: { mergeCount: 1, mergeChain: 2 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+    expect(
+      policy.resolveSounds({
+        type: 'merge:tiles-merged',
+        payload: { mergeCount: 1, mergeChain: 3 },
+      }),
+    ).toEqual(['game.combo.super']);
+    expect(
+      policy.resolveSounds({
+        type: 'merge:tiles-merged',
+        payload: { mergeCount: 1, mergeChain: 4 },
+      }),
+    ).toEqual(['game.combo.mega']);
   });
 });

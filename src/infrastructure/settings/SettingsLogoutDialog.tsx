@@ -154,9 +154,7 @@ function createStyles(theme: Theme) {
       paddingVertical: SPACING.s2,
     },
     cancelButton: {
-      backgroundColor: theme.surfaceSubdued,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
+      backgroundColor: 'transparent',
     },
     confirmButton: {
       backgroundColor: theme.danger,

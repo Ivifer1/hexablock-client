@@ -1,4 +1,5 @@
 import { SvgXml } from 'react-native-svg';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
 
 export interface SettingsIconProps {
   readonly color: string;
@@ -55,8 +56,7 @@ export function buildLanguageBadgeSvg(
   size: number,
 ): string {
   const monogram = escapeXmlText(code) || 'LN';
-  const hexPath =
-    'M10.64 2.98Q12 2.2 13.36 2.98L19.13 6.32Q20.49 7.1 20.49 8.67L20.49 15.33Q20.49 16.9 19.13 17.68L13.36 21.02Q12 21.8 10.64 21.02L4.87 17.68Q3.51 16.9 3.51 15.33L3.51 8.67Q3.51 7.1 4.87 6.32Z';
+  const hexPath = buildRoundedHexPath(12, 12, 9.8);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
     <path d="${hexPath}" fill="${fillColor}" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>

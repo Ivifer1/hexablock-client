@@ -143,6 +143,14 @@ export class PauseTestAPI {
     return this;
   }
 
+  public whenExitConfirmationIsOpened(
+    gameId: GameId,
+    levelNumber: LevelNumber | null = null,
+  ): this {
+    this.controller.open(gameId, levelNumber, 'EXIT');
+    return this;
+  }
+
   public whenResumeIsPressed(): this {
     this.controller.resume();
     return this;

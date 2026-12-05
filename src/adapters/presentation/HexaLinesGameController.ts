@@ -101,7 +101,7 @@ export class HexaLinesGameController
   >;
   private activeGameId: GameId = '';
   private titleKey = 'game.lines.name';
-  private accentColor = '#0891B2';
+  private accentColor = 'cyan';
   private bestScore = 0;
   private isPaused = false;
   private isNewBest = false;
@@ -139,8 +139,8 @@ export class HexaLinesGameController
       this.accentColor = descriptor.accentColor;
     }
 
-    await this.loadStoredBestScore(gameId);
     await this.bootFreshEngine();
+    await this.loadStoredBestScore(gameId);
   }
 
   public selectTrayPiece(trayIndex: number): void {
@@ -155,7 +155,7 @@ export class HexaLinesGameController
     this.selectedTrayIndex = trayIndex;
     this.preview = null;
     this.lastClearedKeys = new Set();
-    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
     this.presentCurrentState();
   }
 
@@ -234,10 +234,10 @@ export class HexaLinesGameController
   }
 
   public async restart(): Promise<void> {
-    if (this.engine) {
-      const state = this.engine.getState();
-      await this.persistScoreIfImproved(state);
-      this.recordMatchHistoryOnce(state);
+    const previousState = this.engine?.getState();
+    if (previousState) {
+      this.recordMatchHistoryOnce(previousState);
+      void this.persistScoreIfImproved(previousState);
     }
     await this.bootFreshEngine();
   }
@@ -248,6 +248,7 @@ export class HexaLinesGameController
       void this.persistScoreIfImproved(state);
       this.recordMatchHistoryOnce(state);
     }
+    this.engine = undefined;
     this.isPaused = false;
     this.preview = null;
     this.onExitHome();
@@ -333,6 +334,7 @@ export class HexaLinesGameController
       const stored = await this.progressRepository.findByVariant(gameId);
       if (stored && stored.bestScore > this.bestScore) {
         this.bestScore = stored.bestScore;
+        this.presentCurrentState();
       }
     } catch {
       // Keep local bestScore when offline or unauthenticated.

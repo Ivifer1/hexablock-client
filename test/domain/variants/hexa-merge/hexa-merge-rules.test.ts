@@ -147,4 +147,55 @@ describe('HexaMergeRules, Scoring & TileSource (FR-019..FR-022, FR-024, NFR-001)
     expect(api.occupiedCount).toBe(19);
     expect(api.status).toBe(Status.LOST);
   });
+
+  it('should_increment_merge_chain_across_consecutive_turns_reusing_the_merged_tile', () => {
+    // Given (Arrange): 2, 2, 4, 8, 16 aligned on r = 0
+    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
+      [
+        { q: -2, r: 0, value: 2 },
+        { q: -1, r: 0, value: 2 },
+        { q: 0, r: 0, value: 4 },
+        { q: 1, r: 0, value: 8 },
+        { q: 2, r: 0, value: 16 },
+      ],
+      { nextSpawnValues: [2, 2, 2, 2] },
+    );
+
+    // When / Then: 2+2 -> 4 (chain 1)
+    api.whenSliding(Dir.WEST);
+    expect(api.lastMergeEventPayload()?.mergeChain).toBe(1);
+
+    // When / Then: merged 4 + 4 -> 8 (chain 2)
+    api.whenSliding(Dir.WEST);
+    expect(api.lastMergeEventPayload()?.mergeChain).toBe(2);
+
+    // When / Then: merged 8 + 8 -> 16 (chain 3)
+    api.whenSliding(Dir.WEST);
+    expect(api.lastMergeEventPayload()?.mergeChain).toBe(3);
+
+    // When / Then: merged 16 + 16 -> 32 (chain 4)
+    api.whenSliding(Dir.WEST);
+    expect(api.lastMergeEventPayload()?.mergeChain).toBe(4);
+  });
+
+  it('should_reset_merge_chain_when_merging_an_unrelated_pair', () => {
+    // Given (Arrange): two independent pairs on different rows
+    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
+      [
+        { q: -2, r: 0, value: 2 },
+        { q: -1, r: 0, value: 2 },
+        { q: 0, r: -2, value: 8 },
+        { q: 0, r: -1, value: 8 },
+      ],
+      { nextSpawnValues: [16, 16] },
+    );
+
+    // When: merge row r=0 (2+2 -> 4 at (-2,0))
+    api.whenSliding(Dir.WEST);
+    expect(api.lastMergeEventPayload()?.mergeChain).toBe(1);
+
+    // When: slide NORTHEAST to merge the unrelated 8+8 pair at (0,-2) and (-1,-1)
+    api.whenSliding(Dir.NORTHEAST);
+    expect(api.lastMergeEventPayload()?.mergeChain).toBe(1);
+  });
 });

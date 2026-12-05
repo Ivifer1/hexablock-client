@@ -66,6 +66,7 @@ export interface MergePlayViewDTO {
   readonly isGameOver: boolean;
   readonly isNewBest: boolean;
   readonly lastPointsEarned: number | null;
+  readonly mergeChainCount?: number;
   readonly milestoneBannerValue: number | null;
   readonly turnTransition?: MergeTurnTransitionDTO | null;
 }

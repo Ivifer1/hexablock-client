@@ -30,8 +30,7 @@ import {
   useTheme,
   type Theme,
 } from './theme';
-import { AppButton, MenuScreenShell } from './ui';
-import { PlayGlyphIcon } from './ui-icons/MenuIcons';
+import { MenuScreenShell } from './ui';
 
 export type { ExtendedHomeModeDTO };
 
@@ -107,7 +106,7 @@ export function HomeScreen({
   const { lead: titleLead, tail: titleTail } = splitHeroTitle(
     textCatalog.resolve(view.title, locale),
   );
-  const playNowText = textCatalog.resolve('home.play_now', locale);
+  const playLabel = textCatalog.resolve('home.play', locale);
   const selectedPlayLabel = selected
     ? textCatalog.resolve(
         {
@@ -116,7 +115,7 @@ export function HomeScreen({
         },
         locale,
       )
-    : playNowText;
+    : playLabel;
 
   return (
     <MenuScreenShell
@@ -145,8 +144,10 @@ export function HomeScreen({
           bottomSafeInset={layout.bottomSafeInset}
           menuIconSize={layout.menuIconSize}
           theme={theme}
+          isDark={isDark}
           textCatalog={textCatalog}
           locale={locale}
+          playAccessibilityLabel={selectedPlayLabel}
           onPressPoints={() => {
             const navigated = controller.openPoints(
               view.hasSession,
@@ -256,25 +257,6 @@ export function HomeScreen({
                     ) : null
                   }
                 />
-
-                {selected ? (
-                  <AppButton
-                    testID="home-play-button"
-                    label={playNowText}
-                    accessibilityLabel={selectedPlayLabel}
-                    variant="primary"
-                    size="l"
-                    fullWidth
-                    fontScale={layout.fontScale}
-                    theme={theme}
-                    isDark={isDark}
-                    style={{ marginTop: layout.sectionGap }}
-                    leftIcon={({ color, size }) => (
-                      <PlayGlyphIcon color={color} size={size} />
-                    )}
-                    onPress={() => controller.play(selected.id)}
-                  />
-                ) : null}
               </>
             )}
       </View>

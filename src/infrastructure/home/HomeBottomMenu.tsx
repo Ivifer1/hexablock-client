@@ -1,8 +1,8 @@
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
-import type { Theme } from '../theme';
+import { DARK_THEME, type Theme } from '../theme';
 import { BottomNavBar, type BottomNavItem } from '../ui';
 import {
-  PlayMenuIcon,
+  PlayFabIcon,
   PointsMenuIcon,
   SettingsMenuIcon,
 } from '../ui-icons/MenuIcons';
@@ -16,8 +16,10 @@ export interface HomeBottomMenuProps {
   readonly bottomSafeInset: number;
   readonly menuIconSize: number;
   readonly theme: Theme;
+  readonly isDark?: boolean;
   readonly textCatalog: ITextCatalog;
   readonly locale: SupportedLocale;
+  readonly playAccessibilityLabel?: string;
   readonly items?: readonly BottomNavItem<HomeMenuItemKey>[];
   readonly onPressPoints: () => void;
   readonly onPressPlay: () => void;
@@ -31,13 +33,20 @@ export function HomeBottomMenu({
   bottomSafeInset,
   menuIconSize,
   theme,
+  isDark: isDarkProp,
   textCatalog,
   locale,
+  playAccessibilityLabel,
   items,
   onPressPoints,
   onPressPlay,
   onPressSettings,
 }: HomeBottomMenuProps) {
+  const isDark = isDarkProp ?? theme.bg === DARK_THEME.bg;
+  const playLabel = textCatalog.resolve('home.play', locale);
+  const activeFabSize = Math.round(menuIconSize * 2.75);
+  const idleFabSize = Math.round(menuIconSize * 2.05);
+
   const defaultItems: readonly BottomNavItem<HomeMenuItemKey>[] = [
     {
       key: 'POINTS',
@@ -55,14 +64,24 @@ export function HomeBottomMenu({
     },
     {
       key: 'PLAY',
-      label: textCatalog.resolve('home.play', locale),
+      testID: 'home-play-button',
+      label: playLabel,
+      accessibilityLabel: playAccessibilityLabel ?? playLabel,
+      prominent: true,
       onPress: onPressPlay,
-      renderIcon: ({ color, activeSlotSize, selected }) => (
-        <PlayMenuIcon
-          color={color}
-          cutoutColor={theme.primaryFg}
-          size={activeSlotSize}
-          filled={selected}
+      renderIcon: ({ selected, isDark: dark }) => (
+        <PlayFabIcon
+          fillColor={selected ? theme.primary : theme.surfaceSubdued}
+          strokeColor={
+            selected
+              ? dark
+                ? 'rgba(34, 211, 238, 0.55)'
+                : 'rgba(255, 255, 255, 0.45)'
+              : theme.borderDefault
+          }
+          glyphColor={selected ? theme.primaryFg : theme.textSecondary}
+          size={selected ? activeFabSize : idleFabSize}
+          active={selected}
         />
       ),
     },
@@ -89,6 +108,7 @@ export function HomeBottomMenu({
       bottomSafeInset={bottomSafeInset}
       iconSize={menuIconSize}
       theme={theme}
+      isDark={isDark}
     />
   );
 }

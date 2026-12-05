@@ -1,4 +1,5 @@
-import { G, Polygon, Text as SvgText } from 'react-native-svg';
+import { G, Path, Text as SvgText } from 'react-native-svg';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
 import { blendHex, MODE_PALETTE, type Theme } from '../theme';
 
 /**
@@ -16,6 +17,19 @@ export const CELL_COLOR_PALETTE: Readonly<Record<string, string>> = {
   blue: '#2563EB',
 };
 
+/**
+ * Calm tonal teal palette for Hexa Lines, where color has no matching rule
+ * and contrast is reserved for the luminous gold line-clear highlight.
+ */
+export const LINES_TEAL_MOSAIC_SHADES: readonly string[] = [
+  '#0891B2',
+  '#0E7490',
+  '#0D9488',
+];
+
+export const LINES_CLEAR_GOLD_FILL = '#F59E0B';
+export const LINES_CLEAR_GOLD_STROKE = '#FDE68A';
+
 export function resolvePieceColor(colorKey: string, theme: Theme): string {
   if (Object.prototype.hasOwnProperty.call(CELL_COLOR_PALETTE, colorKey)) {
     return CELL_COLOR_PALETTE[colorKey];
@@ -24,6 +38,16 @@ export function resolvePieceColor(colorKey: string, theme: Theme): string {
     return theme.modeAccents[colorKey];
   }
   return theme.primary;
+}
+
+export function pickRandomLinesTealShade(): string {
+  return LINES_TEAL_MOSAIC_SHADES[
+    Math.floor(Math.random() * LINES_TEAL_MOSAIC_SHADES.length)
+  ];
+}
+
+export function resolveLinesPieceColor(_colorKey: string, _theme: Theme): string {
+  return LINES_TEAL_MOSAIC_SHADES[0];
 }
 
 export function resolvePieceBorderColor(fillHex: string, isDark: boolean): string {
@@ -99,11 +123,12 @@ export function HexEmptyCellSvg({
     isDark ? 0.25 : 0.35,
   );
   return (
-    <Polygon
-      points={hexPolygonPoints(cx, cy, radius)}
+    <Path
+      d={buildRoundedHexPath(cx, cy, radius)}
       fill={theme.surfaceSubdued}
       stroke={emptyStroke}
       strokeWidth={1.5}
+      strokeLinejoin="round"
       onPress={onPress}
     />
   );
@@ -114,6 +139,7 @@ export interface HexFilledTileSvgProps {
   readonly cy: number;
   readonly radius: number;
   readonly colorKey: string;
+  readonly fillOverride?: string;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly isFlashing?: boolean;
@@ -129,22 +155,26 @@ export function HexFilledTileSvg({
   cy,
   radius,
   colorKey,
+  fillOverride,
   theme,
   isDark,
   isFlashing = false,
   onPress,
 }: HexFilledTileSvgProps) {
-  const baseFill = resolvePieceColor(colorKey, theme);
-  const fill = isFlashing ? theme.warning : baseFill;
-  const stroke = resolvePieceBorderColor(fill, isDark);
+  const baseFill = fillOverride ?? resolvePieceColor(colorKey, theme);
+  const fill = isFlashing ? LINES_CLEAR_GOLD_FILL : baseFill;
+  const stroke = isFlashing
+    ? LINES_CLEAR_GOLD_STROKE
+    : resolvePieceBorderColor(fill, isDark);
 
   return (
-    <Polygon
-      points={hexPolygonPoints(cx, cy, radius)}
+    <Path
+      d={buildRoundedHexPath(cx, cy, radius)}
       fill={fill}
-      fillOpacity={isFlashing ? 0.85 : 1}
+      fillOpacity={isFlashing ? 0.94 : 1}
       stroke={stroke}
       strokeWidth={isFlashing ? 2.4 : 1.8}
+      strokeLinejoin="round"
       onPress={onPress}
     />
   );
@@ -170,12 +200,13 @@ export function HexPreviewTileSvg({
 }: HexPreviewTileSvgProps) {
   const color = isValid ? theme.success : theme.danger;
   return (
-    <Polygon
-      points={hexPolygonPoints(cx, cy, radius)}
+    <Path
+      d={buildRoundedHexPath(cx, cy, radius)}
       fill={color}
       fillOpacity={0.58}
       stroke={color}
       strokeWidth={2.8}
+      strokeLinejoin="round"
     />
   );
 }

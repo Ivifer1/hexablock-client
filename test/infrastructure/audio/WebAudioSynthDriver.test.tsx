@@ -6,6 +6,8 @@ import {
   type SoundEffectId,
 } from '../../../src/application/ports';
 import {
+  DEFAULT_NATIVE_SFX_CATALOG,
+  DEFAULT_SYNTH_CUES,
   DEFAULT_SYNTH_SFX_CATALOG,
   SoundProvider,
   UI_SOUND_EFFECTS,
@@ -134,6 +136,43 @@ describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
     const catalog = new AudioCatalog({ sfx: DEFAULT_SYNTH_SFX_CATALOG });
 
     // When / Then
+    for (const id of Object.values(STANDARD_SOUND_EFFECTS)) {
+      expect(catalog.resolveSfx(id)).toBeDefined();
+    }
+    for (const id of Object.values(UI_SOUND_EFFECTS)) {
+      expect(catalog.resolveSfx(id)).toBeDefined();
+    }
+  });
+
+  it('keeps UI toggle and tap as crisp microsounds and distinguishes icon taps from piece selection/placement', () => {
+    const toggleCue = DEFAULT_SYNTH_CUES['synth:ui.toggle'];
+    const tapCue = DEFAULT_SYNTH_CUES['synth:ui.tap'];
+    const pieceSelectCue = DEFAULT_SYNTH_CUES['synth:game.piece.select'];
+    const piecePlaceCue = DEFAULT_SYNTH_CUES['synth:game.piece.place'];
+
+    const cueTotalDuration = (steps: readonly { durationSec: number; delaySec?: number }[]) =>
+      Math.max(...steps.map((s) => (s.delaySec ?? 0) + s.durationSec));
+
+    expect(toggleCue).toBeDefined();
+    expect(tapCue).toBeDefined();
+    expect(pieceSelectCue).toBeDefined();
+    expect(piecePlaceCue).toBeDefined();
+
+    expect(cueTotalDuration(toggleCue!.steps)).toBeLessThanOrEqual(0.03);
+    expect(cueTotalDuration(tapCue!.steps)).toBeLessThanOrEqual(0.03);
+    expect(cueTotalDuration(pieceSelectCue!.steps)).toBeLessThanOrEqual(0.04);
+    expect(cueTotalDuration(piecePlaceCue!.steps)).toBeLessThanOrEqual(0.06);
+
+    expect(DEFAULT_SYNTH_SFX_CATALOG[STANDARD_SOUND_EFFECTS.UI_TAP]).not.toBe(
+      DEFAULT_SYNTH_SFX_CATALOG[STANDARD_SOUND_EFFECTS.PIECE_SELECT],
+    );
+    expect(tapCue!.steps[0]?.frequencyHz).not.toBe(pieceSelectCue!.steps[0]?.frequencyHz);
+    expect(tapCue!.steps[0]?.frequencyHz).not.toBe(piecePlaceCue!.steps[0]?.frequencyHz);
+  });
+
+  it('resolves every standard and UI extension cue in DEFAULT_NATIVE_SFX_CATALOG', () => {
+    const catalog = new AudioCatalog({ sfx: DEFAULT_NATIVE_SFX_CATALOG });
+
     for (const id of Object.values(STANDARD_SOUND_EFFECTS)) {
       expect(catalog.resolveSfx(id)).toBeDefined();
     }

@@ -17,6 +17,8 @@ jest.mock('react-native-svg', () => ({
   Path: () => mockCreateElement(mockRNView, { testID: 'svg-path' }),
   Polygon: () => mockCreateElement(mockRNView, { testID: 'svg-polygon' }),
   Rect: () => mockCreateElement(mockRNView, { testID: 'svg-rect' }),
+  SvgXml: ({ testID }: { readonly testID?: string }) =>
+    mockCreateElement(mockRNView, { testID: testID ?? 'svg-xml' }),
 }));
 
 function createControllerDouble(): {
@@ -80,7 +82,7 @@ describe('PauseOverlay UI (08a · Pausa & 08b · Confirmación)', () => {
     expect(screen.getByText('Hexa Fit · Nivel 4')).toBeTruthy();
     expect(screen.getByText('Reanudar')).toBeTruthy();
     expect(screen.getByText('Reiniciar')).toBeTruthy();
-    expect(screen.getByText('Ajustes')).toBeTruthy();
+    expect(screen.getByLabelText('Ajustes')).toBeTruthy();
     expect(screen.getByText('Salir al menú')).toBeTruthy();
     expect(calls).toEqual(['resume', 'request:RESTART', 'openSettings', 'request:EXIT']);
   });
@@ -137,7 +139,7 @@ describe('PauseOverlay UI (08a · Pausa & 08b · Confirmación)', () => {
     expect(screen.getByText('Hexa Lines')).toBeTruthy();
     expect(screen.getByText('Resume')).toBeTruthy();
     expect(screen.getByText('Restart')).toBeTruthy();
-    expect(screen.getByText('Settings')).toBeTruthy();
+    expect(screen.getByLabelText('Settings')).toBeTruthy();
     expect(screen.getByText('Exit to menu')).toBeTruthy();
   });
 

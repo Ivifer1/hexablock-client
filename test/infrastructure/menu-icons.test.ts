@@ -1,5 +1,6 @@
 import {
   buildChevronIconSvg,
+  buildPlayFabHexSvg,
   buildPlayHexIconSvg,
   buildPointsIconSvg,
   buildSessionIconSvg,
@@ -59,7 +60,8 @@ describe('Home menu and UI SVG icons', () => {
     const moonSvg = buildThemeIconSvg(false, '#636A79', 20);
 
     // Assert
-    expect(sunSvg).toContain('<polygon');
+    expect(sunSvg).toContain('<line');
+    expect(sunSvg).toContain('<path');
     expect(moonSvg).toContain('<path');
     expect(sunSvg).not.toBe(moonSvg);
   });
@@ -72,7 +74,7 @@ describe('Home menu and UI SVG icons', () => {
     // Assert
     expect(guestSvg).toContain('stroke="#FFFFFF"');
     expect(signedInSvg).toContain('fill="#FFFFFF"');
-    expect(signedInSvg).toContain('<polygon');
+    expect(signedInSvg).toContain('<path');
     expect(guestSvg).not.toContain('aria-hidden');
     expect(signedInSvg).not.toContain('aria-hidden');
     expect(guestSvg).not.toBe(signedInSvg);
@@ -90,5 +92,33 @@ describe('Home menu and UI SVG icons', () => {
     expect(leftSvg).not.toContain('aria-hidden');
     expect(rightSvg).not.toContain('aria-hidden');
     expect(leftSvg).not.toBe(rightSvg);
+  });
+
+  it('should_render_active_play_triangle_and_inactive_modes_cluster_in_play_fab_hex', () => {
+    // Arrange & Act
+    const activeSvg = buildPlayFabHexSvg({
+      fillColor: '#0891B2',
+      strokeColor: 'rgba(34, 211, 238, 0.55)',
+      glyphColor: '#FFFFFF',
+      size: 56,
+      active: true,
+    });
+    const inactiveSvg = buildPlayFabHexSvg({
+      fillColor: '#2C3144',
+      strokeColor: '#2F354A',
+      glyphColor: '#8E96AA',
+      size: 49,
+      active: false,
+    });
+
+    // Assert
+    expect(activeSvg).toContain('fill="#0891B2"');
+    expect(activeSvg).toContain('fill="#FFFFFF"');
+    expect(activeSvg).not.toContain('<polygon');
+    expect(inactiveSvg).toContain('fill="#2C3144"');
+    expect(inactiveSvg).toContain('stroke="#8E96AA"');
+    expect(inactiveSvg).not.toContain('<polygon');
+    expect(activeSvg).not.toContain('aria-hidden');
+    expect(inactiveSvg).not.toContain('aria-hidden');
   });
 });

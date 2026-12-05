@@ -153,5 +153,38 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
         payload: { cascadeDepth: 3 },
       }),
     ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+
+    const tieredPolicy = new SortEventSoundPolicy({
+      transferSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: 'game.combo.super',
+      megaComboSoundId: 'game.combo.mega',
+      clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+    });
+
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 1 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.PIECE_ROTATE]);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 2 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 3 },
+      }),
+    ).toEqual(['game.combo.super']);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 4 },
+      }),
+    ).toEqual(['game.combo.mega']);
   });
 });

@@ -8,9 +8,7 @@ import {
   ICON_SIZE,
   RADIUS,
   SPACING,
-  TINT_RATIO,
   TYPOGRAPHY,
-  blendHex,
   type Theme,
 } from '../theme';
 import type { AppButtonVariantStrategy } from '../ui';
@@ -224,16 +222,12 @@ function createStyles(theme: Theme, accentColor: string) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.s2,
-      backgroundColor: blendHex(theme.surfaceSubdued, accentColor, TINT_RATIO.subtle),
-      borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s1,
     },
     modePillText: {
       fontSize: TYPOGRAPHY.bodyMedium.fontSize,
       lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
       fontWeight: '600',
-      color: theme.textPrimary,
+      color: theme.textSecondary,
     },
   });
 }

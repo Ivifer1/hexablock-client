@@ -154,6 +154,7 @@ export function HexaSortPlayScreen({
     (pageX: number, pageY: number) => {
       measureBoard();
       setIsDragging(true);
+      sfx?.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
       const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
       dragGhost.start(pageX, liftedY, STANDARD_DRAG_GHOST_OPACITY, reduceMotion);
       const coord = pageToAxial(pageX, liftedY);
@@ -161,7 +162,7 @@ export function HexaSortPlayScreen({
         moveActions.previewCell(coord.q, coord.r);
       }
     },
-    [moveActions, dragGhost, measureBoard, pageToAxial, reduceMotion],
+    [moveActions, dragGhost, measureBoard, pageToAxial, reduceMotion, sfx],
   );
 
   const handleDragMove = useCallback(

@@ -20,6 +20,7 @@ export const DEFAULT_SYNTH_SFX_CATALOG: Readonly<Record<SoundEffectId, AudioReso
   [STANDARD_SOUND_EFFECTS.UI_CONFIRM]: 'synth:ui.confirm',
   [UI_SOUND_EFFECTS.UI_TOGGLE]: 'synth:ui.toggle',
   [UI_SOUND_EFFECTS.GAME_START]: 'synth:game.start',
+  [STANDARD_SOUND_EFFECTS.PIECE_SELECT]: 'synth:game.piece.select',
   [STANDARD_SOUND_EFFECTS.PIECE_PLACE]: 'synth:game.piece.place',
   [STANDARD_SOUND_EFFECTS.PIECE_ROTATE]: 'synth:game.piece.rotate',
   [STANDARD_SOUND_EFFECTS.MOVE_REJECTED]: 'synth:game.move.rejected',
