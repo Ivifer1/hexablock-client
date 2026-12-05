@@ -30,7 +30,10 @@ import {
   axialToPixel,
   pixelToAxial,
 } from './game/HexBoardSvg';
-import { LineClearBanner } from './game/LineClearBanner';
+import {
+  EndlessFeedbackBanner,
+  useNewBestFeedbackState,
+} from './game/EndlessFeedbackBanner';
 import { MiniPieceSvg, PieceTray } from './game/PieceTray';
 import {
   AnimatedDragGhost,
@@ -306,16 +309,12 @@ export function GamePlayScreen({
   );
 
   const draggedPiece = draggingIndex !== null ? view.tray[draggingIndex] ?? null : null;
-
-  const feedbackSummary = view.lastPointsEarned
-    ? `+${view.lastPointsEarned} pts${
-        view.lastLinesCleared > 1
-          ? ` · COMBO x${view.lastLinesCleared}`
-          : view.lastLinesCleared === 1
-            ? ' · ¡Línea!'
-            : ''
-      }${view.streak > 1 ? ` · Racha x${view.streak}` : ''}`
-    : null;
+  const newBestFeedback = useNewBestFeedbackState(view.isNewBest, view.moveCount);
+  const amber = theme.modeAccents.amber ?? theme.warning;
+  const linesComboMultiplier =
+    view.lastLinesCleared > 0
+      ? Math.max(view.lastLinesCleared, view.streak >= 2 ? view.streak : 1)
+      : 0;
 
   return (
     <GameScreenLayout
@@ -330,6 +329,7 @@ export function GamePlayScreen({
       accentColor={resolvedAccent}
       onBackPress={handleBackPress}
       onPausePress={handlePausePress}
+      scoreShimmerTriggerKey={newBestFeedback.shimmerTriggerKey}
       primaryMetrics={[
         {
           key: 'score',
@@ -338,13 +338,31 @@ export function GamePlayScreen({
         },
         {
           key: 'best',
-          label: t('common.best'),
+          label: view.isNewBest ? `★ ${t('common.record_short')}` : t('common.best'),
           value: String(view.bestScore),
           accented: true,
+          labelAccentColor: view.isNewBest ? amber : undefined,
         },
       ]}
-      feedbackText={feedbackSummary}
-      feedbackTriggerKey={`feedback-${view.moveCount}`}
+      feedbackNode={
+        <EndlessFeedbackBanner
+          triggerKey={view.moveCount}
+          comboMultiplier={linesComboMultiplier}
+          pointsEarned={view.lastPointsEarned ?? 0}
+          accentColor={resolvedAccent}
+          theme={theme}
+          showNewBestBadge={newBestFeedback.showBadgeForCurrentMove}
+          newBestTriggerKey={newBestFeedback.shimmerTriggerKey}
+          comboTestID="line-clear-banner"
+          labels={{
+            singleLabel: t('lines.single_clear'),
+            comboLabel: t('game.combo_label'),
+            superComboLabel: t('game.super_combo_label'),
+            megaComboLabel: t('game.mega_combo_label'),
+            newBestLabel: t('common.new_best'),
+          }}
+        />
+      }
       stats={[
         {
           key: 'moves',
@@ -374,14 +392,6 @@ export function GamePlayScreen({
             onCellPress={(q, r) => {
               void controller.placeAtCell(q, r);
             }}
-          />
-          <LineClearBanner
-            triggerKey={view.moveCount}
-            linesCleared={view.lastLinesCleared}
-            pointsEarned={view.lastPointsEarned ?? 0}
-            streak={view.streak}
-            accentColor={resolvedAccent}
-            theme={theme}
           />
         </View>
       }

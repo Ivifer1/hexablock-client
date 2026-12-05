@@ -4,10 +4,8 @@ import {
   BackHandler,
   PanResponder,
   Platform,
-  Pressable,
   StatusBar as RNStatusBar,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -23,6 +21,12 @@ import {
 import { HexDirection } from '../domain/topology/hex-direction';
 import { useSoundEffects } from './audio';
 import { GameBoardView, NumericTileContentRenderer } from './board';
+import {
+  EndlessFeedbackBanner,
+  MilestoneMedalBadge,
+  useNewBestFeedbackState,
+} from './game/EndlessFeedbackBanner';
+import { GameScreenLayout } from './game/GameScreenLayout';
 import { HexDirectionPad } from './game/HexDirectionPad';
 import {
   MERGE_TURN_ANIMATION_TOTAL_MS,
@@ -33,29 +37,8 @@ import { resolveSwipeDirection } from './game/mergeSwipeDirection';
 import { useHexArrowKeyboardControls } from './game/useHexArrowKeyboardControls';
 import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
 import { computeHomeLayoutMetrics } from './homeLayout';
-import {
-  AnimatedFade,
-  AnimatedPulse,
-  AnimatedScale,
-  MOTION_SPRINGS,
-  MOTION_TIMINGS,
-  useReducedMotion,
-} from './motion';
-import {
-  BORDER_WIDTH,
-  ICON_SIZE,
-  LETTER_SPACING,
-  RADIUS,
-  SPACING,
-  TINT_RATIO,
-  TYPOGRAPHY,
-  blendHex,
-  resolveAccentColor,
-  useTheme,
-  type Theme,
-} from './theme';
-import { MenuScreenShell } from './ui';
-import { PauseBarsIcon } from './ui-icons/PauseIcons';
+import { useReducedMotion } from './motion';
+import { resolveAccentColor, useTheme } from './theme';
 
 export interface HexaMergePlayScreenProps {
   readonly view: MergePlayViewDTO;
@@ -64,6 +47,7 @@ export interface HexaMergePlayScreenProps {
   readonly themeController: IThemeController;
   readonly locale: LocaleCode;
   readonly isPauseOverlayVisible?: boolean;
+  readonly onBack?: () => void;
   readonly onPause?: () => void;
 }
 
@@ -113,11 +97,12 @@ export function HexaMergePlayScreen({
   themeController,
   locale,
   isPauseOverlayVisible = false,
+  onBack,
   onPause,
 }: HexaMergePlayScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const resolvedAccent = resolveAccentColor(view.accentColor, theme);
-  const styles = useMemo(() => createStyles(theme, resolvedAccent), [theme, resolvedAccent]);
+  const styles = useMemo(() => createStyles(), []);
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
 
   const layout = computeHomeLayoutMetrics(
@@ -136,7 +121,6 @@ export function HexaMergePlayScreen({
   );
   const sfx = useSoundEffects();
   const reduceMotion = useReducedMotion();
-  const [isPausePressed, setIsPausePressed] = useState(false);
   const [showDirectionPad, setShowDirectionPad] = useState(false);
   const [boardSize, setBoardSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   const [completedSequenceId, setCompletedSequenceId] = useState<number | null>(null);
@@ -191,6 +175,15 @@ export function HexaMergePlayScreen({
     () => maskAnimatedBoardCells(view.board, activeTransition),
     [view.board, activeTransition],
   );
+
+  const handleBackPress = useCallback(() => {
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    if (onBack) {
+      onBack();
+    } else {
+      controller.exitToHome();
+    }
+  }, [onBack, controller, sfx]);
 
   const handlePausePress = useCallback(() => {
     sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
@@ -267,109 +260,92 @@ export function HexaMergePlayScreen({
     [t],
   );
 
+  const newBestFeedback = useNewBestFeedbackState(view.isNewBest, view.moveCount);
+  const amber = theme.modeAccents.amber ?? theme.warning;
+  const mergeComboMultiplier =
+    view.lastPointsEarned && view.lastPointsEarned > 0
+      ? Math.max(1, view.mergeChainCount ?? 1)
+      : 0;
+
+  const feedbackNode = (
+    <EndlessFeedbackBanner
+      triggerKey={view.moveCount}
+      comboMultiplier={mergeComboMultiplier}
+      pointsEarned={view.lastPointsEarned ?? 0}
+      accentColor={resolvedAccent}
+      theme={theme}
+      showNewBestBadge={newBestFeedback.showBadgeForCurrentMove}
+      newBestTriggerKey={newBestFeedback.shimmerTriggerKey}
+      milestoneValue={view.milestoneBannerValue}
+      comboTestID="merge-points-badge"
+      milestoneTestID="merge-milestone-banner"
+      labels={{
+        singleLabel: t('merge.single_merge'),
+        comboLabel: t('game.combo_label'),
+        superComboLabel: t('game.super_combo_label'),
+        megaComboLabel: t('game.mega_combo_label'),
+        newBestLabel: t('common.new_best'),
+        milestoneTitle:
+          view.milestoneBannerValue !== null
+            ? t('merge.milestone_title', { value: view.milestoneBannerValue })
+            : undefined,
+        milestoneSubtitle: t('merge.milestone_subtitle'),
+      }}
+    />
+  );
+
   return (
-    <MenuScreenShell
+    <GameScreenLayout
+      title={t(view.titleKey)}
+      titleBadge={
+        view.highestTile >= 2048 ? (
+          <MilestoneMedalBadge value={2048} theme={theme} />
+        ) : undefined
+      }
+      backLabel={t('common.back')}
+      backTestID="merge-back-button"
+      pauseLabel={t('game.pause')}
+      pauseTestID="game-pause-button"
+      transitionKey="merge-gameplay-screen"
       theme={theme}
       isDark={isDark}
-      horizontalPadding={layout.horizontalPadding}
-      topSafeInset={layout.topSafeInset}
-      bodyPaddingTop={SPACING.s2}
-      bodyPaddingBottom={layout.bottomSafeInset + SPACING.s3}
-      transitionKey="merge-gameplay-screen"
-      header={
-        <View style={styles.hud}>
-          <Text style={styles.title} numberOfLines={1}>
-            {t(view.titleKey)}
-          </Text>
-
-          <AnimatedScale
-            scale={isPausePressed ? 0.92 : 1}
-            spring={MOTION_SPRINGS.snappy}
-            reduceMotion={reduceMotion}
-          >
-            <Pressable
-              testID="game-pause-button"
-              accessibilityRole="button"
-              accessibilityLabel={t('game.pause')}
-              onPress={handlePausePress}
-              onPressIn={() => setIsPausePressed(true)}
-              onPressOut={() => setIsPausePressed(false)}
-              style={styles.pauseBtn}
-            >
-              <PauseBarsIcon color={theme.textPrimary} size={ICON_SIZE.md} />
-            </Pressable>
-          </AnimatedScale>
-        </View>
-      }
-    >
-      <View style={styles.body}>
-        <View style={styles.scoreSection}>
-          <View style={styles.scores}>
-            <View style={styles.scoreColumn}>
-              <Text style={styles.scoreLabel}>{t('common.score')}</Text>
-              <AnimatedPulse
-                triggerKey={String(view.score)}
-                fromScale={1.14}
-                spring={MOTION_SPRINGS.snappy}
-                reduceMotion={reduceMotion}
-              >
-                <Text testID="merge-score-value" style={styles.scoreValue}>
-                  {view.score}
-                </Text>
-              </AnimatedPulse>
-            </View>
-
-            <View style={styles.scoreDivider} />
-
-            <View style={styles.scoreColumn}>
-              <Text style={styles.scoreLabel}>{t('common.best')}</Text>
-              <AnimatedPulse
-                triggerKey={String(view.bestScore)}
-                fromScale={1.14}
-                spring={MOTION_SPRINGS.snappy}
-                reduceMotion={reduceMotion}
-              >
-                <Text testID="merge-best-value" style={styles.bestValue}>
-                  {view.bestScore}
-                </Text>
-              </AnimatedPulse>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.bannerSlot}>
-          {view.milestoneBannerValue !== null ? (
-            <AnimatedFade
-              triggerKey={`milestone-${view.milestoneBannerValue}`}
-              animateOnMount
-              fromOpacity={0}
-              fromScale={0.92}
-              durationMs={MOTION_TIMINGS.cardFade.durationMs}
-              reduceMotion={reduceMotion}
-              style={styles.milestoneBanner}
-            >
-              <Text testID="merge-milestone-banner" style={styles.milestoneText}>
-                {t('merge.milestone_banner', { value: view.milestoneBannerValue })}
-              </Text>
-            </AnimatedFade>
-          ) : view.lastPointsEarned ? (
-            <AnimatedFade
-              triggerKey={`points-${view.moveCount}`}
-              animateOnMount
-              fromOpacity={0}
-              fromScale={0.94}
-              durationMs={MOTION_TIMINGS.cardFade.durationMs}
-              reduceMotion={reduceMotion}
-              style={styles.pointsBadge}
-            >
-              <Text testID="merge-points-badge" style={styles.pointsText}>
-                {`+${view.lastPointsEarned} pts`}
-              </Text>
-            </AnimatedFade>
-          ) : null}
-        </View>
-
-        <View style={styles.boardSection} {...panResponder.panHandlers}>
+      accentColor={resolvedAccent}
+      onBackPress={handleBackPress}
+      onPausePress={handlePausePress}
+      scoreShimmerTriggerKey={newBestFeedback.shimmerTriggerKey}
+      primaryMetrics={[
+        {
+          key: 'score',
+          label: t('common.score'),
+          value: view.score,
+          testID: 'merge-score-value',
+        },
+        {
+          key: 'best',
+          label: view.isNewBest ? `★ ${t('common.record_short')}` : t('common.best'),
+          value: view.bestScore,
+          accented: true,
+          labelAccentColor: view.isNewBest ? amber : undefined,
+          testID: 'merge-best-value',
+        },
+      ]}
+      feedbackNode={feedbackNode}
+      stats={[
+        {
+          key: 'highest',
+          label: t('merge.highest_tile'),
+          value: view.highestTile,
+          testID: 'merge-highest-value',
+        },
+        {
+          key: 'moves',
+          label: t('common.moves'),
+          value: view.moveCount,
+          testID: 'merge-moves-value',
+        },
+      ]}
+      board={
+        <View style={styles.boardSwipeArea} {...panResponder.panHandlers}>
           <View
             style={[styles.boardBox, { maxWidth: maxBoardSize, maxHeight: maxBoardSize }]}
             onLayout={handleBoardBoxLayout}
@@ -396,159 +372,30 @@ export function HexaMergePlayScreen({
             ) : null}
           </View>
         </View>
-
-        <View style={styles.statsBar}>
-          <View style={styles.statPill}>
-            <Text style={styles.statLabel}>{t('merge.highest_tile')}</Text>
-            <Text testID="merge-highest-value" style={styles.statValue}>
-              {view.highestTile}
-            </Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statPill}>
-            <Text style={styles.statLabel}>{t('common.moves')}</Text>
-            <Text testID="merge-moves-value" style={styles.statValue}>
-              {view.moveCount}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.controlsSection}>
-          <HexDirectionPad
-            accentColor={resolvedAccent}
-            theme={theme}
-            canUndo={view.canUndo}
-            disabled={isInteractionDisabled}
-            showDirections={showDirectionPad}
-            undoLabel={t('merge.undo')}
-            showControlsLabel={t('merge.show_controls')}
-            hideControlsLabel={t('merge.hide_controls')}
-            directionLabels={directionLabels}
-            onSlide={handleSlide}
-            onUndo={handleUndo}
-            onToggleDirections={() => setShowDirectionPad((prev) => !prev)}
-          />
-        </View>
-      </View>
-    </MenuScreenShell>
+      }
+      tray={
+        <HexDirectionPad
+          accentColor={resolvedAccent}
+          theme={theme}
+          canUndo={view.canUndo}
+          disabled={isInteractionDisabled}
+          showDirections={showDirectionPad}
+          undoLabel={t('merge.undo')}
+          showControlsLabel={t('merge.show_controls')}
+          hideControlsLabel={t('merge.hide_controls')}
+          directionLabels={directionLabels}
+          onSlide={handleSlide}
+          onUndo={handleUndo}
+          onToggleDirections={() => setShowDirectionPad((prev) => !prev)}
+        />
+      }
+    />
   );
 }
 
-function createStyles(theme: Theme, accentColor: string) {
+function createStyles() {
   return StyleSheet.create({
-    hud: {
-      width: '100%',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: SPACING.s3,
-    },
-    pauseBtn: {
-      width: SPACING.touchTargetMin,
-      height: SPACING.touchTargetMin,
-      borderRadius: RADIUS.md,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...theme.shadowLow,
-    },
-    title: {
-      flex: 1,
-      minWidth: 0,
-      fontSize: TYPOGRAPHY.title2.fontSize,
-      lineHeight: 24,
-      fontWeight: '800',
-      color: theme.textPrimary,
-      letterSpacing: -0.3,
-    },
-    body: {
-      flex: 1,
-      width: '100%',
-      maxWidth: 480,
-      alignSelf: 'center',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    scoreSection: {
-      width: '100%',
-      alignItems: 'center',
-      paddingTop: SPACING.s3,
-      paddingBottom: SPACING.s1,
-    },
-    scores: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: SPACING.s6,
-    },
-    scoreDivider: {
-      width: BORDER_WIDTH.thin,
-      height: 36,
-      backgroundColor: theme.borderDefault,
-    },
-    scoreColumn: {
-      alignItems: 'center',
-      minWidth: 84,
-    },
-    scoreLabel: {
-      fontSize: TYPOGRAPHY.overline.fontSize,
-      lineHeight: TYPOGRAPHY.overline.lineHeight,
-      fontWeight: TYPOGRAPHY.overline.fontWeight,
-      letterSpacing: LETTER_SPACING.overline,
-      textTransform: 'uppercase',
-      color: theme.textSecondary,
-      marginBottom: 2,
-    },
-    scoreValue: {
-      fontSize: 34,
-      lineHeight: 40,
-      fontWeight: '800',
-      color: theme.textPrimary,
-      fontVariant: ['tabular-nums'],
-    },
-    bestValue: {
-      fontSize: 34,
-      lineHeight: 40,
-      fontWeight: '800',
-      color: accentColor,
-      fontVariant: ['tabular-nums'],
-    },
-    bannerSlot: {
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: SPACING.s1,
-    },
-    milestoneBanner: {
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: 6,
-      borderRadius: RADIUS.full,
-      backgroundColor: accentColor,
-    },
-    milestoneText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '800',
-      color: theme.primaryFg,
-    },
-    pointsBadge: {
-      paddingHorizontal: SPACING.s3,
-      paddingVertical: 5,
-      borderRadius: RADIUS.sm,
-      backgroundColor: blendHex(theme.surface, accentColor, TINT_RATIO.subtle),
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.borderDefault, accentColor, TINT_RATIO.strong),
-    },
-    pointsText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '700',
-      color: accentColor,
-      fontVariant: ['tabular-nums'],
-    },
-    boardSection: {
+    boardSwipeArea: {
       flex: 1,
       width: '100%',
       alignItems: 'center',
@@ -560,49 +407,6 @@ function createStyles(theme: Theme, accentColor: string) {
       aspectRatio: 1,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    statsBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: SPACING.s4,
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-      marginVertical: SPACING.s1,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surfaceSubdued,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
-    },
-    statPill: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: SPACING.s2,
-    },
-    statDivider: {
-      width: BORDER_WIDTH.thin,
-      height: 14,
-      backgroundColor: theme.borderDefault,
-    },
-    statLabel: {
-      fontSize: TYPOGRAPHY.overline.fontSize,
-      lineHeight: TYPOGRAPHY.overline.lineHeight,
-      fontWeight: TYPOGRAPHY.overline.fontWeight,
-      letterSpacing: LETTER_SPACING.overline,
-      textTransform: 'uppercase',
-      color: theme.textSecondary,
-    },
-    statValue: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '700',
-      color: theme.textPrimary,
-      fontVariant: ['tabular-nums'],
-    },
-    controlsSection: {
-      width: '100%',
-      alignItems: 'center',
-      paddingTop: SPACING.s1,
     },
   });
 }
