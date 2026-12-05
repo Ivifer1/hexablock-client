@@ -1,7 +1,6 @@
 import { BoardBuilder } from '../../board/board-builder';
 import { UndoLimit } from '../../engine/undo-limit';
 import { takeBatch, type IPieceSource } from '../../pieces/ipiece-source';
-import { RandomPieceSource } from '../../pieces/random-piece-source';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
 import { GameStatus } from '../../rules/game-status';
@@ -10,6 +9,10 @@ import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
 import type { IProgressModel } from '../../rules/iprogress-model';
 import type { IScoringPolicy } from '../../rules/iscoring-policy';
 import type { IBoardShape } from '../../topology/board-shape';
+import {
+  CompositeBoardShapeModifier,
+  type IBoardShapeModifier,
+} from '../../topology/board-shape-modifier';
 import type { HexCoord } from '../../topology/hex-coord';
 import type { HexDirection } from '../../topology/hex-direction';
 import { HexGeometryFactory } from '../../topology/hex-geometry-factory';
@@ -27,14 +30,20 @@ import {
   type LinesState,
 } from './hexa-lines-types';
 import type { IPieceCatalogFactory } from './ipiece-catalog-factory';
+import {
+  QuotaLinesPieceSource,
+  type QuotaLinesPieceSourceConfig,
+} from './quota-lines-piece-source';
 
 export const HEXA_LINES_BOARD_RADIUS = 4;
 const DEFAULT_SEED = 1;
 
 export interface HexaLinesVariantFactoryConfig {
   readonly boardRadius?: number;
+  readonly shapeModifiers?: readonly IBoardShapeModifier<HexCoord>[];
   readonly catalog?: readonly LinesPiece<HexCoord>[];
   readonly pieceCatalogFactory?: IPieceCatalogFactory<HexCoord>;
+  readonly quotaConfig?: QuotaLinesPieceSourceConfig;
   readonly scoringConfig?: LinesScoringConfig;
 }
 
@@ -61,18 +70,26 @@ export class HexaLinesVariantFactory
   private readonly geometryFactory = new HexGeometryFactory();
   private readonly linesGeometry = new HexLinesGeometryStrategy();
   private readonly boardRadius: number;
+  private readonly shapeModifiers: readonly IBoardShapeModifier<HexCoord>[];
   private readonly catalog: readonly LinesPiece<HexCoord>[];
+  private readonly quotaConfig?: QuotaLinesPieceSourceConfig;
   private readonly scoringConfig?: LinesScoringConfig;
 
   public constructor(config: HexaLinesVariantFactoryConfig = {}) {
     this.boardRadius = config.boardRadius ?? HEXA_LINES_BOARD_RADIUS;
+    this.shapeModifiers = Object.freeze([...(config.shapeModifiers ?? [])]);
     const catalogFactory = config.pieceCatalogFactory ?? new HexLinesPieceCatalogFactory();
     this.catalog = config.catalog ?? catalogFactory.createCatalog();
+    this.quotaConfig = config.quotaConfig;
     this.scoringConfig = config.scoringConfig;
   }
 
   public createBoardShape(): IBoardShape<HexCoord> {
-    return this.geometryFactory.createRegularShape(this.boardRadius);
+    const baseShape = this.geometryFactory.createRegularShape(this.boardRadius);
+    if (this.shapeModifiers.length === 0) {
+      return baseShape;
+    }
+    return new CompositeBoardShapeModifier<HexCoord>(this.shapeModifiers).apply(baseShape);
   }
 
   public createTopology(): ITopology<HexCoord, HexDirection> {
@@ -80,7 +97,11 @@ export class HexaLinesVariantFactory
   }
 
   public createPieceSource(random?: IRandom): IPieceSource<LinesPiece<HexCoord>> {
-    return new RandomPieceSource(this.catalog, random ?? new SeededRandom(DEFAULT_SEED));
+    return new QuotaLinesPieceSource(
+      this.catalog,
+      random ?? new SeededRandom(DEFAULT_SEED),
+      this.quotaConfig,
+    );
   }
 
   public createRules(
@@ -108,11 +129,13 @@ export class HexaLinesVariantFactory
   public createInitialState(
     pieceSource: IPieceSource<LinesPiece<HexCoord>>,
   ): LinesState<HexCoord, HexDirection> {
-    const board = BoardBuilder.fromFactory<HexaLinesColor, HexCoord, HexDirection>(
+    const builder = BoardBuilder.fromFactory<HexaLinesColor, HexCoord, HexDirection>(
       this.geometryFactory,
-    )
-      .withRegularShape(this.boardRadius)
-      .build();
+    ).withRegularShape(this.boardRadius);
+    if (this.shapeModifiers.length > 0) {
+      builder.withShapeModifiers(this.shapeModifiers);
+    }
+    const board = builder.build();
 
     return Object.freeze({
       board,
