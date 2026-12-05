@@ -20,6 +20,7 @@ export type AudioResourceSource = string | number;
 export const STANDARD_SOUND_EFFECTS = {
   UI_CONFIRM: 'ui.confirm',
   UI_TAP: 'ui.tap',
+  PIECE_SELECT: 'game.piece.select',
   PIECE_PLACE: 'game.piece.place',
   PIECE_ROTATE: 'game.piece.rotate',
   MOVE_REJECTED: 'game.move.rejected',

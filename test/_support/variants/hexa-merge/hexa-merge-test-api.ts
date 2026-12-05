@@ -219,6 +219,7 @@ export class HexaMergeTestAPI {
       highestTile,
       unlockedMilestones: Object.freeze([...(options.unlockedMilestones ?? [])]),
       lastTurnMergeScore: 0,
+      mergeChainCount: 0,
       lastMovements: Object.freeze([]),
       lastMergedKeys: Object.freeze([]),
       lastSpawnedKey: null,
@@ -345,6 +346,10 @@ export class HexaMergeTestAPI {
 
   public get lastEvents() {
     return this.lastOutcome?.events ?? [];
+  }
+
+  public lastMergeEventPayload(): Readonly<Record<string, unknown>> | undefined {
+    return this.lastEvents.find((event) => event.type === MERGE_EVENT_TYPES.TILES_MERGED)?.payload;
   }
 
   public get randomSnapshot(): number {

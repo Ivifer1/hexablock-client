@@ -49,118 +49,124 @@ export interface WebAudioContextLike {
 export type AudioContextFactory = () => WebAudioContextLike | null;
 
 const MIN_GAIN = 0.0001;
-const MASTER_GAIN_SCALE = 2.6;
+const MASTER_GAIN_SCALE = 1.45;
 
 export const DEFAULT_SYNTH_CUES: Readonly<Record<string, SynthCueDefinition>> = {
   'synth:ui.tap': {
     steps: [
-      { frequencyHz: 540, endFrequencyHz: 360, durationSec: 0.042, gain: 0.07, wave: 'sine' },
+      { frequencyHz: 820, endFrequencyHz: 560, durationSec: 0.022, gain: 0.055, wave: 'sine' },
     ],
   },
   'synth:ui.toggle': {
     steps: [
-      { frequencyHz: 420, endFrequencyHz: 620, durationSec: 0.055, gain: 0.075, wave: 'triangle' },
+      { frequencyHz: 1350, endFrequencyHz: 720, durationSec: 0.016, delaySec: 0, gain: 0.055, wave: 'triangle' },
+      { frequencyHz: 2200, endFrequencyHz: 1400, durationSec: 0.01, delaySec: 0.002, gain: 0.028, wave: 'sine' },
     ],
   },
   'synth:ui.confirm': {
     steps: [
-      { frequencyHz: 523.25, durationSec: 0.07, delaySec: 0, gain: 0.08, wave: 'sine' },
-      { frequencyHz: 659.25, durationSec: 0.11, delaySec: 0.055, gain: 0.09, wave: 'sine' },
+      { frequencyHz: 523.25, durationSec: 0.036, delaySec: 0, gain: 0.055, wave: 'sine' },
+      { frequencyHz: 659.25, durationSec: 0.052, delaySec: 0.032, gain: 0.062, wave: 'sine' },
     ],
   },
   'synth:game.start': {
     steps: [
-      { frequencyHz: 440, durationSec: 0.075, delaySec: 0, gain: 0.075, wave: 'triangle' },
-      { frequencyHz: 554.37, durationSec: 0.08, delaySec: 0.06, gain: 0.085, wave: 'triangle' },
-      { frequencyHz: 659.25, durationSec: 0.13, delaySec: 0.12, gain: 0.095, wave: 'sine' },
+      { frequencyHz: 440, durationSec: 0.042, delaySec: 0, gain: 0.055, wave: 'triangle' },
+      { frequencyHz: 554.37, durationSec: 0.045, delaySec: 0.036, gain: 0.06, wave: 'triangle' },
+      { frequencyHz: 659.25, durationSec: 0.072, delaySec: 0.072, gain: 0.068, wave: 'sine' },
+    ],
+  },
+  'synth:game.piece.select': {
+    steps: [
+      { frequencyHz: 320, endFrequencyHz: 440, durationSec: 0.026, delaySec: 0, gain: 0.068, wave: 'sine' },
+      { frequencyHz: 640, endFrequencyHz: 760, durationSec: 0.014, delaySec: 0.002, gain: 0.022, wave: 'sine' },
     ],
   },
   'synth:game.piece.place': {
     steps: [
-      { frequencyHz: 250, endFrequencyHz: 145, durationSec: 0.07, delaySec: 0, gain: 0.11, wave: 'triangle' },
-      { frequencyHz: 520, endFrequencyHz: 420, durationSec: 0.045, delaySec: 0.008, gain: 0.045, wave: 'sine' },
+      { frequencyHz: 310, endFrequencyHz: 170, durationSec: 0.042, delaySec: 0, gain: 0.095, wave: 'triangle' },
+      { frequencyHz: 620, endFrequencyHz: 420, durationSec: 0.018, delaySec: 0.003, gain: 0.042, wave: 'sine' },
     ],
   },
   'synth:game.piece.rotate': {
     steps: [
-      { frequencyHz: 660, endFrequencyHz: 840, durationSec: 0.04, gain: 0.06, wave: 'sine' },
+      { frequencyHz: 720, endFrequencyHz: 960, durationSec: 0.024, gain: 0.048, wave: 'sine' },
     ],
   },
   'synth:game.move.rejected': {
     steps: [
-      { frequencyHz: 195, endFrequencyHz: 150, durationSec: 0.065, delaySec: 0, gain: 0.08, wave: 'triangle' },
-      { frequencyHz: 160, endFrequencyHz: 125, durationSec: 0.075, delaySec: 0.065, gain: 0.07, wave: 'triangle' },
+      { frequencyHz: 185, endFrequencyHz: 145, durationSec: 0.034, delaySec: 0, gain: 0.06, wave: 'triangle' },
+      { frequencyHz: 155, endFrequencyHz: 120, durationSec: 0.042, delaySec: 0.038, gain: 0.052, wave: 'triangle' },
     ],
   },
   'synth:game.clear': {
     steps: [
-      { frequencyHz: 523.25, durationSec: 0.095, delaySec: 0, gain: 0.095, wave: 'sine' },
-      { frequencyHz: 659.25, durationSec: 0.11, delaySec: 0.055, gain: 0.105, wave: 'sine' },
-      { frequencyHz: 783.99, durationSec: 0.18, delaySec: 0.11, gain: 0.115, wave: 'triangle' },
-      { frequencyHz: 1567.98, durationSec: 0.14, delaySec: 0.115, gain: 0.04, wave: 'sine' },
+      { frequencyHz: 523.25, durationSec: 0.05, delaySec: 0, gain: 0.065, wave: 'sine' },
+      { frequencyHz: 659.25, durationSec: 0.058, delaySec: 0.036, gain: 0.072, wave: 'sine' },
+      { frequencyHz: 783.99, durationSec: 0.095, delaySec: 0.072, gain: 0.078, wave: 'triangle' },
+      { frequencyHz: 1567.98, durationSec: 0.07, delaySec: 0.076, gain: 0.026, wave: 'sine' },
     ],
   },
   'synth:game.combo': {
     steps: [
-      { frequencyHz: 523.25, durationSec: 0.09, delaySec: 0, gain: 0.095, wave: 'sine' },
-      { frequencyHz: 659.25, durationSec: 0.095, delaySec: 0.05, gain: 0.105, wave: 'sine' },
-      { frequencyHz: 783.99, durationSec: 0.11, delaySec: 0.1, gain: 0.115, wave: 'triangle' },
-      { frequencyHz: 1046.5, durationSec: 0.22, delaySec: 0.15, gain: 0.125, wave: 'sine' },
-      { frequencyHz: 2093.0, durationSec: 0.16, delaySec: 0.155, gain: 0.045, wave: 'sine' },
+      { frequencyHz: 523.25, durationSec: 0.046, delaySec: 0, gain: 0.065, wave: 'sine' },
+      { frequencyHz: 659.25, durationSec: 0.05, delaySec: 0.034, gain: 0.072, wave: 'sine' },
+      { frequencyHz: 783.99, durationSec: 0.06, delaySec: 0.068, gain: 0.078, wave: 'triangle' },
+      { frequencyHz: 1046.5, durationSec: 0.11, delaySec: 0.102, gain: 0.085, wave: 'sine' },
+      { frequencyHz: 2093.0, durationSec: 0.08, delaySec: 0.106, gain: 0.03, wave: 'sine' },
     ],
   },
   'synth:game.combo.super': {
     steps: [
-      { frequencyHz: 587.33, durationSec: 0.085, delaySec: 0, gain: 0.095, wave: 'sine' },
-      { frequencyHz: 739.99, durationSec: 0.09, delaySec: 0.048, gain: 0.105, wave: 'sine' },
-      { frequencyHz: 880.0, durationSec: 0.1, delaySec: 0.096, gain: 0.115, wave: 'triangle' },
-      { frequencyHz: 1174.66, durationSec: 0.12, delaySec: 0.145, gain: 0.125, wave: 'triangle' },
-      { frequencyHz: 1479.98, durationSec: 0.25, delaySec: 0.195, gain: 0.13, wave: 'sine' },
-      { frequencyHz: 2349.32, durationSec: 0.2, delaySec: 0.2, gain: 0.05, wave: 'sine' },
+      { frequencyHz: 587.33, durationSec: 0.045, delaySec: 0, gain: 0.065, wave: 'sine' },
+      { frequencyHz: 739.99, durationSec: 0.048, delaySec: 0.032, gain: 0.072, wave: 'sine' },
+      { frequencyHz: 880.0, durationSec: 0.054, delaySec: 0.064, gain: 0.078, wave: 'triangle' },
+      { frequencyHz: 1174.66, durationSec: 0.065, delaySec: 0.096, gain: 0.084, wave: 'triangle' },
+      { frequencyHz: 1479.98, durationSec: 0.12, delaySec: 0.128, gain: 0.088, wave: 'sine' },
+      { frequencyHz: 2349.32, durationSec: 0.09, delaySec: 0.132, gain: 0.032, wave: 'sine' },
     ],
   },
   'synth:game.combo.mega': {
     steps: [
-      { frequencyHz: 523.25, durationSec: 0.08, delaySec: 0, gain: 0.1, wave: 'triangle' },
-      { frequencyHz: 659.25, durationSec: 0.085, delaySec: 0.045, gain: 0.105, wave: 'triangle' },
-      { frequencyHz: 783.99, durationSec: 0.095, delaySec: 0.09, gain: 0.115, wave: 'triangle' },
-      { frequencyHz: 1046.5, durationSec: 0.11, delaySec: 0.135, gain: 0.125, wave: 'sine' },
-      { frequencyHz: 1318.51, durationSec: 0.12, delaySec: 0.18, gain: 0.13, wave: 'sine' },
-      { frequencyHz: 1567.98, durationSec: 0.28, delaySec: 0.225, gain: 0.135, wave: 'sine' },
-      { frequencyHz: 2093.0, durationSec: 0.28, delaySec: 0.23, gain: 0.06, wave: 'sine' },
-      { frequencyHz: 2637.02, durationSec: 0.24, delaySec: 0.25, gain: 0.045, wave: 'sine' },
+      { frequencyHz: 523.25, durationSec: 0.042, delaySec: 0, gain: 0.068, wave: 'triangle' },
+      { frequencyHz: 659.25, durationSec: 0.046, delaySec: 0.03, gain: 0.072, wave: 'triangle' },
+      { frequencyHz: 783.99, durationSec: 0.05, delaySec: 0.06, gain: 0.078, wave: 'triangle' },
+      { frequencyHz: 1046.5, durationSec: 0.06, delaySec: 0.09, gain: 0.084, wave: 'sine' },
+      { frequencyHz: 1318.51, durationSec: 0.07, delaySec: 0.12, gain: 0.088, wave: 'sine' },
+      { frequencyHz: 1567.98, durationSec: 0.135, delaySec: 0.15, gain: 0.092, wave: 'sine' },
+      { frequencyHz: 2093.0, durationSec: 0.13, delaySec: 0.154, gain: 0.038, wave: 'sine' },
     ],
   },
   'synth:game.tray.refill': {
     steps: [
-      { frequencyHz: 460, durationSec: 0.05, delaySec: 0, gain: 0.055, wave: 'sine' },
-      { frequencyHz: 580, durationSec: 0.055, delaySec: 0.045, gain: 0.06, wave: 'sine' },
-      { frequencyHz: 720, durationSec: 0.08, delaySec: 0.09, gain: 0.065, wave: 'sine' },
+      { frequencyHz: 480, durationSec: 0.026, delaySec: 0, gain: 0.042, wave: 'sine' },
+      { frequencyHz: 600, durationSec: 0.028, delaySec: 0.024, gain: 0.046, wave: 'sine' },
+      { frequencyHz: 740, durationSec: 0.038, delaySec: 0.048, gain: 0.05, wave: 'sine' },
     ],
   },
   'synth:game.undo': {
     steps: [
-      { frequencyHz: 480, endFrequencyHz: 340, durationSec: 0.07, gain: 0.065, wave: 'sine' },
+      { frequencyHz: 460, endFrequencyHz: 330, durationSec: 0.034, gain: 0.05, wave: 'sine' },
     ],
   },
   'synth:game.redo': {
     steps: [
-      { frequencyHz: 360, endFrequencyHz: 500, durationSec: 0.07, gain: 0.065, wave: 'sine' },
+      { frequencyHz: 350, endFrequencyHz: 490, durationSec: 0.034, gain: 0.05, wave: 'sine' },
     ],
   },
   'synth:game.victory': {
     steps: [
-      { frequencyHz: 523.25, durationSec: 0.1, delaySec: 0, gain: 0.09, wave: 'triangle' },
-      { frequencyHz: 659.25, durationSec: 0.1, delaySec: 0.09, gain: 0.1, wave: 'triangle' },
-      { frequencyHz: 783.99, durationSec: 0.11, delaySec: 0.18, gain: 0.11, wave: 'triangle' },
-      { frequencyHz: 1046.5, durationSec: 0.24, delaySec: 0.27, gain: 0.12, wave: 'sine' },
+      { frequencyHz: 523.25, durationSec: 0.058, delaySec: 0, gain: 0.065, wave: 'triangle' },
+      { frequencyHz: 659.25, durationSec: 0.058, delaySec: 0.052, gain: 0.072, wave: 'triangle' },
+      { frequencyHz: 783.99, durationSec: 0.065, delaySec: 0.104, gain: 0.078, wave: 'triangle' },
+      { frequencyHz: 1046.5, durationSec: 0.145, delaySec: 0.156, gain: 0.085, wave: 'sine' },
     ],
   },
   'synth:game.defeat': {
     steps: [
-      { frequencyHz: 392.0, durationSec: 0.12, delaySec: 0, gain: 0.085, wave: 'triangle' },
-      { frequencyHz: 349.23, durationSec: 0.12, delaySec: 0.11, gain: 0.08, wave: 'triangle' },
-      { frequencyHz: 293.66, durationSec: 0.22, delaySec: 0.22, gain: 0.075, wave: 'sine' },
+      { frequencyHz: 392.0, durationSec: 0.068, delaySec: 0, gain: 0.062, wave: 'triangle' },
+      { frequencyHz: 349.23, durationSec: 0.072, delaySec: 0.062, gain: 0.058, wave: 'triangle' },
+      { frequencyHz: 293.66, durationSec: 0.135, delaySec: 0.126, gain: 0.052, wave: 'sine' },
     ],
   },
 };
@@ -273,8 +279,8 @@ export class WebAudioSynthDriver implements IAudioOutputDriver {
   ): void {
     try {
       const startTime = baseTime + (step.delaySec ?? 0);
-      const endTime = startTime + Math.max(step.durationSec, 0.01);
-      const attackTime = Math.min(startTime + 0.008, endTime);
+      const endTime = startTime + Math.max(step.durationSec, 0.008);
+      const attackTime = Math.min(startTime + 0.0025, endTime);
 
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();

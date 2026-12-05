@@ -13,6 +13,7 @@ import lineClearSfx from '../../../assets/audio/line-clear.wav';
 import moveRejectedSfx from '../../../assets/audio/move-rejected.wav';
 import piecePlaceSfx from '../../../assets/audio/piece-place.wav';
 import pieceRotateSfx from '../../../assets/audio/piece-rotate.wav';
+import pieceSelectSfx from '../../../assets/audio/piece-select.wav';
 import redoSfx from '../../../assets/audio/redo.wav';
 import trayRefillSfx from '../../../assets/audio/tray-refill.wav';
 import uiConfirmSfx from '../../../assets/audio/ui-confirm.wav';
@@ -29,6 +30,7 @@ export const DEFAULT_NATIVE_SFX_CATALOG: Readonly<Record<SoundEffectId, AudioRes
   [STANDARD_SOUND_EFFECTS.UI_CONFIRM]: uiConfirmSfx,
   [UI_SOUND_EFFECTS.UI_TOGGLE]: uiToggleSfx,
   [UI_SOUND_EFFECTS.GAME_START]: gameStartSfx,
+  [STANDARD_SOUND_EFFECTS.PIECE_SELECT]: pieceSelectSfx,
   [STANDARD_SOUND_EFFECTS.PIECE_PLACE]: piecePlaceSfx,
   [STANDARD_SOUND_EFFECTS.PIECE_ROTATE]: pieceRotateSfx,
   [STANDARD_SOUND_EFFECTS.MOVE_REJECTED]: moveRejectedSfx,
