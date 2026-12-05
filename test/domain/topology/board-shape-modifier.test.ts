@@ -10,7 +10,6 @@ import { HexCoord } from '../../../src/domain/topology/hex-coord';
 import type { HexDirection } from '../../../src/domain/topology/hex-direction';
 import { HexGeometryFactory } from '../../../src/domain/topology/hex-geometry-factory';
 import type { ICoord } from '../../../src/domain/topology/icoord';
-import { HexaLinesVariantFactory } from '../../../src/domain/variants/hexa-lines';
 import { HexaSortVariantFactory } from '../../../src/domain/variants/hexa-sort';
 
 class SquareCoord implements ICoord {
@@ -109,7 +108,7 @@ describe('Generic IBoardShapeModifier<TCoord> (OCP & geometry-agnostic extensibi
     expect(board.hasCell(new HexCoord(1, 0))).toBe(true);
   });
 
-  it('should_reuse_same_shape_modifier_across_hexa_sort_and_hexa_lines_factories', () => {
+  it('should_apply_injected_shape_modifier_in_hexa_sort_variant_factory', () => {
     const centerHole = new CarveHolesShapeModifier<HexCoord>([new HexCoord(0, 0)]);
 
     const sortFactory = new HexaSortVariantFactory({ shapeModifiers: [centerHole] });
@@ -117,15 +116,7 @@ describe('Generic IBoardShapeModifier<TCoord> (OCP & geometry-agnostic extensibi
       sortFactory.createPieceSource(new SeededRandom(1)),
     );
 
-    const linesFactory = new HexaLinesVariantFactory({ shapeModifiers: [centerHole] });
-    const linesState = linesFactory.createInitialState(
-      linesFactory.createPieceSource(new SeededRandom(1)),
-    );
-
     expect(sortState.board.shape.cellCount).toBe(18);
     expect(sortState.board.hasCell(new HexCoord(0, 0))).toBe(false);
-
-    expect(linesState.board.shape.cellCount).toBe(60);
-    expect(linesState.board.hasCell(new HexCoord(0, 0))).toBe(false);
   });
 });

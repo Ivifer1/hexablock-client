@@ -97,7 +97,7 @@ Increase difficulty in both variants purely through variant-specific strategies 
 - **Generic Map Modifiers (`src/domain/topology/board-shape-modifier.ts` & `BoardBuilder`):**
   - Introduced `IBoardShapeModifier<TCoord>`, `FilteredBoardShape<TCoord>` (Decorator), `CarveHolesShapeModifier<TCoord>` (Strategy), and `CompositeBoardShapeModifier<TCoord>` (Composite), all constrained only by `TCoord extends ICoord` so they work on hexagonal, triangular, or square grids and across any game variant.
   - Added `withShapeModifier(...)` and `withShapeModifiers(...)` to `BoardBuilder` and `HexBoardBuilder`.
-  - Replaced the Sort-specific `radius2WithoutHoles` helper in `hexa-sort-levels.ts` with `CarveHolesShapeModifier<HexCoord>` and wired optional `shapeModifiers` into both `HexaSortVariantFactory` and `HexaLinesVariantFactory`.
+  - Replaced the Sort-specific `radius2WithoutHoles` helper in `hexa-sort-levels.ts` with `CarveHolesShapeModifier<HexCoord>` and wired optional `shapeModifiers` into `HexaSortVariantFactory` (keeping `HexaLinesVariantFactory` unmodified regarding map modifiers for now).
 - **Hexa Sort:**
   - Added optional `clearThreshold?: number` and `shapeModifiers?: readonly IBoardShapeModifier<HexCoord>[]` to `HexaSortLevelConfig` and required `clearThreshold: number` to `SortState`.
   - Updated all 10 levels in `hexa-sort-levels.ts` with progressive `CarveHolesShapeModifier` holes (19 → 14 cells), progressive `clearThreshold` (10 → 15), 4 → 5 → 6 colors, `maxSegmentsPerStack` 3 → 4, higher `clearedStacks` goals (4 → 12), and pre-placed mixed `initialStacks` from L1 onward.
