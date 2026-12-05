@@ -36,6 +36,7 @@ const PLACEMENT_DROP_MS = 135;
 const PLACEMENT_DROP_HEIGHT = 20;
 const CLEAR_POP_MS = 260;
 const CLEAR_LIFT_DISTANCE = 26;
+const RESTART_VANISH_MS = 260;
 const FLIGHT_SVG_SIZE = 92;
 const CLEAR_SVG_SIZE = 120;
 
@@ -274,14 +275,35 @@ export function HexStackBoardSvg({
   const reduceMotion = useReducedMotion();
   const [containerSize, setContainerSize] = useState<number>(SORT_BOARD_VIEW_SIZE);
   const [dismissedFlashMove, setDismissedFlashMove] = useState<number>(-1);
+  const [trackedMoveCount, setTrackedMoveCount] = useState<number>(moveCount);
+  const [prevOccupiedStacks, setPrevOccupiedStacks] = useState<readonly SortCellViewDTO[]>(() =>
+    cells.filter((c) => c.tiles.length > 0),
+  );
+  const [vanishingStacks, setVanishingStacks] = useState<readonly SortCellViewDTO[]>([]);
+  const [vanishEpoch, setVanishEpoch] = useState<number>(0);
   const hasCleared = cells.some((c) => c.justCleared);
   const flashActive = hasCleared && dismissedFlashMove !== moveCount;
+
+  if (moveCount !== trackedMoveCount) {
+    if (moveCount === 0 && trackedMoveCount > 0 && prevOccupiedStacks.length > 0) {
+      setVanishingStacks(prevOccupiedStacks);
+      setVanishEpoch((prev) => prev + 1);
+    }
+    setTrackedMoveCount(moveCount);
+    setPrevOccupiedStacks(cells.filter((c) => c.tiles.length > 0));
+  }
 
   useEffect(() => {
     if (!hasCleared) return;
     const timer = setTimeout(() => setDismissedFlashMove(moveCount), 380);
     return () => clearTimeout(timer);
   }, [moveCount, hasCleared]);
+
+  useEffect(() => {
+    if (vanishingStacks.length === 0) return;
+    const timer = setTimeout(() => setVanishingStacks([]), RESTART_VANISH_MS + 20);
+    return () => clearTimeout(timer);
+  }, [vanishingStacks]);
 
   const centerX = SORT_BOARD_VIEW_SIZE / 2;
   const centerY = SORT_BOARD_VIEW_SIZE / 2 + BOARD_CENTER_Y_OFFSET;
@@ -469,6 +491,55 @@ export function HexStackBoardSvg({
           theme={theme}
           reduceMotion={reduceMotion}
         />
+      ) : null}
+
+      {/* Layer 6: Smooth vanish-on-restart animation for previously placed stacks */}
+      {vanishingStacks.length > 0 ? (
+        <View pointerEvents="none" style={styles.overlayLayer}>
+          {vanishingStacks.map((cell) => {
+            const scale = containerSize / SORT_BOARD_VIEW_SIZE;
+            const cellPx = sortAxialToPixel(cell.q, cell.r);
+            const visibleCount = Math.min(MAX_VISIBLE_LAYERS, Math.max(1, cell.tiles.length));
+            const stackSpan = (visibleCount - 1) * STACK_LAYER_STEP_Y;
+            const boxSize = CLEAR_SVG_SIZE * scale;
+            const halfBox = boxSize / 2;
+            const originX = (centerX + cellPx.x) * scale - halfBox;
+            const originY = (centerY + cellPx.y - stackSpan / 2) * scale - halfBox;
+            const svgCenter = CLEAR_SVG_SIZE / 2;
+            const baseCy = svgCenter + stackSpan / 2;
+            return (
+              <AnimatedClearPop
+                key={`sort-vanish-${vanishEpoch}-${cell.key}`}
+                triggerKey={`sort-vanish-${vanishEpoch}-${cell.key}`}
+                originX={originX}
+                originY={originY}
+                liftDistance={10 * scale}
+                durationMs={RESTART_VANISH_MS}
+                reduceMotion={reduceMotion}
+                accessibilityLabel="sort-restart-vanish"
+                style={[styles.flightContainer, { width: boxSize, height: boxSize }]}
+              >
+                <Svg
+                  width="100%"
+                  height="100%"
+                  viewBox={`0 0 ${CLEAR_SVG_SIZE} ${CLEAR_SVG_SIZE}`}
+                >
+                  <HexTileStackSvg
+                    cx={svgCenter}
+                    baseCy={baseCy}
+                    radius={DRAW_RADIUS}
+                    tiles={cell.tiles}
+                    layerStepY={STACK_LAYER_STEP_Y}
+                    maxVisibleLayers={MAX_VISIBLE_LAYERS}
+                    badgeText={String(countTopRun(cell.tiles))}
+                    theme={theme}
+                    isDark={isDark}
+                  />
+                </Svg>
+              </AnimatedClearPop>
+            );
+          })}
+        </View>
       ) : null}
 
       {/* Layer 5: Smooth pop-and-fade stack clear animation */}

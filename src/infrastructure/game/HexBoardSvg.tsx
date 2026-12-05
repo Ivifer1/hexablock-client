@@ -35,6 +35,12 @@ export const HEX_BOARD_HEX_SIZE = 22;
 const CELL_POP_SVG_SIZE = 48;
 const CELL_POP_DURATION_MS = 135;
 const LINE_CLEAR_DURATION_MS = 380;
+const RESTART_VANISH_DURATION_MS = 260;
+
+interface VanishingLinesCell {
+  readonly cell: GamePlayCellDTO;
+  readonly fill: string;
+}
 
 interface ClearedLineSegment {
   readonly id: string;
@@ -132,16 +138,40 @@ export function HexBoardSvg({
   const [prevOccupiedKeys, setPrevOccupiedKeys] = useState<ReadonlySet<string>>(
     () => new Set(cells.filter((c) => c.color !== null).map((c) => c.key)),
   );
+  const [prevOccupiedSnapshot, setPrevOccupiedSnapshot] = useState<
+    readonly VanishingLinesCell[]
+  >(() =>
+    cells
+      .filter((c) => c.color !== null)
+      .map((cell) => ({
+        cell,
+        fill: cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color ?? 'cyan', theme),
+      })),
+  );
   const [poppingCells, setPoppingCells] = useState<readonly GamePlayCellDTO[]>([]);
+  const [vanishingCells, setVanishingCells] = useState<readonly VanishingLinesCell[]>([]);
+  const [vanishEpoch, setVanishEpoch] = useState<number>(0);
 
   if (moveCount !== trackedMoveCount) {
+    const isRestart = moveCount === 0 && trackedMoveCount > 0;
     const nextOccupied = new Set(cells.filter((c) => c.color !== null).map((c) => c.key));
     const newlyPlaced =
       moveCount > trackedMoveCount
         ? cells.filter((c) => c.color !== null && !prevOccupiedKeys.has(c.key))
         : [];
+    const nextSnapshot: VanishingLinesCell[] = cells
+      .filter((c) => c.color !== null)
+      .map((cell) => ({
+        cell,
+        fill: cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color ?? 'cyan', theme),
+      }));
+    if (isRestart && prevOccupiedSnapshot.length > 0) {
+      setVanishingCells(prevOccupiedSnapshot);
+      setVanishEpoch((prev) => prev + 1);
+    }
     setTrackedMoveCount(moveCount);
     setPrevOccupiedKeys(nextOccupied);
+    setPrevOccupiedSnapshot(nextSnapshot);
     setPoppingCells(newlyPlaced);
   }
 
@@ -155,6 +185,12 @@ export function HexBoardSvg({
     const timer = setTimeout(() => setPoppingCells([]), CELL_POP_DURATION_MS + 15);
     return () => clearTimeout(timer);
   }, [poppingCells]);
+
+  useEffect(() => {
+    if (vanishingCells.length === 0) return;
+    const timer = setTimeout(() => setVanishingCells([]), RESTART_VANISH_DURATION_MS + 20);
+    return () => clearTimeout(timer);
+  }, [vanishingCells]);
 
   const clearedCells = useMemo(
     () => cells.filter((c) => c.justCleared),
@@ -282,6 +318,45 @@ export function HexBoardSvg({
                   />
                 </Svg>
               </AnimatedFade>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {vanishingCells.length > 0 ? (
+        <View pointerEvents="none" style={styles.cellOverlayRoot}>
+          {vanishingCells.map(({ cell, fill }) => {
+            const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+            const left = (center + x) * scale - halfPopBox;
+            const top = (center + y) * scale - halfPopBox;
+            return (
+              <AnimatedClearPop
+                key={`vanish-${vanishEpoch}-${cell.key}`}
+                triggerKey={`vanish-${vanishEpoch}-${cell.key}`}
+                originX={left}
+                originY={top}
+                liftDistance={0}
+                durationMs={RESTART_VANISH_DURATION_MS}
+                reduceMotion={reduceMotion}
+                accessibilityLabel="lines-restart-vanish"
+                style={[styles.cellPopBox, { width: popBoxSize, height: popBoxSize }]}
+              >
+                <Svg
+                  width="100%"
+                  height="100%"
+                  viewBox={`0 0 ${CELL_POP_SVG_SIZE} ${CELL_POP_SVG_SIZE}`}
+                >
+                  <HexFilledTileSvg
+                    cx={CELL_POP_SVG_SIZE / 2}
+                    cy={CELL_POP_SVG_SIZE / 2}
+                    radius={drawRadius}
+                    colorKey={cell.color ?? 'cyan'}
+                    fillOverride={fill}
+                    theme={theme}
+                    isDark={isDark}
+                  />
+                </Svg>
+              </AnimatedClearPop>
             );
           })}
         </View>

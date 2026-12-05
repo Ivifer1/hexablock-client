@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
+import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import type { MergePlayViewDTO } from '../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
@@ -20,7 +21,13 @@ import {
 } from '../application/ports';
 import { HexDirection } from '../domain/topology/hex-direction';
 import { useSoundEffects } from './audio';
-import { GameBoardView, NumericTileContentRenderer } from './board';
+import {
+  GameBoardView,
+  NumericTileContentRenderer,
+  boardPointToScreenPoint,
+  buildRoundedHexPath,
+  computeBoardViewport,
+} from './board';
 import {
   EndlessFeedbackBanner,
   MilestoneMedalBadge,
@@ -37,7 +44,7 @@ import { resolveSwipeDirection } from './game/mergeSwipeDirection';
 import { useHexArrowKeyboardControls } from './game/useHexArrowKeyboardControls';
 import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
 import { computeHomeLayoutMetrics } from './homeLayout';
-import { useReducedMotion } from './motion';
+import { AnimatedClearPop, useReducedMotion } from './motion';
 import { blendHex, resolveAccentColor, useTheme } from './theme';
 
 export interface HexaMergePlayScreenProps {
@@ -54,6 +61,7 @@ export interface HexaMergePlayScreenProps {
 const NUMERIC_CONTENT_RENDERER = new NumericTileContentRenderer();
 const HERO_TILE_MIN_VALUE = 4;
 const HERO_TILE_STROKE_WIDTH = 2.4;
+const RESTART_VANISH_DURATION_MS = 260;
 
 function highlightHighestMergeTile(
   board: MergePlayViewDTO['board'],
@@ -156,6 +164,32 @@ export function HexaMergePlayScreen({
   const [showDirectionPad, setShowDirectionPad] = useState(false);
   const [boardSize, setBoardSize] = useState<{ readonly width: number; readonly height: number } | null>(null);
   const [completedSequenceId, setCompletedSequenceId] = useState<number | null>(null);
+  const [trackedMoveCount, setTrackedMoveCount] = useState<number>(view.moveCount);
+  const [prevBoardSnapshot, setPrevBoardSnapshot] = useState<MergePlayViewDTO['board']>(view.board);
+  const [vanishingBoard, setVanishingBoard] = useState<MergePlayViewDTO['board'] | null>(null);
+  const [vanishEpoch, setVanishEpoch] = useState<number>(0);
+
+  if (view.moveCount !== trackedMoveCount) {
+    if (view.moveCount === 0 && trackedMoveCount > 0) {
+      const hadTiles = prevBoardSnapshot.cells.some((c) => c.occupied && c.visual);
+      if (hadTiles) {
+        setVanishingBoard(prevBoardSnapshot);
+        setVanishEpoch((prev) => prev + 1);
+      }
+    }
+    setTrackedMoveCount(view.moveCount);
+    setPrevBoardSnapshot(view.board);
+  } else if (view.board !== prevBoardSnapshot) {
+    setPrevBoardSnapshot(view.board);
+  }
+
+  useEffect(() => {
+    if (!vanishingBoard) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setVanishingBoard(null), RESTART_VANISH_DURATION_MS + 20);
+    return () => clearTimeout(timer);
+  }, [vanishingBoard]);
 
   const reservedVerticalSpace = showDirectionPad
     ? layout.compact
@@ -396,6 +430,67 @@ export function HexaMergePlayScreen({
               contentRenderer={NUMERIC_CONTENT_RENDERER}
               accessibilityLabel={t(view.titleKey)}
             />
+            {vanishingBoard ? (() => {
+              const vw = boardSize?.width ?? 320;
+              const vh = boardSize?.height ?? 320;
+              const vp = computeBoardViewport(vanishingBoard.bounds, vw, vh);
+              const occupied = vanishingBoard.cells.filter((c) => c.occupied && c.visual);
+              return (
+                <View pointerEvents="none" style={styles.vanishOverlay}>
+                  {occupied.map((cell) => {
+                    const visual = cell.visual!;
+                    const screenPt = boardPointToScreenPoint(cell.center, vp);
+                    const screenX = screenPt.x;
+                    const screenY = screenPt.y;
+                    const screenR = cell.radius * vp.scale;
+                    const boxSize = Math.ceil(screenR * 2.4);
+                    const halfBox = boxSize / 2;
+                    const label = String(visual.value);
+                    const fontSize =
+                      label.length <= 1
+                        ? Math.max(10, screenR * 0.68)
+                        : label.length === 2
+                          ? Math.max(9, screenR * 0.58)
+                          : label.length === 3
+                            ? Math.max(8, screenR * 0.48)
+                            : Math.max(7, screenR * 0.4);
+                    return (
+                      <AnimatedClearPop
+                        key={`merge-vanish-${vanishEpoch}-${cell.coordKey}`}
+                        triggerKey={`merge-vanish-${vanishEpoch}-${cell.coordKey}`}
+                        originX={screenX - halfBox}
+                        originY={screenY - halfBox}
+                        liftDistance={0}
+                        durationMs={RESTART_VANISH_DURATION_MS}
+                        reduceMotion={reduceMotion}
+                        accessibilityLabel="merge-restart-vanish"
+                        style={[styles.vanishTileBox, { width: boxSize, height: boxSize }]}
+                      >
+                        <Svg width={boxSize} height={boxSize} viewBox={`0 0 ${boxSize} ${boxSize}`}>
+                          <Path
+                            d={buildRoundedHexPath(halfBox, halfBox, screenR)}
+                            fill={visual.fill ?? theme.primary}
+                            stroke={visual.stroke ?? theme.borderStrong}
+                            strokeWidth={1.6}
+                            strokeLinejoin="round"
+                          />
+                          <SvgText
+                            x={halfBox}
+                            y={halfBox + fontSize * 0.35}
+                            fill={visual.textColor ?? theme.primaryFg}
+                            fontSize={fontSize}
+                            fontWeight="800"
+                            textAnchor="middle"
+                          >
+                            {label}
+                          </SvgText>
+                        </Svg>
+                      </AnimatedClearPop>
+                    );
+                  })}
+                </View>
+              );
+            })() : null}
             {activeTransition ? (
               <MergeBoardMotionOverlay
                 board={view.board}
@@ -443,6 +538,20 @@ function createStyles() {
       aspectRatio: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      position: 'relative',
+    },
+    vanishOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 12,
+    },
+    vanishTileBox: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
     },
   });
 }
