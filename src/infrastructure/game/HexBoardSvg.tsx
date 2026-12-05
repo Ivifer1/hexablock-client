@@ -11,8 +11,8 @@ import {
   HexPreviewTileSvg,
   axialToPixel,
   hexPolygonPoints,
+  pickRandomLinesTealShade,
   pixelToAxial,
-  resolveLinesCellMosaicColor,
   resolveLinesPieceColor,
   resolvePieceBorderColor,
   resolvePieceColor,
@@ -22,8 +22,8 @@ export {
   CELL_COLOR_PALETTE,
   axialToPixel,
   hexPolygonPoints,
+  pickRandomLinesTealShade,
   pixelToAxial,
-  resolveLinesCellMosaicColor,
   resolveLinesPieceColor,
   resolvePieceBorderColor,
   resolvePieceColor,
@@ -110,6 +110,7 @@ function extractClearedLineSegments(
 
 interface HexBoardSvgProps {
   readonly cells: readonly GamePlayCellDTO[];
+  readonly cellColors?: Readonly<Record<string, string>>;
   readonly moveCount: number;
   readonly isDark: boolean;
   readonly theme?: Theme;
@@ -118,6 +119,7 @@ interface HexBoardSvgProps {
 
 export function HexBoardSvg({
   cells,
+  cellColors,
   moveCount,
   isDark,
   theme = LIGHT_THEME,
@@ -232,7 +234,7 @@ export function HexBoardSvg({
               cy={cy}
               radius={drawRadius}
               colorKey={cell.color}
-              fillOverride={resolveLinesCellMosaicColor(cell.q, cell.r)}
+              fillOverride={cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color, theme)}
               theme={theme}
               isDark={isDark}
               onPress={() => onCellPress(cell.q, cell.r)}
@@ -271,7 +273,10 @@ export function HexBoardSvg({
                     cy={CELL_POP_SVG_SIZE / 2}
                     radius={drawRadius}
                     colorKey={cell.color ?? 'cyan'}
-                    fillOverride={resolveLinesCellMosaicColor(cell.q, cell.r)}
+                    fillOverride={
+                      cellColors?.[cell.key] ??
+                      resolveLinesPieceColor(cell.color ?? 'cyan', theme)
+                    }
                     theme={theme}
                     isDark={isDark}
                   />

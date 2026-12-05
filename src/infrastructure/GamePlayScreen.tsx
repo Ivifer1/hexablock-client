@@ -28,6 +28,7 @@ import {
   HEX_BOARD_VIEW_SIZE,
   HexBoardSvg,
   axialToPixel,
+  pickRandomLinesTealShade,
   pixelToAxial,
 } from './game/HexBoardSvg';
 import {
@@ -81,6 +82,45 @@ function computePieceCentroidSvgOffset(
     x: (minX + maxX) / 2,
     y: (minY + maxY) / 2,
   };
+}
+
+interface TraySlotVisual {
+  readonly pieceId: string;
+  readonly colors: readonly string[];
+}
+
+function buildRandomPieceCellColors(count: number): readonly string[] {
+  return Array.from({ length: count }, () => pickRandomLinesTealShade());
+}
+
+function syncTrayVisuals(
+  prev: readonly (TraySlotVisual | null)[],
+  tray: readonly (TrayPieceViewDTO | null)[],
+  forceReset: boolean,
+): readonly (TraySlotVisual | null)[] {
+  let changed = forceReset || prev.length !== tray.length;
+  const next = tray.map((piece, idx) => {
+    if (!piece) {
+      if (prev[idx] !== null) {
+        changed = true;
+      }
+      return null;
+    }
+    const existing = forceReset ? null : (prev[idx] ?? null);
+    if (
+      existing &&
+      existing.pieceId === piece.id &&
+      existing.colors.length === piece.cells.length
+    ) {
+      return existing;
+    }
+    changed = true;
+    return {
+      pieceId: piece.id,
+      colors: buildRandomPieceCellColors(piece.cells.length),
+    };
+  });
+  return changed ? next : prev;
 }
 
 export function GamePlayScreen({
@@ -149,13 +189,60 @@ export function GamePlayScreen({
   const [hadProgress, setHadProgress] = useState(false);
   const reduceMotion = useReducedMotion();
 
+  const pendingPlacementRef = useRef<Readonly<Record<string, string>>>({});
+  const [trayVisuals, setTrayVisuals] = useState<readonly (TraySlotVisual | null)[]>(() =>
+    syncTrayVisuals([], view.tray, true),
+  );
+  const [boardCellColors, setBoardCellColors] = useState<Readonly<Record<string, string>>>({});
+
   const isFreshMatch = view.moveCount === 0 && view.score === 0;
+  const resetMatchVisuals = isFreshMatch && hadProgress;
   if (!isFreshMatch && !hadProgress) {
     setHadProgress(true);
-  } else if (isFreshMatch && hadProgress) {
+  } else if (resetMatchVisuals) {
     setHadProgress(false);
     setElapsedSeconds(0);
   }
+
+  const nextTrayVisuals = syncTrayVisuals(trayVisuals, view.tray, resetMatchVisuals);
+  if (nextTrayVisuals !== trayVisuals) {
+    setTrayVisuals(nextTrayVisuals);
+  }
+
+  // Keep per-cell board colors in sync with occupied cells, transferring staged tray colors on placement
+  let boardColorsChanged = resetMatchVisuals && Object.keys(boardCellColors).length > 0;
+  const nextBoardColors: Record<string, string> = resetMatchVisuals ? {} : { ...boardCellColors };
+  for (const cell of view.cells) {
+    if (!cell.color) {
+      if (Object.prototype.hasOwnProperty.call(nextBoardColors, cell.key)) {
+        delete nextBoardColors[cell.key];
+        boardColorsChanged = true;
+      }
+    } else if (!Object.prototype.hasOwnProperty.call(nextBoardColors, cell.key)) {
+      nextBoardColors[cell.key] =
+        pendingPlacementRef.current[cell.key] ?? pickRandomLinesTealShade();
+      boardColorsChanged = true;
+    }
+  }
+  if (boardColorsChanged) {
+    pendingPlacementRef.current = {};
+    setBoardCellColors(nextBoardColors);
+  }
+
+  const stagePlacementColors = useCallback(
+    (trayIndex: number, anchorQ: number, anchorR: number) => {
+      const piece = view.tray[trayIndex];
+      const visual = trayVisuals[trayIndex];
+      if (!piece || !visual) return;
+      const staged: Record<string, string> = {};
+      piece.cells.forEach((cellOffset, idx) => {
+        const key = `${anchorQ + cellOffset.q},${anchorR + cellOffset.r}`;
+        staged[key] = visual.colors[idx] ?? pickRandomLinesTealShade();
+      });
+      pendingPlacementRef.current = staged;
+    },
+    [view.tray, trayVisuals],
+  );
 
   useEffect(() => {
     if (view.isPaused || view.isGameOver) {
@@ -243,12 +330,13 @@ export function GamePlayScreen({
       lastPreviewKeyRef.current = null;
       setDraggingIndex(null);
       if (axial) {
+        stagePlacementColors(trayIndex, axial.q, axial.r);
         void pieceActions.placePieceAt(trayIndex, axial.q, axial.r);
       } else {
         pieceActions.clearPreview();
       }
     },
-    [pieceActions, resolveAxialFromPage],
+    [pieceActions, resolveAxialFromPage, stagePlacementColors],
   );
 
   const selectedIndex = view.selectedTrayIndex;
@@ -280,9 +368,10 @@ export function GamePlayScreen({
     (q: number, r: number) => {
       lastPreviewKeyRef.current = null;
       if (selectedIndex === null) return;
+      stagePlacementColors(selectedIndex, q, r);
       void pieceActions.placePieceAt(selectedIndex, q, r);
     },
-    [pieceActions, selectedIndex],
+    [pieceActions, selectedIndex, stagePlacementColors],
   );
 
   const boardTouchResponder = useBoardTouchPreview({
@@ -386,10 +475,14 @@ export function GamePlayScreen({
         >
           <HexBoardSvg
             cells={view.cells}
+            cellColors={boardCellColors}
             moveCount={view.moveCount}
             isDark={isDark}
             theme={theme}
             onCellPress={(q, r) => {
+              if (selectedIndex !== null) {
+                stagePlacementColors(selectedIndex, q, r);
+              }
               void controller.placeAtCell(q, r);
             }}
           />
@@ -398,6 +491,7 @@ export function GamePlayScreen({
       tray={
         <PieceTray
           tray={view.tray}
+          trayCellColors={trayVisuals.map((v) => v?.colors)}
           accentColor={resolvedAccent}
           isDark={isDark}
           theme={theme}
@@ -419,6 +513,7 @@ export function GamePlayScreen({
           >
             <MiniPieceSvg
               piece={draggedPiece}
+              cellColors={trayVisuals[draggingIndex]?.colors}
               hexSize={16}
               svgSize={STANDARD_DRAG_GHOST_SIZE}
               theme={theme}

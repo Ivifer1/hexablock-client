@@ -20,6 +20,7 @@ import {
 
 interface PieceTrayProps {
   readonly tray: readonly (TrayPieceViewDTO | null)[];
+  readonly trayCellColors?: readonly (readonly string[] | undefined)[];
   readonly accentColor: string;
   readonly isDark: boolean;
   readonly theme?: Theme;
@@ -33,12 +34,14 @@ interface PieceTrayProps {
 
 export function MiniPieceSvg({
   piece,
+  cellColors,
   hexSize = 13,
   svgSize = 72,
   theme = LIGHT_THEME,
   isDark = false,
 }: {
   readonly piece: TrayPieceViewDTO;
+  readonly cellColors?: readonly string[];
   readonly hexSize?: number;
   readonly svgSize?: number;
   readonly theme?: Theme;
@@ -54,21 +57,24 @@ export function MiniPieceSvg({
   const centerY = (minY + maxY) / 2;
   const offsetX = boxSpan / 2 - centerX;
   const offsetY = boxSpan / 2 - centerY;
-  const fill = resolveLinesPieceColor(piece.color, theme);
-  const stroke = resolvePieceBorderColor(fill, isDark);
+  const fallbackFill = resolveLinesPieceColor(piece.color, theme);
 
   return (
     <Svg width={svgSize} height={svgSize} viewBox={`0 0 ${boxSpan} ${boxSpan}`}>
-      {pixels.map((pos, idx) => (
-        <Path
-          key={`${piece.id}-${idx}`}
-          d={buildRoundedHexPath(pos.x + offsetX, pos.y + offsetY, hexSize - 1.5)}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-        />
-      ))}
+      {pixels.map((pos, idx) => {
+        const fill = cellColors?.[idx] ?? fallbackFill;
+        const stroke = resolvePieceBorderColor(fill, isDark);
+        return (
+          <Path
+            key={`${piece.id}-${idx}`}
+            d={buildRoundedHexPath(pos.x + offsetX, pos.y + offsetY, hexSize - 1.5)}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
+        );
+      })}
     </Svg>
   );
 }
@@ -160,6 +166,7 @@ export function createStablePieceDragController(initial: PieceDragResponderCallb
 
 interface TraySlotHostProps {
   readonly piece: TrayPieceViewDTO | null;
+  readonly cellColors?: readonly string[];
   readonly slotIndex: number;
   readonly accentColor: string;
   readonly isDark: boolean;
@@ -174,6 +181,7 @@ interface TraySlotHostProps {
 
 function TraySlotHost({
   piece,
+  cellColors,
   slotIndex,
   accentColor,
   isDark,
@@ -239,6 +247,7 @@ function TraySlotHost({
               >
                 <DraggableTraySlot
                   piece={activePiece}
+                  cellColors={cellColors}
                   slotIndex={slotIndex}
                   isDark={isDark}
                   theme={theme}
@@ -259,6 +268,7 @@ function TraySlotHost({
 
 interface DraggableTraySlotProps {
   readonly piece: TrayPieceViewDTO;
+  readonly cellColors?: readonly string[];
   readonly slotIndex: number;
   readonly isDark: boolean;
   readonly theme: Theme;
@@ -271,6 +281,7 @@ interface DraggableTraySlotProps {
 
 function DraggableTraySlot({
   piece,
+  cellColors,
   slotIndex,
   isDark,
   theme,
@@ -317,7 +328,7 @@ function DraggableTraySlot({
           spring={MOTION_SPRINGS.snappy}
           reduceMotion={reduceMotion}
         >
-          <MiniPieceSvg piece={piece} theme={theme} isDark={isDark} />
+          <MiniPieceSvg piece={piece} cellColors={cellColors} theme={theme} isDark={isDark} />
         </AnimatedPulse>
       </View>
       <Pressable
@@ -337,6 +348,7 @@ function DraggableTraySlot({
 
 export function PieceTray({
   tray,
+  trayCellColors,
   accentColor,
   isDark,
   theme = LIGHT_THEME,
@@ -353,6 +365,7 @@ export function PieceTray({
         <TraySlotHost
           key={`tray-slot-${idx}`}
           piece={piece}
+          cellColors={trayCellColors?.[idx]}
           slotIndex={idx}
           accentColor={accentColor}
           isDark={isDark}

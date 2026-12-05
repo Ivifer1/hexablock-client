@@ -40,13 +40,14 @@ export function resolvePieceColor(colorKey: string, theme: Theme): string {
   return theme.primary;
 }
 
-export function resolveLinesPieceColor(_colorKey: string, _theme: Theme): string {
-  return LINES_TEAL_MOSAIC_SHADES[0];
+export function pickRandomLinesTealShade(): string {
+  return LINES_TEAL_MOSAIC_SHADES[
+    Math.floor(Math.random() * LINES_TEAL_MOSAIC_SHADES.length)
+  ];
 }
 
-export function resolveLinesCellMosaicColor(q: number, r: number): string {
-  const hash = Math.abs(q * 7 + r * 13 + q * r * 3);
-  return LINES_TEAL_MOSAIC_SHADES[hash % LINES_TEAL_MOSAIC_SHADES.length];
+export function resolveLinesPieceColor(_colorKey: string, _theme: Theme): string {
+  return LINES_TEAL_MOSAIC_SHADES[0];
 }
 
 export function resolvePieceBorderColor(fillHex: string, isDark: boolean): string {
