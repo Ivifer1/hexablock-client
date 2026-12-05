@@ -60,6 +60,34 @@ export interface SwipeableSurfaceProps {
   readonly children: ReactNode;
 }
 
+export interface AnimatedTileSlideProps {
+  readonly fromX: number;
+  readonly fromY: number;
+  readonly toX: number;
+  readonly toY: number;
+  readonly durationMs?: number;
+  readonly reduceMotion?: boolean;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+  readonly children: ReactNode;
+}
+
+export interface AnimatedTilePopProps {
+  readonly x: number;
+  readonly y: number;
+  readonly fromScale?: number;
+  readonly peakScale?: number;
+  readonly toScale?: number;
+  readonly fromOpacity?: number;
+  readonly toOpacity?: number;
+  readonly delayMs?: number;
+  readonly spring?: MotionSpringConfig;
+  readonly reduceMotion?: boolean;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+  readonly children: ReactNode;
+}
+
 /**
  * ISP-compliant adapter port for UI motion and gesture primitives inside infrastructure.
  * Screens and components depend on this contract rather than concrete animation packages.

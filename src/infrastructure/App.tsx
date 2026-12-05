@@ -19,6 +19,7 @@ import type {
   HomeViewDTO,
   LevelNumber,
   LevelSelectionViewDTO,
+  MergePlayViewDTO,
   PauseViewDTO,
   SettingsEntryOrigin,
   SettingsViewDTO,
@@ -29,6 +30,7 @@ import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
+import { HexaMergePlayScreen } from './HexaMergePlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
 import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
@@ -53,6 +55,7 @@ type ActiveScreen =
   | 'VICTORY'
   | 'DEFEAT'
   | 'GAME'
+  | 'MERGE_GAME'
   | 'POINTS';
 
 interface TempMatchContext {
@@ -63,8 +66,8 @@ interface TempMatchContext {
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
-  pauseOrigin: 'GAME' | 'TEMP_MATCH';
-  defeatOrigin: 'GAME' | 'TEMP_MATCH';
+  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'TEMP_MATCH';
+  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'TEMP_MATCH';
   onOpenSettings: (origin?: SettingsEntryOrigin) => void;
   onReturnFromSettings: () => void;
   onOpenAuth: (origin: AuthEntryOrigin) => void;
@@ -78,6 +81,7 @@ const navigationHandlers: {
   onReplayTempMatch: (gameId: GameId) => void;
   onOpenGame: (gameId: GameId) => void;
   onRestartGame: () => void;
+  onRestartMergeGame: () => void;
   onOpenPoints: () => void;
   onGoBackHome: () => void;
 } = {
@@ -93,6 +97,7 @@ const navigationHandlers: {
   onReplayTempMatch: () => undefined,
   onOpenGame: () => undefined,
   onRestartGame: () => undefined,
+  onRestartMergeGame: () => undefined,
   onOpenPoints: () => undefined,
   onGoBackHome: () => undefined,
 };
@@ -178,7 +183,10 @@ const victoryNavigator: IVictoryNavigationPort = {
 
 const defeatNavigator: IDefeatNavigationPort = {
   retry: (gameId) => {
-    if (navigationHandlers.defeatOrigin === 'GAME') {
+    if (
+      navigationHandlers.defeatOrigin === 'GAME' ||
+      navigationHandlers.defeatOrigin === 'MERGE_GAME'
+    ) {
       navigationHandlers.onOpenGame(gameId);
       return;
     }
@@ -197,6 +205,10 @@ const pauseNavigator: IPauseNavigationPort = {
   restart: (gameId) => {
     if (navigationHandlers.pauseOrigin === 'GAME') {
       navigationHandlers.onRestartGame();
+      return;
+    }
+    if (navigationHandlers.pauseOrigin === 'MERGE_GAME') {
+      navigationHandlers.onRestartMergeGame();
       return;
     }
     navigationHandlers.onReplayTempMatch(gameId);
@@ -259,6 +271,9 @@ export default function App() {
   const [gamePlayView, setGamePlayView] = useState<GamePlayViewDTO | null>(
     () => compositionRoot.gamePlayOutput.current ?? null,
   );
+  const [mergePlayView, setMergePlayView] = useState<MergePlayViewDTO | null>(
+    () => compositionRoot.mergePlayOutput.current ?? null,
+  );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
@@ -312,6 +327,19 @@ export default function App() {
       setActiveScreen('TEMP_MATCH');
     };
     navigationHandlers.onOpenGame = (gameId) => {
+      const descriptor = compositionRoot.modeRegistry.findById(gameId);
+      const isMergeMode =
+        gameId === 'merge' ||
+        gameId === 'hexa-merge' ||
+        descriptor?.remoteGameId === 'hexa-merge';
+      if (isMergeMode) {
+        navigationHandlers.pauseOrigin = 'MERGE_GAME';
+        navigationHandlers.defeatOrigin = 'MERGE_GAME';
+        compositionRoot.initializeMergeGame(gameId);
+        compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
+        setActiveScreen('MERGE_GAME');
+        return;
+      }
       navigationHandlers.pauseOrigin = 'GAME';
       navigationHandlers.defeatOrigin = 'GAME';
       compositionRoot.initializeGame(gameId);
@@ -321,6 +349,10 @@ export default function App() {
     navigationHandlers.onRestartGame = () => {
       void compositionRoot.gamePlayController.restart();
       setActiveScreen('GAME');
+    };
+    navigationHandlers.onRestartMergeGame = () => {
+      void compositionRoot.mergeGamePlayController.restart();
+      setActiveScreen('MERGE_GAME');
     };
     navigationHandlers.onOpenPoints = () => {
       setActiveScreen('POINTS');
@@ -346,6 +378,14 @@ export default function App() {
         setActiveScreen('DEFEAT');
       }
     });
+    const unsubscribeMergeGame = compositionRoot.mergePlayOutput.subscribe((nextView) => {
+      setMergePlayView(nextView);
+      if (nextView.isGameOver) {
+        navigationHandlers.defeatOrigin = 'MERGE_GAME';
+        compositionRoot.presentMergeDefeat(nextView);
+        setActiveScreen('DEFEAT');
+      }
+    });
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
     return () => {
       clearTimeout(bootTimer);
@@ -356,6 +396,7 @@ export default function App() {
       unsubscribeVictory();
       unsubscribeDefeat();
       unsubscribeGame();
+      unsubscribeMergeGame();
       unsubscribePause();
     };
   }, []);
@@ -380,6 +421,33 @@ export default function App() {
           title={compositionRoot.textCatalog.resolve('app.title', locale)}
           themeController={compositionRoot.themeController}
         />
+      );
+    }
+
+    if (activeScreen === 'MERGE_GAME' && mergePlayView) {
+      return (
+        <>
+          <HexaMergePlayScreen
+            view={mergePlayView}
+            controller={compositionRoot.mergeGamePlayController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            isPauseOverlayVisible={Boolean(pauseView?.isOpen)}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'MERGE_GAME';
+              compositionRoot.pauseController.open(mergePlayView.gameId, null);
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
       );
     }
 

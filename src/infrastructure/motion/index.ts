@@ -2,6 +2,8 @@ export type {
   AnimatedFadeProps,
   AnimatedPulseProps,
   AnimatedScaleProps,
+  AnimatedTilePopProps,
+  AnimatedTileSlideProps,
   IMotionAdapter,
   MotionRootProps,
   MotionSpringConfig,
@@ -10,6 +12,8 @@ export type {
 } from './types';
 export {
   AnimatedDragGhost,
+  AnimatedTilePop,
+  AnimatedTileSlide,
   reanimatedMotionAdapter,
   useDragGhostController,
   type AnimatedDragGhostProps,
