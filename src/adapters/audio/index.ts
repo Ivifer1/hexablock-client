@@ -14,3 +14,4 @@ export { SoundEffectChannel } from './SoundEffectChannel';
 export type { SoundEffectChannelDeps } from './SoundEffectChannel';
 export { TieredLineClearSoundPolicy } from './TieredLineClearSoundPolicy';
 export type { TieredLineClearSoundConfig } from './TieredLineClearSoundPolicy';
+export { MergeEventSoundPolicy } from './MergeEventSoundPolicy';
