@@ -1,7 +1,6 @@
 import { BoardBuilder } from '../../board/board-builder';
 import { UndoLimit } from '../../engine/undo-limit';
 import { takeBatch, type IPieceSource } from '../../pieces/ipiece-source';
-import { RandomPieceSource } from '../../pieces/random-piece-source';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
 import { GameStatus } from '../../rules/game-status';
@@ -27,6 +26,10 @@ import {
   type LinesState,
 } from './hexa-lines-types';
 import type { IPieceCatalogFactory } from './ipiece-catalog-factory';
+import {
+  QuotaLinesPieceSource,
+  type QuotaLinesPieceSourceConfig,
+} from './quota-lines-piece-source';
 
 export const HEXA_LINES_BOARD_RADIUS = 4;
 const DEFAULT_SEED = 1;
@@ -35,6 +38,7 @@ export interface HexaLinesVariantFactoryConfig {
   readonly boardRadius?: number;
   readonly catalog?: readonly LinesPiece<HexCoord>[];
   readonly pieceCatalogFactory?: IPieceCatalogFactory<HexCoord>;
+  readonly quotaConfig?: QuotaLinesPieceSourceConfig;
   readonly scoringConfig?: LinesScoringConfig;
 }
 
@@ -62,12 +66,14 @@ export class HexaLinesVariantFactory
   private readonly linesGeometry = new HexLinesGeometryStrategy();
   private readonly boardRadius: number;
   private readonly catalog: readonly LinesPiece<HexCoord>[];
+  private readonly quotaConfig?: QuotaLinesPieceSourceConfig;
   private readonly scoringConfig?: LinesScoringConfig;
 
   public constructor(config: HexaLinesVariantFactoryConfig = {}) {
     this.boardRadius = config.boardRadius ?? HEXA_LINES_BOARD_RADIUS;
     const catalogFactory = config.pieceCatalogFactory ?? new HexLinesPieceCatalogFactory();
     this.catalog = config.catalog ?? catalogFactory.createCatalog();
+    this.quotaConfig = config.quotaConfig;
     this.scoringConfig = config.scoringConfig;
   }
 
@@ -80,7 +86,11 @@ export class HexaLinesVariantFactory
   }
 
   public createPieceSource(random?: IRandom): IPieceSource<LinesPiece<HexCoord>> {
-    return new RandomPieceSource(this.catalog, random ?? new SeededRandom(DEFAULT_SEED));
+    return new QuotaLinesPieceSource(
+      this.catalog,
+      random ?? new SeededRandom(DEFAULT_SEED),
+      this.quotaConfig,
+    );
   }
 
   public createRules(

@@ -37,6 +37,7 @@ function createManualState(params: {
   currentStack: ColorStack;
   goalsCompleted?: number;
   goalTarget?: number;
+  clearThreshold?: number;
   levelNumber?: number;
   score?: number;
   moveCount?: number;
@@ -50,6 +51,7 @@ function createManualState(params: {
     currentStack: params.currentStack,
     goalsCompleted: params.goalsCompleted ?? 0,
     goalTarget: params.goalTarget ?? 3,
+    clearThreshold: params.clearThreshold ?? HEXA_SORT_CLEAR_THRESHOLD,
     levelNumber: params.levelNumber ?? 1,
     score: params.score ?? 0,
     moveCount: params.moveCount ?? 0,
@@ -341,22 +343,121 @@ describe('Hexa Sort domain', () => {
       }
     });
 
-    it('should_provide_ten_valid_progressive_levels_matching_sort_invariants', () => {
+    it('should_provide_ten_progressive_sort_levels_with_holes_rising_thresholds_and_valid_initial_stacks', () => {
       expect(HEXA_SORT_LEVELS.length).toBeGreaterThanOrEqual(10);
 
       HEXA_SORT_LEVELS.forEach((level, idx) => {
+        const threshold = level.clearThreshold ?? HEXA_SORT_CLEAR_THRESHOLD;
         expect(level.levelNumber).toBe(idx + 1);
         expect(level.clearedStacks).toBeGreaterThanOrEqual(1);
-        expect(level.colors.length).toBeGreaterThanOrEqual(2);
+        expect(level.colors.length).toBeGreaterThanOrEqual(4);
         expect(new Set(level.colors).size).toBe(level.colors.length);
         expect(level.minHeight).toBeGreaterThanOrEqual(1);
         expect(level.maxHeight).toBeGreaterThanOrEqual(level.minHeight);
-        expect(level.maxHeight).toBeLessThan(HEXA_SORT_CLEAR_THRESHOLD);
+        expect(level.maxHeight).toBeLessThan(threshold);
+        expect(level.maxSegmentsPerStack).toBeGreaterThanOrEqual(3);
+
+        const factory = new HexaSortVariantFactory({ level });
+        const shape = factory.createBoardShape();
+        for (const preset of level.initialStacks ?? []) {
+          expect(shape.contains(new HexCoord(preset.q, preset.r))).toBe(true);
+        }
       });
 
-      // Later levels introduce pre-placed starting stacks for progressive difficulty
-      expect(HEXA_SORT_LEVELS[0].initialStacks?.length ?? 0).toBe(0);
+      // Progressive board holes: level 1 has 19 cells, later levels introduce holes
+      const level1Shape = new HexaSortVariantFactory({ level: HEXA_SORT_LEVELS[0] }).createBoardShape();
+      const level2Shape = new HexaSortVariantFactory({ level: HEXA_SORT_LEVELS[1] }).createBoardShape();
+      const level10Shape = new HexaSortVariantFactory({
+        level: HEXA_SORT_LEVELS[HEXA_SORT_LEVELS.length - 1],
+      }).createBoardShape();
+      expect(level1Shape.cellCount).toBe(19);
+      expect(level2Shape.cellCount).toBeLessThan(19);
+      expect(level10Shape.cellCount).toBeLessThan(level2Shape.cellCount);
+
+      // Progressive clearThreshold: rises from 10 in level 1 to 15 in level 10
+      expect(HEXA_SORT_LEVELS[0].clearThreshold ?? HEXA_SORT_CLEAR_THRESHOLD).toBe(10);
+      expect(HEXA_SORT_LEVELS[HEXA_SORT_LEVELS.length - 1].clearThreshold).toBe(15);
+
+      // Early and late levels include pre-placed starting stacks
+      expect(HEXA_SORT_LEVELS[0].initialStacks?.length ?? 0).toBeGreaterThan(0);
       expect(HEXA_SORT_LEVELS[HEXA_SORT_LEVELS.length - 1].initialStacks?.length ?? 0).toBeGreaterThan(0);
+    });
+
+    it('should_require_level_clear_threshold_before_clearing_top_run_when_level_threshold_exceeds_ten', () => {
+      // Given: a level with clearThreshold = 12 and a pre-placed stack of 7 rose tiles
+      const level = {
+        ...HEXA_SORT_LEVELS[0],
+        clearThreshold: 12,
+        boardCells: undefined,
+        initialStacks: Object.freeze([
+          {
+            q: 1,
+            r: 0,
+            tiles: Object.freeze([
+              'rose',
+              'rose',
+              'rose',
+              'rose',
+              'rose',
+              'rose',
+              'rose',
+            ] as const),
+          },
+        ]),
+      };
+      const factory = new HexaSortVariantFactory({ level });
+      const pieces = new PredefinedPieceSource<ColorStack>([
+        stackOf('rose', 'rose', 'rose'), // 7 + 3 = 10 (< 12 -> must NOT clear)
+        stackOf('rose', 'rose'), // 10 + 2 = 12 (>= 12 -> MUST clear)
+        stackOf('blue', 'blue'),
+      ]);
+      const rules = factory.createRules(new SeededRandom(1), pieces);
+      const engine = new GameEngine<ColorStack, SortMove<HexCoord>, SortState<HexCoord, HexDirection>>({
+        rules,
+        scoring: factory.createScoringPolicy(),
+        random: new SeededRandom(1),
+        undoLimit: factory.createUndoLimit(),
+      });
+      engine.start(factory.createInitialState(pieces));
+
+      expect(engine.getState().clearThreshold).toBe(12);
+
+      // When: placing 3 rose tiles adjacent to 7 rose tiles -> total 10 (< 12)
+      const firstMove = engine.applyMove({ target: new HexCoord(0, 0) });
+
+      // Then: transferred into 10-tile stack, NOT cleared yet
+      expect(firstMove.success).toBe(true);
+      expect(engine.getState().goalsCompleted).toBe(0);
+      expect(engine.getState().board.getCell(new HexCoord(1, 0))?.topRunLength()).toBe(10);
+
+      // When: placing 2 more rose tiles adjacent -> total 12 (>= 12)
+      const secondMove = engine.applyMove({ target: new HexCoord(0, 0) });
+
+      // Then: stack clears at threshold 12
+      expect(secondMove.success).toBe(true);
+      expect(engine.getState().goalsCompleted).toBe(1);
+      expect(engine.getState().board.isEmpty(new HexCoord(1, 0))).toBe(true);
+    });
+
+    it('should_reject_placement_on_board_hole_when_level_defines_custom_board_cells', () => {
+      // Given: Level 2 has a hole at (0, 0)
+      const level = HEXA_SORT_LEVELS[1];
+      const factory = new HexaSortVariantFactory({ level });
+      const random = new SeededRandom(level.seed);
+      const pieceSource = factory.createPieceSource(random);
+      const engine = new GameEngine<ColorStack, SortMove<HexCoord>, SortState<HexCoord, HexDirection>>({
+        rules: factory.createRules(random, pieceSource),
+        scoring: factory.createScoringPolicy(),
+        random,
+        undoLimit: factory.createUndoLimit(),
+      });
+      engine.start(factory.createInitialState(pieceSource));
+
+      // When: attempting to place on the center hole (0, 0)
+      const outcome = engine.applyMove({ target: new HexCoord(0, 0) });
+
+      // Then: move is rejected
+      expect(outcome.success).toBe(false);
     });
 
     it('should_allow_only_one_undo_step_via_memento_single_move_limit', () => {
