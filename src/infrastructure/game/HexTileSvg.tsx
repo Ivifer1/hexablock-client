@@ -1,4 +1,5 @@
-import { G, Polygon, Text as SvgText } from 'react-native-svg';
+import { G, Path, Text as SvgText } from 'react-native-svg';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
 import { blendHex, MODE_PALETTE, type Theme } from '../theme';
 
 /**
@@ -99,11 +100,12 @@ export function HexEmptyCellSvg({
     isDark ? 0.25 : 0.35,
   );
   return (
-    <Polygon
-      points={hexPolygonPoints(cx, cy, radius)}
+    <Path
+      d={buildRoundedHexPath(cx, cy, radius)}
       fill={theme.surfaceSubdued}
       stroke={emptyStroke}
       strokeWidth={1.5}
+      strokeLinejoin="round"
       onPress={onPress}
     />
   );
@@ -139,12 +141,13 @@ export function HexFilledTileSvg({
   const stroke = resolvePieceBorderColor(fill, isDark);
 
   return (
-    <Polygon
-      points={hexPolygonPoints(cx, cy, radius)}
+    <Path
+      d={buildRoundedHexPath(cx, cy, radius)}
       fill={fill}
       fillOpacity={isFlashing ? 0.85 : 1}
       stroke={stroke}
       strokeWidth={isFlashing ? 2.4 : 1.8}
+      strokeLinejoin="round"
       onPress={onPress}
     />
   );
@@ -170,12 +173,13 @@ export function HexPreviewTileSvg({
 }: HexPreviewTileSvgProps) {
   const color = isValid ? theme.success : theme.danger;
   return (
-    <Polygon
-      points={hexPolygonPoints(cx, cy, radius)}
+    <Path
+      d={buildRoundedHexPath(cx, cy, radius)}
       fill={color}
       fillOpacity={0.58}
       stroke={color}
       strokeWidth={2.8}
+      strokeLinejoin="round"
     />
   );
 }

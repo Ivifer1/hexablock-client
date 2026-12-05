@@ -3,7 +3,10 @@ export type { BoardCellViewProps } from './BoardCellView';
 export { BoardSurfaceCard } from './BoardSurfaceCard';
 export type { BoardSurfaceCardProps } from './BoardSurfaceCard';
 export {
+  STANDARD_HEX_CORNER_RADIUS_RATIO,
   boardPointToScreenPoint,
+  buildPointyHexVertices,
+  buildRoundedHexPath,
   buildRoundedPolygonPath,
   computeBoardViewport,
   formatPolygonPoints,

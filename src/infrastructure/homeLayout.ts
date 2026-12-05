@@ -118,9 +118,8 @@ export function computeHomeLayoutMetrics(
     heroHeight +
     showcaseMarginVertical * 2 +
     summaryHeight +
-    sectionGap * 2 +
-    modeTileHeight +
-    playButtonMinHeight;
+    sectionGap +
+    modeTileHeight;
 
   const maxShowcaseByHeight = availableBodyHeight - Math.ceil(fixedVerticalHeight);
   const targetShowcase = wide ? 220 : compact ? 164 : narrow ? 152 : 200;

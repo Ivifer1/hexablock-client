@@ -103,7 +103,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
 
   private activeGameId: GameId = '';
   private titleKey = 'game.merge.name';
-  private accentColor = 'emerald';
+  private accentColor = 'cyan';
   private bestScore = 0;
   private isPaused = false;
   private isNewBest = false;
@@ -161,7 +161,9 @@ export class HexaMergeGameController implements IMergeGamePlayController {
     });
 
     if (!outcome.success) {
-      this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
+      if (!this.audioListener) {
+        this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
+      }
       return;
     }
 
@@ -339,6 +341,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
       isGameOver: state.status !== GameStatus.PLAYING,
       isNewBest: this.isNewBest,
       lastPointsEarned: this.lastPointsEarned,
+      mergeChainCount: state.mergeChainCount,
       milestoneBannerValue: this.milestoneBannerValue,
       turnTransition: this.turnTransition,
     });

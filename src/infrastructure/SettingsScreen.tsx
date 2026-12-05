@@ -109,6 +109,7 @@ export function SettingsScreen({
             bottomSafeInset={layout.bottomSafeInset}
             menuIconSize={layout.menuIconSize}
             theme={theme}
+            isDark={isDark}
             textCatalog={textCatalog}
             locale={activeLocale}
             onPressPoints={() => onPressPoints?.()}

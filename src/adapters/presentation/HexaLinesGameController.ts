@@ -101,7 +101,7 @@ export class HexaLinesGameController
   >;
   private activeGameId: GameId = '';
   private titleKey = 'game.lines.name';
-  private accentColor = '#0891B2';
+  private accentColor = 'cyan';
   private bestScore = 0;
   private isPaused = false;
   private isNewBest = false;
@@ -155,7 +155,7 @@ export class HexaLinesGameController
     this.selectedTrayIndex = trayIndex;
     this.preview = null;
     this.lastClearedKeys = new Set();
-    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
     this.presentCurrentState();
   }
 

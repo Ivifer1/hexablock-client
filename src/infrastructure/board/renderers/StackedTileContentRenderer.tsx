@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import type { Point2D } from '../../../application/dtos/board-view.dto';
 import { blendHex } from '../../theme';
-import { buildRoundedPolygonPath } from '../BoardViewportMath';
+import {
+  STANDARD_HEX_CORNER_RADIUS_RATIO,
+  buildRoundedPolygonPath,
+} from '../BoardViewportMath';
 import type { CellContentRenderContext, ICellContentRenderer } from '../ICellContentRenderer';
 
 export interface StackedTileVisual {
@@ -23,7 +26,7 @@ export interface StackedTileContentRendererOptions {
 
 const DEFAULT_MAX_VISIBLE_LAYERS = 5;
 const DEFAULT_LAYER_OFFSET_RATIO = 0.085;
-const DEFAULT_CORNER_RADIUS_RATIO = 0.12;
+const DEFAULT_CORNER_RADIUS_RATIO = STANDARD_HEX_CORNER_RADIUS_RATIO;
 const DEFAULT_BADGE_RADIUS_RATIO = 0.34;
 const LAYER_STROKE_COLOR = 'rgba(255, 255, 255, 0.48)';
 const LAYER_STROKE_WIDTH = 1.4;

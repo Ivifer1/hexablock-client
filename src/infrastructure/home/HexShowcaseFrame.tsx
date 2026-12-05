@@ -5,6 +5,7 @@ import {
   View,
 } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
 import { HomePreviewVisual, type IHomePreview } from '../home-previews';
 import { AnimatedPulse, MOTION_SPRINGS, SwipeableSurface } from '../motion';
 import { BORDER_WIDTH, RADIUS, type Theme } from '../theme';
@@ -35,12 +36,12 @@ export interface HexShowcaseFrameProps {
   readonly isDark: boolean;
   readonly onPrevMode: () => void;
   readonly onNextMode: () => void;
+  readonly onPressPreview?: () => void;
   readonly frameRenderer?: (props: ShowcaseFrameRenderProps) => ReactNode;
   readonly fallbackPreviewRenderer?: (props: ShowcaseFallbackRenderProps) => ReactNode;
 }
 
-const HEX_PATH =
-  'M 99.61,22 Q 110,16 120.39,22 L 181.02,57 Q 191.41,63 191.41,75 L 191.41,145 Q 191.41,157 181.02,163 L 120.39,198 Q 110,204 99.61,198 L 38.98,163 Q 28.59,157 28.59,145 L 28.59,75 Q 28.59,63 38.98,57 Z';
+const HEX_PATH = buildRoundedHexPath(110, 110, 94);
 
 function buildHexShowcaseFrameSvg(
   fillColor: string,
@@ -67,9 +68,11 @@ function buildHexShowcaseFrameSvg(
 }
 
 function buildFallbackPreviewSvg(color: string, size: number): string {
+  const outerHex = buildRoundedHexPath(32, 32, 24);
+  const innerHex = buildRoundedHexPath(32, 32, 14);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
-    <polygon points="32,8 52,20 52,44 32,56 12,44 12,20" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
-    <polygon points="32,18 44,25 44,39 32,46 20,39 20,25" fill="${color}"/>
+    <path d="${outerHex}" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="${innerHex}" fill="${color}"/>
   </svg>`;
 }
 
@@ -87,6 +90,7 @@ export function HexShowcaseFrame({
   isDark,
   onPrevMode,
   onNextMode,
+  onPressPreview,
   frameRenderer,
   fallbackPreviewRenderer,
 }: HexShowcaseFrameProps) {
@@ -163,32 +167,43 @@ export function HexShowcaseFrame({
           )}
         </View>
 
-        <AnimatedPulse
-          triggerKey={pulseKey}
-          spring={MOTION_SPRINGS.corePulse}
-          reduceMotion={reduceMotion}
-          style={styles.previewLayer}
+        <Pressable
+          testID="home-preview-button"
+          accessibilityRole="button"
+          disabled={!onPressPreview}
+          onPress={onPressPreview}
+          style={({ pressed }) => [
+            styles.previewPressable,
+            pressed && Boolean(onPressPreview) && styles.previewPressed,
+          ]}
         >
-          {activePreview ? (
-            <HomePreviewVisual
-              preview={activePreview}
-              size={Math.round(showcaseSize * 0.72)}
-              testID="home-center-preview"
-              reduceMotion={reduceMotion}
-            />
-          ) : fallbackPreviewRenderer ? (
-            <View testID="home-center-preview">
-              {fallbackPreviewRenderer({ size: fallbackSize, color: theme.primary })}
-            </View>
-          ) : (
-            <SvgXml
-              xml={fallbackSvg}
-              width={fallbackSize}
-              height={fallbackSize}
-              testID="home-center-preview"
-            />
-          )}
-        </AnimatedPulse>
+          <AnimatedPulse
+            triggerKey={pulseKey}
+            spring={MOTION_SPRINGS.corePulse}
+            reduceMotion={reduceMotion}
+            style={styles.previewLayer}
+          >
+            {activePreview ? (
+              <HomePreviewVisual
+                preview={activePreview}
+                size={Math.round(showcaseSize * 0.72)}
+                testID="home-center-preview"
+                reduceMotion={reduceMotion}
+              />
+            ) : fallbackPreviewRenderer ? (
+              <View testID="home-center-preview">
+                {fallbackPreviewRenderer({ size: fallbackSize, color: theme.primary })}
+              </View>
+            ) : (
+              <SvgXml
+                xml={fallbackSvg}
+                width={fallbackSize}
+                height={fallbackSize}
+                testID="home-center-preview"
+              />
+            )}
+          </AnimatedPulse>
+        </Pressable>
       </SwipeableSurface>
 
       {totalModes > 1 ? (
@@ -249,10 +264,20 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    previewLayer: {
+    previewPressable: {
+      width: '100%',
+      height: '100%',
       alignItems: 'center',
       justifyContent: 'center',
       zIndex: 2,
+    },
+    previewPressed: {
+      opacity: 0.9,
+      transform: [{ scale: 0.96 }],
+    },
+    previewLayer: {
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });
 }

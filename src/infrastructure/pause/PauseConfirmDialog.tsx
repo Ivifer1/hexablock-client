@@ -59,7 +59,7 @@ export function PauseConfirmDialog({
             onPress={onCancel}
             theme={theme}
             isDark={isDark}
-            variant="secondary"
+            variant="ghost"
             size="l"
             fullWidth
           />

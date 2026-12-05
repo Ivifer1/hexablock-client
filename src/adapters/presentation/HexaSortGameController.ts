@@ -214,10 +214,11 @@ export class HexaSortGameController
     void startUseCase.execute({ initialState: factory.createInitialState(pieceSource) });
 
     const baseApplyMove = new ApplyMoveUseCase(engine);
-    this.applyMoveUseCase = this.audioListener
+    const moveAudioListener = this.createMoveAudioListener();
+    this.applyMoveUseCase = moveAudioListener
       ? new AudioFeedbackUseCaseDecorator({
           inner: baseApplyMove,
-          audioListener: this.audioListener,
+          audioListener: moveAudioListener,
         })
       : baseApplyMove;
     this.undoRedoUseCase = new UndoRedoUseCase(engine);
@@ -279,9 +280,41 @@ export class HexaSortGameController
       return true;
     }
 
+    if (this.animationStepDelayMs > 0) {
+      this.playDeferredTerminalCue(outcome.state.status);
+    }
     this.publishView();
     await this.notifyOutcomeIfTerminal(outcome.state);
     return true;
+  }
+
+  private createMoveAudioListener(): IGameAudioEventListener | undefined {
+    const listener = this.audioListener;
+    if (!listener || this.animationStepDelayMs <= 0) {
+      return listener;
+    }
+    return {
+      onMoveOutcome: (outcome) => {
+        if (!outcome.success) {
+          listener.onMoveOutcome(outcome);
+          return;
+        }
+        listener.onMoveOutcome({
+          ...outcome,
+          events: [],
+          state: { ...outcome.state, status: GameStatus.PLAYING },
+        });
+      },
+      onGameEvent: (event) => listener.onGameEvent(event),
+    };
+  }
+
+  private playDeferredTerminalCue(status: GameStatus): void {
+    if (status === GameStatus.WON) {
+      this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.VICTORY);
+    } else if (status === GameStatus.LOST) {
+      this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.DEFEAT);
+    }
   }
 
   private canExecuteMove(): boolean {
@@ -317,6 +350,9 @@ export class HexaSortGameController
       onFrame: (frame) => {
         this.animationFrame = frame;
         this.publishView();
+      },
+      onEvent: (event) => {
+        this.audioListener?.onGameEvent(event);
       },
     });
     if (this.sessionGeneration !== generation) {
@@ -470,7 +506,7 @@ export class HexaSortGameController
     const descriptor = this.catalog.findById(SORT_GAME_ID);
     return {
       titleKey: descriptor ? descriptor.nameKey : 'game.sort.name',
-      accentColor: descriptor ? descriptor.accentColor : 'emerald',
+      accentColor: descriptor ? descriptor.accentColor : 'cyan',
     };
   }
 

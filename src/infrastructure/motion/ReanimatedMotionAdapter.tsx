@@ -43,27 +43,50 @@ function ReanimatedRoot({ children, style }: MotionRootProps) {
 function ReanimatedScale({
   scale,
   translateX = 0,
+  translateY = 0,
+  initialScale,
+  initialTranslateY,
   spring = MOTION_SPRINGS.tileSelection,
   reduceMotion = false,
   style,
   testID,
   children,
 }: AnimatedScaleProps) {
-  const scaleValue = useSharedValue(scale);
+  const scaleValue = useSharedValue(
+    reduceMotion ? scale : (initialScale ?? scale),
+  );
   const translateXValue = useSharedValue(translateX);
+  const translateYValue = useSharedValue(
+    reduceMotion ? translateY : (initialTranslateY ?? translateY),
+  );
 
   useEffect(() => {
     if (reduceMotion) {
       scaleValue.value = scale;
       translateXValue.value = translateX;
+      translateYValue.value = translateY;
       return;
     }
     scaleValue.value = withSpring(scale, spring);
     translateXValue.value = withSpring(translateX, spring);
-  }, [scale, translateX, spring, reduceMotion, scaleValue, translateXValue]);
+    translateYValue.value = withSpring(translateY, spring);
+  }, [
+    scale,
+    translateX,
+    translateY,
+    spring,
+    reduceMotion,
+    scaleValue,
+    translateXValue,
+    translateYValue,
+  ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateXValue.value }, { scale: scaleValue.value }],
+    transform: [
+      { translateX: translateXValue.value },
+      { translateY: translateYValue.value },
+      { scale: scaleValue.value },
+    ],
   }));
 
   return (
