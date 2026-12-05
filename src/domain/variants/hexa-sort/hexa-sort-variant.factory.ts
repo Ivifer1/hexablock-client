@@ -9,6 +9,10 @@ import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
 import type { IProgressModel } from '../../rules/iprogress-model';
 import type { IScoringPolicy } from '../../rules/iscoring-policy';
 import type { IBoardShape } from '../../topology/board-shape';
+import {
+  CompositeBoardShapeModifier,
+  type IBoardShapeModifier,
+} from '../../topology/board-shape-modifier';
 import { HexCoord } from '../../topology/hex-coord';
 import type { HexDirection } from '../../topology/hex-direction';
 import { HexGeometryFactory } from '../../topology/hex-geometry-factory';
@@ -24,6 +28,7 @@ import {
 } from './hexa-sort-scoring.policy';
 import {
   HEXA_SORT_BOARD_RADIUS,
+  HEXA_SORT_CLEAR_THRESHOLD,
   type HexaSortLevelConfig,
   type SortMove,
   type SortState,
@@ -32,6 +37,7 @@ import {
 export interface HexaSortVariantFactoryConfig {
   readonly level?: HexaSortLevelConfig;
   readonly boardRadius?: number;
+  readonly shapeModifiers?: readonly IBoardShapeModifier<HexCoord>[];
   readonly scoringConfig?: HexaSortScoringConfig;
 }
 
@@ -59,21 +65,30 @@ export class HexaSortVariantFactory
   private readonly geometryFactory = new HexGeometryFactory();
   private readonly level: HexaSortLevelConfig;
   private readonly boardRadius: number;
+  private readonly shapeModifiers: readonly IBoardShapeModifier<HexCoord>[];
   private readonly scoringConfig?: HexaSortScoringConfig;
 
   public constructor(config: HexaSortVariantFactoryConfig = {}) {
     this.level = config.level ?? findHexaSortLevel(1);
     this.boardRadius = config.boardRadius ?? HEXA_SORT_BOARD_RADIUS;
+    this.shapeModifiers = Object.freeze([
+      ...(this.level.shapeModifiers ?? []),
+      ...(config.shapeModifiers ?? []),
+    ]);
     this.scoringConfig = config.scoringConfig;
   }
 
   public createBoardShape(): IBoardShape<HexCoord> {
-    if (this.level.boardCells && this.level.boardCells.length > 0) {
-      return this.geometryFactory.createCustomShape(
-        this.level.boardCells.map((cell) => new HexCoord(cell.q, cell.r)),
-      );
+    const baseShape =
+      this.level.boardCells && this.level.boardCells.length > 0
+        ? this.geometryFactory.createCustomShape(
+            this.level.boardCells.map((cell) => new HexCoord(cell.q, cell.r)),
+          )
+        : this.geometryFactory.createRegularShape(this.boardRadius);
+    if (this.shapeModifiers.length === 0) {
+      return baseShape;
     }
-    return this.geometryFactory.createRegularShape(this.boardRadius);
+    return new CompositeBoardShapeModifier<HexCoord>(this.shapeModifiers).apply(baseShape);
   }
 
   public createTopology(): ITopology<HexCoord, HexDirection> {
@@ -90,6 +105,7 @@ export class HexaSortVariantFactory
   ): IGameRules<ColorStack, SortMove<HexCoord>, SortState<HexCoord, HexDirection>> {
     return new HexaSortRules<HexCoord, HexDirection>({
       pieceSource: pieceSource ?? this.createPieceSource(random),
+      clearThreshold: this.level.clearThreshold,
     });
   }
 
@@ -108,15 +124,9 @@ export class HexaSortVariantFactory
   public createInitialState(
     pieceSource: IPieceSource<ColorStack>,
   ): SortState<HexCoord, HexDirection> {
-    const builder = BoardBuilder.fromFactory<ColorStack, HexCoord, HexDirection>(
-      this.geometryFactory,
-    );
-    let board =
-      this.level.boardCells && this.level.boardCells.length > 0
-        ? builder
-            .withCustomShape(this.level.boardCells.map((cell) => new HexCoord(cell.q, cell.r)))
-            .build()
-        : builder.withRegularShape(this.boardRadius).build();
+    let board = BoardBuilder.fromFactory<ColorStack, HexCoord, HexDirection>(this.geometryFactory)
+      .withShape(this.createBoardShape())
+      .build();
 
     if (this.level.initialStacks && this.level.initialStacks.length > 0) {
       const entries: [HexCoord, ColorStack][] = [];
@@ -136,6 +146,7 @@ export class HexaSortVariantFactory
       currentStack: pieceSource.next(),
       goalsCompleted: 0,
       goalTarget: this.level.clearedStacks,
+      clearThreshold: this.level.clearThreshold ?? HEXA_SORT_CLEAR_THRESHOLD,
       levelNumber: this.level.levelNumber,
       score: 0,
       moveCount: 0,

@@ -1,3 +1,6 @@
+// Existing unit/UI scenarios stay offline; connection tests opt in with a fake fetch.
+process.env.EXPO_PUBLIC_API_URL = '';
+
 /* global jest */
 const isReactNativeTestEnv =
   typeof globalThis.__DEV__ !== 'undefined' &&

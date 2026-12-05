@@ -1,5 +1,7 @@
 import type { IBoard } from '../../board/iboard';
 import type { BaseGameState } from '../../rules/game-state';
+import type { IBoardShapeModifier } from '../../topology/board-shape-modifier';
+import type { HexCoord } from '../../topology/hex-coord';
 import type { ICoord } from '../../topology/icoord';
 import type { ColorStack, HexaSortColor } from './color-stack';
 
@@ -23,6 +25,7 @@ export interface SortState<TCoord extends ICoord, TDirection>
   readonly currentStack: ColorStack;
   readonly goalsCompleted: number;
   readonly goalTarget: number;
+  readonly clearThreshold: number;
   readonly levelNumber: number;
   readonly lastPlacedCoord: TCoord | null;
   readonly lastCascadeDepth: number;
@@ -50,7 +53,9 @@ export interface HexaSortLevelConfig {
   readonly minHeight: number;
   readonly maxHeight: number;
   readonly maxSegmentsPerStack: number;
+  readonly clearThreshold?: number;
   readonly seed: number;
   readonly boardCells?: readonly HexaSortBoardCellCoord[];
+  readonly shapeModifiers?: readonly IBoardShapeModifier<HexCoord>[];
   readonly initialStacks?: readonly HexaSortInitialStack[];
 }

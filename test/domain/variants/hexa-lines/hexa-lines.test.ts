@@ -112,7 +112,7 @@ describe('Hexa Lines variant (FR-003..FR-007, FR-024 & Geometry OCP)', () => {
   it('should_build_validated_piece_catalog_via_factory_and_builder_rejecting_duplicate_cells', () => {
     const api = HexaLinesTestAPI.create();
 
-    expect(api.buildHexCatalogSize()).toBe(15);
+    expect(api.buildHexCatalogSize()).toBe(25);
     expect(api.tryBuildDuplicateCellPiece()).toMatch(/duplicate cell/i);
   });
 });

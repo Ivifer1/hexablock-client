@@ -54,10 +54,39 @@ npm install
 npm start        # Expo dev server; press a for Android, i for iOS
 ```
 
+## Backend connection
+
+The client uses `https://hexablock-backend.onrender.com` by default. No `.env` file,
+local MongoDB or local backend is required for this mode. The standard `start`,
+`android`, `ios` and `web` commands launch only Expo when the API origin is remote.
+The public default is stored in `src/infrastructure/config/backend.json` and is
+also used when starting Expo directly or building the app.
+
+Optional overrides, from highest priority:
+
+1. Injected `CompositionRootOptions.apiBaseUrl` (application composition/tests).
+2. `EXPO_PUBLIC_API_URL` (Expo environment; the launcher uses Expo CLI dotenv precedence, including `.env.local`).
+3. The shared Render default.
+
+Use only the origin, without `/api/v1`; HTTP adapters append their own paths.
+To use a local backend, copy `.env.example` to `.env` and set
+`EXPO_PUBLIC_API_URL=http://localhost:3000`. The launcher retains local backend
+startup and translates local addresses to the current LAN address for devices.
+An explicitly empty `EXPO_PUBLIC_API_URL=` disables HTTP and local service startup.
+`SKIP_BACKEND=1` skips local process startup without disabling HTTP.
+
+Do not add Atlas credentials, MongoDB connection strings or JWT secrets to the
+client. Every `EXPO_PUBLIC_` value is public application configuration.
+The Free Render service may take about a minute to wake after inactivity.
+Remote authentication and progress reads were smoke-tested separately; levels,
+progress writes and Expo Go device operation are not certified by this change.
+Expo Web additionally requires the server/proxy to allow its origin through CORS;
+this change does not merge backend PR #92 or enable server CORS.
+
 ## Tests
 
 ```bash
-npm test         # Jest (jest-expo preset)
+npm test         # Isolated startup checks, then Jest (jest-expo preset)
 npm run lint     # ESLint, including the layer dependency rule
 npm run typecheck
 ```

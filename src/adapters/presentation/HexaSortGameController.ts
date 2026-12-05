@@ -31,7 +31,6 @@ import { GameStatus } from '../../domain/rules/game-status';
 import { HexCoord } from '../../domain/topology/hex-coord';
 import type { HexDirection } from '../../domain/topology/hex-direction';
 import {
-  HEXA_SORT_CLEAR_THRESHOLD,
   HEXA_SORT_LEVELS,
   HexaSortVariantFactory,
   findHexaSortLevel,
@@ -535,7 +534,7 @@ export class HexaSortGameController
       totalLevels: this.totalLevels,
       goalsCompleted: this.resolveDisplayedGoals(state, frame),
       goalTarget: state.goalTarget,
-      clearThreshold: HEXA_SORT_CLEAR_THRESHOLD,
+      clearThreshold: state.clearThreshold,
       score: state.score,
       bestScore: Math.max(this.bestScore, state.score),
       moveCount: state.moveCount,
