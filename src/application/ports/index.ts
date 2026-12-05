@@ -41,6 +41,7 @@ export type { IErrorReporterPort } from './IErrorReporterPort';
 export type { IGameModeCatalog, IGameModeRegistry } from './IGameModeRegistry';
 export type { IGamePieceActionsController } from './IGamePieceActionsController';
 export type { IGamePlayController } from './IGamePlayController';
+export type { IMergeGamePlayController } from './IMergeGamePlayController';
 export type { IGameSessionStore } from './IGameSessionStore';
 export type { IHomeController } from './IHomeController';
 export type { HomeDestination, IHomeNavigationPort } from './IHomeNavigationPort';

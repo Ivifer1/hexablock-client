@@ -28,6 +28,13 @@ export type {
   TrayCellOffsetDTO,
   TrayPieceViewDTO,
 } from './gameplay.dto';
+export type {
+  MergeDespawnedTileDTO,
+  MergePlayViewDTO,
+  MergeTileSlideDTO,
+  MergeTurnTransitionDTO,
+  NumericTileVisualDTO,
+} from './merge-gameplay.dto';
 export type { I18nKeyDTO } from './i18n-key.dto';
 export type {
   HomeModeDTO,

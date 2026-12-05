@@ -125,6 +125,8 @@ export function HomeScreen({
       horizontalPadding={layout.horizontalPadding}
       topSafeInset={layout.topSafeInset}
       bodyPaddingBottom={layout.bodyPaddingBottom}
+      scrollable={layout.estimatedTotalHeight > viewportHeight}
+      centerBody={layout.estimatedTotalHeight > viewportHeight}
       header={
         <HomeHeader
           sessionLabel={textCatalog.resolve(view.sessionLabel, locale)}

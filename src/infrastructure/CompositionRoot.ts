@@ -5,6 +5,7 @@ import {
   CompositeGameEventSoundPolicy,
   GameAudioEventListener,
   GameEventSoundMapPolicy,
+  MergeEventSoundPolicy,
   MusicChannel,
   SilentAudioOutputDriver,
   SortEventSoundPolicy,
@@ -42,6 +43,7 @@ import {
   GamePlayOutputStore,
   HomeOutputStore,
   LevelSelectionOutputStore,
+  MergePlayOutputStore,
   PauseOutputStore,
   SettingsOutputStore,
   SortPlayOutputStore,
@@ -61,6 +63,7 @@ import {
   DefeatController,
   DefeatPresenter,
   HexaLinesGameController,
+  HexaMergeGameController,
   HexaSortGameController,
   HomeController,
   type MatchCompletedSummary,
@@ -123,6 +126,7 @@ import {
   type IGamePieceActionsController,
   type IGamePlayController,
   type IHomeController,
+  type IMergeGamePlayController,
   type IHomeNavigationPort,
   type IHomeProgressProvider,
   type IHomeSelectionPreference,
@@ -282,6 +286,7 @@ export class CompositionRoot {
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly gamePlayOutput: GamePlayOutputStore;
+  public readonly mergePlayOutput: MergePlayOutputStore;
   public readonly sortPlayOutput: SortPlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
@@ -329,6 +334,7 @@ export class CompositionRoot {
   public readonly defeatController: IDefeatController;
   public readonly gamePlayController: IGamePlayController;
   public readonly gamePieceActions: IGamePieceActionsController;
+  public readonly mergeGamePlayController: IMergeGamePlayController;
   public readonly sortSessionController: ISortSessionController;
   public readonly sortMoveActions: ISortMoveActionsController;
   public readonly pauseNavigator: IPauseNavigationPort;
@@ -387,6 +393,7 @@ export class CompositionRoot {
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
     this.gamePlayOutput = new GamePlayOutputStore();
+    this.mergePlayOutput = new MergePlayOutputStore();
     this.sortPlayOutput = new SortPlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
@@ -469,9 +476,11 @@ export class CompositionRoot {
     const defaultLinesSoundPolicy = new GameEventSoundMapPolicy({
       [LINES_EVENT_TYPES.TRAY_REFILLED]: STANDARD_SOUND_EFFECTS.TRAY_REFILL,
     });
+    const mergeSoundPolicy = new MergeEventSoundPolicy();
     const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
       tieredLinesClearSoundPolicy,
       defaultLinesSoundPolicy,
+      mergeSoundPolicy,
       new SortEventSoundPolicy(),
       ...(options.gameEventSoundPolicies ?? []),
     ]);
@@ -668,6 +677,24 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    this.mergeGamePlayController = new HexaMergeGameController({
+      output: this.mergePlayOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+      onMatchCompleted: (summary) => {
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+      },
+    });
     const localSortLevelSource = new LocalSortLevelSource();
     const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
     const sortLevelSource = httpClient
@@ -820,6 +847,41 @@ export class CompositionRoot {
 
   public initializeGame(gameId: GameId): void {
     void this.gamePlayController.start(gameId);
+  }
+
+  public initializeMergeGame(gameId: GameId): void {
+    void this.mergeGamePlayController.start(gameId);
+  }
+
+  public presentMergeDefeat(view: {
+    readonly gameId: GameId;
+    readonly score: number;
+    readonly bestScore: number;
+    readonly isNewBest: boolean;
+    readonly moveCount: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_lines' },
+      reasonLabel: { key: 'defeat.reason_merge' },
+      score: view.score,
+      reason: 'NO_VALID_MOVES',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.isNewBest,
+      secondaryStats: [
+        {
+          key: 'moves',
+          icon: 'GRID',
+          label: { key: 'common.moves' },
+          value: view.moveCount,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
   }
 
   public initializeSortLevel(levelNumber: number): void {

@@ -9,6 +9,8 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
   withTiming,
   type SharedValue,
@@ -18,6 +20,8 @@ import type {
   AnimatedFadeProps,
   AnimatedPulseProps,
   AnimatedScaleProps,
+  AnimatedTilePopProps,
+  AnimatedTileSlideProps,
   IMotionAdapter,
   MotionRootProps,
   SwipeableSurfaceProps,
@@ -330,6 +334,143 @@ export function AnimatedDragGhost({
 
   return (
     <Animated.View pointerEvents="none" style={[style, animatedStyle]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const DEFAULT_TILE_SLIDE_MS = 135;
+const DEFAULT_TILE_POP_DELAY_MS = 105;
+const DEFAULT_TILE_POP_PEAK_MS = 75;
+const DEFAULT_TILE_POP_FADE_MS = 55;
+const DEFAULT_TILE_EXIT_MS = 115;
+
+export function AnimatedTileSlide({
+  fromX,
+  fromY,
+  toX,
+  toY,
+  durationMs = DEFAULT_TILE_SLIDE_MS,
+  reduceMotion = false,
+  style,
+  testID,
+  children,
+}: AnimatedTileSlideProps) {
+  const translateX = useSharedValue(reduceMotion ? toX : fromX);
+  const translateY = useSharedValue(reduceMotion ? toY : fromY);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      translateX.set(toX);
+      translateY.set(toY);
+      return;
+    }
+
+    const timingConfig = {
+      duration: durationMs,
+      easing: Easing.out(Easing.cubic),
+    };
+    translateX.set(fromX);
+    translateY.set(fromY);
+    translateX.set(withTiming(toX, timingConfig));
+    translateY.set(withTiming(toY, timingConfig));
+  }, [fromX, fromY, toX, toY, durationMs, reduceMotion, translateX, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }, { translateY: translateY.value }],
+  }));
+
+  return (
+    <Animated.View testID={testID} pointerEvents="none" style={[style, animatedStyle]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export function AnimatedTilePop({
+  x,
+  y,
+  fromScale = 0.25,
+  peakScale = 1.12,
+  toScale = 1,
+  fromOpacity = 0,
+  toOpacity = 1,
+  delayMs = DEFAULT_TILE_POP_DELAY_MS,
+  spring = MOTION_SPRINGS.snappy,
+  reduceMotion = false,
+  style,
+  testID,
+  children,
+}: AnimatedTilePopProps) {
+  const scale = useSharedValue(reduceMotion ? toScale : fromScale);
+  const opacity = useSharedValue(reduceMotion ? toOpacity : fromOpacity);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      scale.set(toScale);
+      opacity.set(toOpacity);
+      return;
+    }
+
+    scale.set(fromScale);
+    opacity.set(fromOpacity);
+    const isExiting = toOpacity < fromOpacity || toScale < fromScale;
+    opacity.set(
+      withDelay(
+        delayMs,
+        withTiming(toOpacity, {
+          duration: isExiting ? DEFAULT_TILE_EXIT_MS : DEFAULT_TILE_POP_FADE_MS,
+          easing: isExiting ? Easing.in(Easing.quad) : Easing.out(Easing.quad),
+        }),
+      ),
+    );
+    if (isExiting) {
+      scale.set(
+        withDelay(
+          delayMs,
+          withTiming(toScale, {
+            duration: DEFAULT_TILE_EXIT_MS,
+            easing: Easing.in(Easing.cubic),
+          }),
+        ),
+      );
+      return;
+    }
+
+    scale.set(
+      peakScale > toScale
+        ? withDelay(
+            delayMs,
+            withSequence(
+              withTiming(peakScale, {
+                duration: DEFAULT_TILE_POP_PEAK_MS,
+                easing: Easing.out(Easing.cubic),
+              }),
+              withSpring(toScale, spring),
+            ),
+          )
+        : withDelay(delayMs, withSpring(toScale, spring)),
+    );
+  }, [
+    fromScale,
+    peakScale,
+    toScale,
+    fromOpacity,
+    toOpacity,
+    delayMs,
+    spring,
+    reduceMotion,
+    scale,
+    opacity,
+  ]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateX: x }, { translateY: y }, { scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View testID={testID} pointerEvents="none" style={[style, animatedStyle]}>
       {children}
     </Animated.View>
   );
