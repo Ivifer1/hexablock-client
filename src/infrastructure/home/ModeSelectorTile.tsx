@@ -54,7 +54,9 @@ export function ModeSelectorTile({
         accessibilityLabel={modeName}
         accessibilityState={{ selected: isSelected }}
         onPress={() => {
-          sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+          sfx.playSfx(
+            isSelected ? STANDARD_SOUND_EFFECTS.UI_CONFIRM : STANDARD_SOUND_EFFECTS.UI_TAP,
+          );
           onSelectMode(mode);
         }}
         style={({ pressed }) => [

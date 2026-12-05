@@ -63,6 +63,14 @@ export type {
 } from './settings.dto';
 export { HistoryDirection } from './history-direction';
 export type {
+  SortCellViewDTO,
+  SortClearAnimationDTO,
+  SortPlacementAnimationDTO,
+  SortPlayViewDTO,
+  SortStackViewDTO,
+  SortTransferAnimationDTO,
+} from './sort-gameplay.dto';
+export type {
   OutcomeStatDTO,
   OutcomeStatFormatKey,
   OutcomeStatIconKey,

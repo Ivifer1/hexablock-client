@@ -8,6 +8,7 @@ export { GameHudOutputStore } from './GameHudOutputStore';
 export { GameControlsOutputStore } from './GameControlsOutputStore';
 export { GamePlayOutputStore } from './GamePlayOutputStore';
 export { MergePlayOutputStore } from './MergePlayOutputStore';
+export { SortPlayOutputStore } from './SortPlayOutputStore';
 export { LevelSelectionOutputStore } from './LevelSelectionOutputStore';
 export { VictoryOutputStore } from './VictoryOutputStore';
 export { DefeatOutputStore } from './DefeatOutputStore';

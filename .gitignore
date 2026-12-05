@@ -3,6 +3,11 @@
 # dependencies
 node_modules/
 
+# environment
+.env
+.env.*
+!.env.example
+
 # Expo
 .expo/
 dist/
@@ -42,4 +47,6 @@ yarn-error.*
 
 # claude code (personal settings)
 .claude/settings.local.json
-.env
+
+# local skills
+graphify-out/

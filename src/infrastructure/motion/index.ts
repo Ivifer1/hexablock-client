@@ -11,12 +11,18 @@ export type {
   SwipeableSurfaceProps,
 } from './types';
 export {
+  AnimatedArcFlight,
+  AnimatedClearPop,
   AnimatedDragGhost,
+  AnimatedDropIn,
   AnimatedTilePop,
   AnimatedTileSlide,
   reanimatedMotionAdapter,
   useDragGhostController,
+  type AnimatedArcFlightProps,
+  type AnimatedClearPopProps,
   type AnimatedDragGhostProps,
+  type AnimatedDropInProps,
   type DragGhostController,
 } from './ReanimatedMotionAdapter';
 export { MOTION_SPRINGS, MOTION_TIMINGS } from './presets';

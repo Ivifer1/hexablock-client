@@ -10,13 +10,16 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type {
+  IAssetResolver,
   ITextCatalog,
   IThemeController,
   SupportedLocale,
 } from '../application/ports';
 import { HomeBottomMenu } from './home/HomeBottomMenu';
 import { computeHomeLayoutMetrics } from './homeLayout';
+import type { ModeIconComponent } from './mode-icons';
 import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from './motion';
+import { PointsProfileCard } from './points/PointsProfileCard';
 import { SettingsHeader } from './settings/SettingsHeader';
 import {
   BORDER_WIDTH,
@@ -28,7 +31,7 @@ import {
   useTheme,
   type Theme,
 } from './theme';
-import { AppButton, MenuScreenShell } from './ui';
+import { IconBadge, MenuScreenShell } from './ui';
 
 export interface MatchHistoryItemView {
   readonly gameId: string;
@@ -42,6 +45,7 @@ export interface MatchHistoryItemView {
 export interface PointsEntryView {
   readonly gameId: string;
   readonly nameKey: string;
+  readonly iconKey?: string;
   readonly accentColor: string;
   readonly bestScore: number;
   readonly completedLevels: number;
@@ -53,6 +57,8 @@ interface PointsScreenProps {
   readonly displayName: string | null;
   readonly isAuthenticated: boolean;
   readonly entries: readonly PointsEntryView[];
+  readonly modeIconResolver?: IAssetResolver<ModeIconComponent>;
+  readonly showModeIconBackground?: boolean;
   readonly textCatalog: ITextCatalog;
   readonly themeController: IThemeController;
   readonly locale: SupportedLocale;
@@ -71,6 +77,8 @@ export function PointsScreen({
   displayName,
   isAuthenticated,
   entries,
+  modeIconResolver,
+  showModeIconBackground = false,
   textCatalog,
   themeController,
   locale,
@@ -139,46 +147,54 @@ export function PointsScreen({
         />
       }
     >
-      <View style={styles.profileCard}>
-        <Text style={styles.profileName}>
-          {isAuthenticated && displayName ? displayName : t('points.guest_label')}
-        </Text>
-        <Text style={styles.profileSub}>
-          {isAuthenticated ? t('points.synced_hint') : t('points.guest_hint')}
-        </Text>
-        {!isAuthenticated ? (
-          <View style={styles.signInWrap}>
-            <AppButton
-              testID="points-sign-in-button"
-              label={t('common.sign_in')}
-              onPress={onOpenAuth}
-              theme={theme}
-              isDark={isDark}
-              variant="primary"
-              size="m"
-              fullWidth
-            />
-          </View>
-        ) : null}
-      </View>
+      <PointsProfileCard
+        displayName={displayName}
+        isAuthenticated={isAuthenticated}
+        guestLabel={t('points.guest_label')}
+        syncedHint={t('points.synced_hint')}
+        guestHint={t('points.guest_hint')}
+        signInLabel={t('common.sign_in')}
+        theme={theme}
+        isDark={isDark}
+        onOpenAuth={onOpenAuth}
+      />
 
       {entries.map((entry) => {
         const isExpanded = expandedGameId === entry.gameId;
         const resolvedAccent = resolveAccentColor(entry.accentColor, theme);
+        const ModeIcon = entry.iconKey ? modeIconResolver?.resolve(entry.iconKey) : undefined;
         return (
           <View key={entry.gameId} style={styles.modeCard}>
             <Pressable
               style={styles.modeHeader}
               onPress={() => setExpandedGameId(isExpanded ? null : entry.gameId)}
             >
-              <View style={styles.modeInfo}>
-                <Text style={styles.modeName}>{t(entry.nameKey)}</Text>
-                <Text style={styles.modeSub}>
-                  {entry.totalLevels !== null
-                    ? `${entry.completedLevels} / ${entry.totalLevels}`
-                    : `${entry.history.length} ${t('points.matches_label')}`}{' '}
-                  · {isExpanded ? '▲' : '▼'}
-                </Text>
+              <View style={styles.modeLeft}>
+                <IconBadge
+                  testID={`points-mode-icon-${entry.gameId}`}
+                  withBackground={showModeIconBackground}
+                  accentColor={resolvedAccent}
+                  isDark={isDark}
+                  size={showModeIconBackground ? 48 : 36}
+                  shape="rounded"
+                >
+                  {ModeIcon ? (
+                    <ModeIcon color={resolvedAccent} size={32} isSelected={false} />
+                  ) : (
+                    <Text style={[styles.modeIconFallback, { color: resolvedAccent }]}>
+                      {entry.gameId.slice(0, 1).toUpperCase()}
+                    </Text>
+                  )}
+                </IconBadge>
+                <View style={styles.modeInfo}>
+                  <Text style={styles.modeName}>{t(entry.nameKey)}</Text>
+                  <Text style={styles.modeSub}>
+                    {entry.totalLevels !== null
+                      ? `${entry.completedLevels} / ${entry.totalLevels}`
+                      : `${entry.history.length} ${t('points.matches_label')}`}{' '}
+                    · {isExpanded ? '▲' : '▼'}
+                  </Text>
+                </View>
               </View>
               <View style={styles.scoreBox}>
                 <Text style={[styles.scoreValue, { color: resolvedAccent }]}>
@@ -229,29 +245,6 @@ export function PointsScreen({
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
-    profileCard: {
-      backgroundColor: theme.surface,
-      borderRadius: RADIUS.lg,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
-      padding: SPACING.s5,
-      gap: SPACING.s1,
-      ...theme.shadowLow,
-    },
-    profileName: {
-      fontSize: TYPOGRAPHY.subtitle.fontSize,
-      lineHeight: TYPOGRAPHY.subtitle.lineHeight,
-      fontWeight: '700',
-      color: theme.textPrimary,
-    },
-    profileSub: {
-      fontSize: TYPOGRAPHY.body.fontSize,
-      lineHeight: TYPOGRAPHY.body.lineHeight,
-      color: theme.textSecondary,
-    },
-    signInWrap: {
-      marginTop: SPACING.s3,
-    },
     modeCard: {
       backgroundColor: theme.surface,
       borderRadius: RADIUS.lg,
@@ -265,8 +258,20 @@ function createStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: SPACING.s3,
     },
-    modeInfo: { gap: SPACING.s1 },
+    modeLeft: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s3,
+    },
+    modeIconFallback: {
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    modeInfo: { flex: 1, minWidth: 0, gap: SPACING.s1 },
     modeName: {
       fontSize: TYPOGRAPHY.subtitle.fontSize,
       lineHeight: TYPOGRAPHY.subtitle.lineHeight,

@@ -23,6 +23,7 @@ import type {
   PauseViewDTO,
   SettingsEntryOrigin,
   SettingsViewDTO,
+  SortPlayViewDTO,
   VictoryViewDTO,
 } from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
@@ -31,6 +32,7 @@ import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
 import { HexaMergePlayScreen } from './HexaMergePlayScreen';
+import { HexaSortPlayScreen } from './HexaSortPlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
 import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
@@ -56,6 +58,7 @@ type ActiveScreen =
   | 'DEFEAT'
   | 'GAME'
   | 'MERGE_GAME'
+  | 'SORT_GAME'
   | 'POINTS';
 
 interface TempMatchContext {
@@ -66,8 +69,8 @@ interface TempMatchContext {
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
-  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'TEMP_MATCH';
-  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'TEMP_MATCH';
+  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'TEMP_MATCH';
+  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'TEMP_MATCH';
   onOpenSettings: (origin?: SettingsEntryOrigin) => void;
   onReturnFromSettings: () => void;
   onOpenAuth: (origin: AuthEntryOrigin) => void;
@@ -80,6 +83,9 @@ const navigationHandlers: {
   onAdvanceTempLevel: (gameId: GameId) => void;
   onReplayTempMatch: (gameId: GameId) => void;
   onOpenGame: (gameId: GameId) => void;
+  onOpenSortLevel: (levelNumber: LevelNumber) => void;
+  onRestartSortLevel: () => void;
+  onNextSortLevel: () => void;
   onRestartGame: () => void;
   onRestartMergeGame: () => void;
   onOpenPoints: () => void;
@@ -96,6 +102,9 @@ const navigationHandlers: {
   onAdvanceTempLevel: () => undefined,
   onReplayTempMatch: () => undefined,
   onOpenGame: () => undefined,
+  onOpenSortLevel: () => undefined,
+  onRestartSortLevel: () => undefined,
+  onNextSortLevel: () => undefined,
   onRestartGame: () => undefined,
   onRestartMergeGame: () => undefined,
   onOpenPoints: () => undefined,
@@ -153,6 +162,10 @@ const authNavigator: IAuthNavigationPort = {
 
 const levelSelectionNavigator: ILevelSelectionNavigationPort = {
   openLevel: (gameId, levelNumber) => {
+    if (gameId === 'sort') {
+      navigationHandlers.onOpenSortLevel(levelNumber);
+      return;
+    }
     navigationHandlers.onOpenTempMatch(gameId, levelNumber, 'LEVELS');
   },
   goBack: () => {
@@ -162,9 +175,17 @@ const levelSelectionNavigator: ILevelSelectionNavigationPort = {
 
 const victoryNavigator: IVictoryNavigationPort = {
   nextLevel: (gameId) => {
+    if (gameId === 'sort') {
+      navigationHandlers.onNextSortLevel();
+      return;
+    }
     navigationHandlers.onAdvanceTempLevel(gameId);
   },
   replayLevel: (gameId) => {
+    if (gameId === 'sort') {
+      navigationHandlers.onRestartSortLevel();
+      return;
+    }
     navigationHandlers.onReplayTempMatch(gameId);
   },
   newGame: (gameId) => {
@@ -190,6 +211,10 @@ const defeatNavigator: IDefeatNavigationPort = {
       navigationHandlers.onOpenGame(gameId);
       return;
     }
+    if (navigationHandlers.defeatOrigin === 'SORT_GAME') {
+      navigationHandlers.onRestartSortLevel();
+      return;
+    }
     navigationHandlers.onReplayTempMatch(gameId);
   },
   goToLevels: (gameId) => {
@@ -209,6 +234,10 @@ const pauseNavigator: IPauseNavigationPort = {
     }
     if (navigationHandlers.pauseOrigin === 'MERGE_GAME') {
       navigationHandlers.onRestartMergeGame();
+      return;
+    }
+    if (navigationHandlers.pauseOrigin === 'SORT_GAME') {
+      navigationHandlers.onRestartSortLevel();
       return;
     }
     navigationHandlers.onReplayTempMatch(gameId);
@@ -273,6 +302,9 @@ export default function App() {
   );
   const [mergePlayView, setMergePlayView] = useState<MergePlayViewDTO | null>(
     () => compositionRoot.mergePlayOutput.current ?? null,
+  );
+  const [sortPlayView, setSortPlayView] = useState<SortPlayViewDTO | null>(
+    () => compositionRoot.sortPlayOutput.current ?? null,
   );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
@@ -346,6 +378,24 @@ export default function App() {
       compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
       setActiveScreen('GAME');
     };
+    navigationHandlers.onOpenSortLevel = (levelNumber) => {
+      navigationHandlers.pauseOrigin = 'SORT_GAME';
+      navigationHandlers.defeatOrigin = 'SORT_GAME';
+      compositionRoot.initializeSortLevel(levelNumber);
+      setActiveScreen('SORT_GAME');
+    };
+    navigationHandlers.onRestartSortLevel = () => {
+      navigationHandlers.pauseOrigin = 'SORT_GAME';
+      navigationHandlers.defeatOrigin = 'SORT_GAME';
+      compositionRoot.sortSessionController.restartLevel();
+      setActiveScreen('SORT_GAME');
+    };
+    navigationHandlers.onNextSortLevel = () => {
+      navigationHandlers.pauseOrigin = 'SORT_GAME';
+      navigationHandlers.defeatOrigin = 'SORT_GAME';
+      compositionRoot.sortSessionController.nextLevel();
+      setActiveScreen('SORT_GAME');
+    };
     navigationHandlers.onRestartGame = () => {
       void compositionRoot.gamePlayController.restart();
       setActiveScreen('GAME');
@@ -386,6 +436,17 @@ export default function App() {
         setActiveScreen('DEFEAT');
       }
     });
+    const unsubscribeSortGame = compositionRoot.sortPlayOutput.subscribe((nextView) => {
+      setSortPlayView(nextView);
+      if (nextView.isWon) {
+        compositionRoot.presentSortVictory(nextView);
+        setActiveScreen('VICTORY');
+      } else if (nextView.isLost) {
+        navigationHandlers.defeatOrigin = 'SORT_GAME';
+        compositionRoot.presentSortDefeat(nextView);
+        setActiveScreen('DEFEAT');
+      }
+    });
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
     return () => {
       clearTimeout(bootTimer);
@@ -397,6 +458,7 @@ export default function App() {
       unsubscribeDefeat();
       unsubscribeGame();
       unsubscribeMergeGame();
+      unsubscribeSortGame();
       unsubscribePause();
     };
   }, []);
@@ -451,6 +513,37 @@ export default function App() {
       );
     }
 
+    if (activeScreen === 'SORT_GAME' && sortPlayView) {
+      return (
+        <>
+          <HexaSortPlayScreen
+            view={sortPlayView}
+            sessionController={compositionRoot.sortSessionController}
+            moveActions={compositionRoot.sortMoveActions}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => navigationHandlers.onOpenLevels(sortPlayView.gameId)}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'SORT_GAME';
+              compositionRoot.pauseController.open(
+                sortPlayView.gameId,
+                sortPlayView.levelNumber,
+              );
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
+      );
+    }
+
     if (activeScreen === 'GAME' && gamePlayView) {
       return (
         <>
@@ -461,6 +554,7 @@ export default function App() {
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
             locale={locale}
+            onBack={() => navigationHandlers.onGoBackHome()}
             onPause={() => {
               navigationHandlers.pauseOrigin = 'GAME';
               compositionRoot.pauseController.open(gamePlayView.gameId, null);
@@ -485,6 +579,7 @@ export default function App() {
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}
+          modeIconResolver={compositionRoot.modeIconResolver}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}

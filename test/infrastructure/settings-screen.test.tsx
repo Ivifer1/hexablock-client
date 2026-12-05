@@ -275,7 +275,7 @@ describe('SettingsScreen UI (02 · Ajustes & UC-007)', () => {
         displayName: 'Leo',
       });
     expect(getByTestId('settings-account-avatar-icon')).toBeTruthy();
-    expect(queryByText('L')).toBeNull();
+    expect(getByText('L')).toBeTruthy();
     expect(getByText('Hola, Leo')).toBeTruthy();
 
     // Act: open dialog then cancel
