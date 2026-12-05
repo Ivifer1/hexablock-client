@@ -42,14 +42,14 @@ export function BottomNavBar<TKey extends string = string>({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const reduceMotion = useReducedMotion();
   const sfx = useSoundEffects();
-  const activeSlotSize = Math.round(iconSize * 1.35);
+  const activeSlotSize = Math.round(iconSize * 1.25);
 
   return (
     <View
       style={[
         styles.bar,
         {
-          height: height + bottomSafeInset,
+          minHeight: height + bottomSafeInset,
           paddingTop: SPACING.s2,
           paddingBottom: bottomSafeInset,
         },
@@ -137,17 +137,16 @@ function createStyles(theme: Theme) {
       width: '100%',
       maxWidth: 480,
       alignSelf: 'center',
-      height: '100%',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
     item: {
       flex: 1,
-      height: '100%',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
+      paddingVertical: 2,
       minHeight: SPACING.touchTargetMin,
     },
     pressedItem: { opacity: 0.72 },
