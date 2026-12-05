@@ -139,8 +139,8 @@ export class HexaLinesGameController
       this.accentColor = descriptor.accentColor;
     }
 
-    await this.loadStoredBestScore(gameId);
     await this.bootFreshEngine();
+    await this.loadStoredBestScore(gameId);
   }
 
   public selectTrayPiece(trayIndex: number): void {
@@ -248,6 +248,7 @@ export class HexaLinesGameController
       void this.persistScoreIfImproved(state);
       this.recordMatchHistoryOnce(state);
     }
+    this.engine = undefined;
     this.isPaused = false;
     this.preview = null;
     this.onExitHome();
@@ -333,6 +334,7 @@ export class HexaLinesGameController
       const stored = await this.progressRepository.findByVariant(gameId);
       if (stored && stored.bestScore > this.bestScore) {
         this.bestScore = stored.bestScore;
+        this.presentCurrentState();
       }
     } catch {
       // Keep local bestScore when offline or unauthenticated.

@@ -335,6 +335,7 @@ export default function App() {
       setActiveScreen('AUTH');
     };
     navigationHandlers.onOpenLevels = (gameId) => {
+      setSortPlayView(null);
       compositionRoot.initializeLevelSelection(gameId);
       setActiveScreen('LEVELS');
     };
@@ -409,6 +410,10 @@ export default function App() {
       void compositionRoot.loadPointsSummary().then(setPointsEntries);
     };
     navigationHandlers.onGoBackHome = () => {
+      setGamePlayView(null);
+      setMergePlayView(null);
+      setSortPlayView(null);
+      setTempMatch(null);
       compositionRoot.initializeHome();
       setActiveScreen('HOME');
     };

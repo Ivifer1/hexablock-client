@@ -398,6 +398,7 @@ export class HexaSortGameController
 
   public exitToHome(): void {
     this.sessionGeneration += 1;
+    this.engine = undefined;
     this.isPaused = false;
     this.isAnimating = false;
     this.animationFrame = null;
