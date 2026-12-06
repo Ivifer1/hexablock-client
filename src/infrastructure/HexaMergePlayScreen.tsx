@@ -396,6 +396,7 @@ export function HexaMergePlayScreen({
           value: view.bestScore,
           accented: true,
           labelAccentColor: view.isNewBest ? amber : undefined,
+          valueAccentColor: view.isNewBest ? amber : undefined,
           testID: 'merge-best-value',
         },
       ]}

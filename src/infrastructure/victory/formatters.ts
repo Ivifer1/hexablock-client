@@ -6,7 +6,7 @@ import { DEFAULT_LOCALES } from '../i18n/settingsTranslations';
  */
 export function formatOutcomeNumber(value: number, locale: SupportedLocale): string {
   const descriptor = DEFAULT_LOCALES.find((entry) => entry.code === locale);
-  const separator = descriptor?.thousandsSeparator ?? ' ';
+  const separator = descriptor?.thousandsSeparator ?? '.';
   const rounded = Math.round(value);
   const sign = rounded < 0 ? '-' : '';
   const digits = Math.abs(rounded).toString();

@@ -1,24 +1,45 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import {
+  AnimatedFade,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
+import {
+  BORDER_WIDTH,
+  ICON_SIZE,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  type Theme,
+} from '../theme';
+import { AppButton, EmblemMedal } from '../ui';
+import { LogoutDoorIcon } from '../ui-icons/PauseIcons';
 
 export interface SettingsLogoutDialogProps {
   readonly visible: boolean;
+  readonly title?: string;
   readonly message: string;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
   readonly theme: Theme;
+  readonly isDark?: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }
 
+const DIALOG_MAX_WIDTH = 326;
+const EMBLEM_SIZE = 58;
+
 export function SettingsLogoutDialog({
   visible,
+  title,
   message,
   cancelLabel,
   confirmLabel,
   theme,
+  isDark = false,
   onCancel,
   onConfirm,
 }: SettingsLogoutDialogProps) {
@@ -41,82 +62,114 @@ export function SettingsLogoutDialog({
         if (visible) onCancel();
       }}
     >
-      <AnimatedFade
-        triggerKey="logout-backdrop"
-        visible={visible}
-        onExited={() => setIsRendered(false)}
-        animateOnMount
-        fromOpacity={0}
-        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
-        reduceMotion={reduceMotion}
-        style={styles.backdropWrapper}
-      >
-        <View style={styles.backdrop}>
-          <AnimatedFade
-            triggerKey="logout-dialog"
-            visible={visible}
-            animateOnMount
-            fromOpacity={0}
-            fromScale={0.96}
-            durationMs={MOTION_TIMINGS.screenTransition.durationMs}
-            reduceMotion={reduceMotion}
-            style={styles.dialogContainer}
+      <View style={styles.modalRoot}>
+        <AnimatedFade
+          triggerKey="logout-backdrop"
+          visible={visible}
+          onExited={() => setIsRendered(false)}
+          animateOnMount
+          fromOpacity={0}
+          durationMs={MOTION_TIMINGS.modalBackdrop.durationMs}
+          exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
+          reduceMotion={reduceMotion}
+          style={styles.backdropLayer}
+        >
+          <Pressable
+            testID="settings-logout-backdrop"
+            accessibilityRole="button"
+            accessibilityLabel={cancelLabel}
+            onPress={() => {
+              if (visible) onCancel();
+            }}
+            style={StyleSheet.absoluteFill}
+          />
+        </AnimatedFade>
+
+        <AnimatedFade
+          triggerKey="logout-dialog"
+          visible={visible}
+          animateOnMount
+          fromOpacity={0}
+          fromScale={0.92}
+          fromTranslateY={12}
+          exitScale={0.95}
+          exitTranslateY={6}
+          spring={MOTION_SPRINGS.modal}
+          durationMs={MOTION_TIMINGS.modalFade.durationMs}
+          exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
+          reduceMotion={reduceMotion}
+          style={styles.dialogContainer}
+        >
+          <View
+            testID="settings-logout-dialog"
+            accessibilityViewIsModal
+            style={styles.dialog}
           >
-            <View
-              testID="settings-logout-dialog"
-              accessibilityViewIsModal
-              style={styles.dialog}
-            >
-              <Text style={styles.message}>{message}</Text>
+            <EmblemMedal
+              color={theme.danger}
+              size={EMBLEM_SIZE}
+              isDark={isDark}
+              icon={<LogoutDoorIcon color={theme.primaryFg} size={ICON_SIZE.lg} />}
+              style={styles.emblem}
+            />
 
-              <View style={styles.actions}>
-                <Pressable
+            {title ? (
+              <Text accessibilityRole="header" style={styles.title}>
+                {title}
+              </Text>
+            ) : null}
+
+            <Text style={title ? styles.message : styles.messageSolo}>{message}</Text>
+
+            <View style={styles.actions}>
+              <View style={styles.actionCell}>
+                <AppButton
                   testID="settings-logout-cancel"
-                  accessibilityRole="button"
-                  accessibilityLabel={cancelLabel}
+                  label={cancelLabel}
                   onPress={onCancel}
-                  style={({ pressed }) => [
-                    styles.button,
-                    styles.cancelButton,
-                    pressed && styles.buttonPressed,
-                  ]}
-                >
-                  <Text style={styles.cancelLabel}>{cancelLabel}</Text>
-                </Pressable>
+                  theme={theme}
+                  isDark={isDark}
+                  variant="secondary"
+                  size="l"
+                  fullWidth
+                />
+              </View>
 
-                <Pressable
+              <View style={styles.actionCell}>
+                <AppButton
                   testID="settings-logout-confirm"
-                  accessibilityRole="button"
-                  accessibilityLabel={confirmLabel}
+                  label={confirmLabel}
                   onPress={onConfirm}
-                  style={({ pressed }) => [
-                    styles.button,
-                    styles.confirmButton,
-                    pressed && styles.buttonPressed,
-                  ]}
-                >
-                  <Text style={styles.confirmLabel}>{confirmLabel}</Text>
-                </Pressable>
+                  theme={theme}
+                  isDark={isDark}
+                  variant="danger"
+                  size="l"
+                  fullWidth
+                />
               </View>
             </View>
-          </AnimatedFade>
-        </View>
-      </AnimatedFade>
+          </View>
+        </AnimatedFade>
+      </View>
     </Modal>
   );
 }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
-    backdropWrapper: {
+    modalRoot: {
       flex: 1,
-    },
-    backdrop: {
-      flex: 1,
-      backgroundColor: theme.backdrop,
       alignItems: 'center',
       justifyContent: 'center',
       padding: SPACING.s6,
+    },
+    backdropLayer: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: theme.backdrop,
     },
     dialogContainer: {
       width: '100%',
@@ -124,55 +177,51 @@ function createStyles(theme: Theme) {
     },
     dialog: {
       width: '100%',
-      maxWidth: 360,
+      maxWidth: DIALOG_MAX_WIDTH,
       backgroundColor: theme.surface,
       borderRadius: RADIUS.xl,
-      padding: SPACING.s5,
+      padding: SPACING.s6,
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
-      gap: SPACING.s5,
+      alignItems: 'center',
       ...theme.shadowMedium,
     },
-    message: {
+    emblem: {
+      marginBottom: SPACING.s4,
+    },
+    title: {
       fontSize: TYPOGRAPHY.title2.fontSize,
       lineHeight: TYPOGRAPHY.title2.lineHeight,
       fontWeight: '700',
       color: theme.textPrimary,
       textAlign: 'center',
+      marginBottom: SPACING.s2,
+    },
+    message: {
+      fontSize: TYPOGRAPHY.body.fontSize,
+      lineHeight: TYPOGRAPHY.body.lineHeight,
+      fontWeight: TYPOGRAPHY.body.fontWeight,
+      color: theme.textSecondary,
+      textAlign: 'center',
+      marginBottom: SPACING.s6,
+      paddingHorizontal: SPACING.s1,
+    },
+    messageSolo: {
+      fontSize: TYPOGRAPHY.title2.fontSize,
+      lineHeight: TYPOGRAPHY.title2.lineHeight,
+      fontWeight: '700',
+      color: theme.textPrimary,
+      textAlign: 'center',
+      marginBottom: SPACING.s6,
     },
     actions: {
+      width: '100%',
       flexDirection: 'row',
+      alignItems: 'center',
       gap: SPACING.s3,
     },
-    button: {
+    actionCell: {
       flex: 1,
-      minHeight: SPACING.touchTargetMin,
-      borderRadius: RADIUS.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: SPACING.s3,
-      paddingVertical: SPACING.s2,
-    },
-    cancelButton: {
-      backgroundColor: 'transparent',
-    },
-    confirmButton: {
-      backgroundColor: theme.danger,
-    },
-    cancelLabel: {
-      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
-      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
-      fontWeight: '600',
-      color: theme.textPrimary,
-    },
-    confirmLabel: {
-      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
-      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
-      fontWeight: '700',
-      color: theme.primaryFg,
-    },
-    buttonPressed: {
-      opacity: 0.85,
     },
   });
 }

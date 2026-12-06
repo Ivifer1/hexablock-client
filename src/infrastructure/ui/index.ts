@@ -25,11 +25,25 @@ export {
   HeaderIconButton,
 } from './HeaderIconButton';
 export type { HeaderIconButtonProps } from './HeaderIconButton';
+export {
+  DEFAULT_EMBLEM_SHAPE,
+  EmblemMedal,
+  RoundedHexEmblemShape,
+  ShapeMarker,
+} from './EmblemMedal';
+export type {
+  EmblemMedalProps,
+  EmblemShapeRenderProps,
+  EmblemShapeStrategy,
+  ShapeMarkerProps,
+} from './EmblemMedal';
 export { IconBadge } from './IconBadge';
 export type { IconBadgeProps, IconBadgeShape } from './IconBadge';
 export { MenuBackground, buildMenuHexPatternSvg } from './MenuBackground';
 export type { MenuBackgroundProps } from './MenuBackground';
 export { MenuScreenShell } from './MenuScreenShell';
 export type { MenuScreenShellProps } from './MenuScreenShell';
+export { ModalDepthStack } from './ModalDepthStack';
+export type { ModalDepthStackProps } from './ModalDepthStack';
 export { UserAvatar } from './UserAvatar';
 export type { UserAvatarProps } from './UserAvatar';

@@ -44,6 +44,7 @@ function ReanimatedScale({
   scale,
   translateX = 0,
   translateY = 0,
+  opacity,
   initialScale,
   initialTranslateY,
   spring = MOTION_SPRINGS.tileSelection,
@@ -59,29 +60,41 @@ function ReanimatedScale({
   const translateYValue = useSharedValue(
     reduceMotion ? translateY : (initialTranslateY ?? translateY),
   );
+  const opacityValue = useSharedValue(opacity ?? 1);
 
   useEffect(() => {
+    const targetOpacity = opacity ?? 1;
     if (reduceMotion) {
       scaleValue.value = scale;
       translateXValue.value = translateX;
       translateYValue.value = translateY;
+      opacityValue.value = targetOpacity;
       return;
     }
     scaleValue.value = withSpring(scale, spring);
     translateXValue.value = withSpring(translateX, spring);
     translateYValue.value = withSpring(translateY, spring);
+    if (opacity !== undefined) {
+      opacityValue.value = withTiming(targetOpacity, {
+        duration: MOTION_TIMINGS.modalFade.durationMs,
+        easing: Easing.out(Easing.cubic),
+      });
+    }
   }, [
     scale,
     translateX,
     translateY,
+    opacity,
     spring,
     reduceMotion,
     scaleValue,
     translateXValue,
     translateYValue,
+    opacityValue,
   ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacityValue.value,
     transform: [
       { translateX: translateXValue.value },
       { translateY: translateYValue.value },
@@ -138,7 +151,13 @@ function ReanimatedFade({
   onExited,
   fromOpacity = DEFAULT_FADE_FROM_OPACITY,
   fromScale = 1,
+  fromTranslateY = 0,
+  retriggerFromOpacity,
+  spring,
   durationMs = MOTION_TIMINGS.cardFade.durationMs,
+  exitDurationMs,
+  exitScale,
+  exitTranslateY,
   animateOnMount = false,
   reduceMotion = false,
   style,
@@ -148,6 +167,7 @@ function ReanimatedFade({
   const shouldStartHidden = !visible || (animateOnMount && !reduceMotion);
   const opacityValue = useSharedValue(shouldStartHidden ? fromOpacity : 1);
   const scaleValue = useSharedValue(shouldStartHidden ? fromScale : 1);
+  const translateYValue = useSharedValue(shouldStartHidden ? fromTranslateY : 0);
   const prevKeyRef = useRef(triggerKey);
   const prevVisibleRef = useRef(visible);
   const hasMountedRef = useRef(false);
@@ -162,27 +182,63 @@ function ReanimatedFade({
       duration: durationMs,
       easing: Easing.out(Easing.cubic),
     };
-    const exitDurationMs = Math.max(120, Math.round(durationMs * 0.65));
+    const resolvedExitDurationMs =
+      exitDurationMs ?? Math.max(120, Math.round(durationMs * 0.65));
     const exitConfig = {
-      duration: exitDurationMs,
-      easing: Easing.in(Easing.cubic),
+      duration: resolvedExitDurationMs,
+      easing: Easing.out(Easing.quad),
+    };
+    const targetExitScale = exitScale ?? fromScale;
+    const targetExitTranslateY = exitTranslateY ?? fromTranslateY;
+
+    const animateIn = (startOpacity: number, resetStart: boolean) => {
+      if (resetStart) {
+        opacityValue.value = startOpacity;
+      }
+      opacityValue.value = withTiming(1, enterConfig);
+
+      if (fromScale !== 1) {
+        if (resetStart) {
+          scaleValue.value = fromScale;
+        }
+        scaleValue.value = spring
+          ? withSpring(1, spring)
+          : withTiming(1, enterConfig);
+      } else {
+        scaleValue.value = 1;
+      }
+
+      if (fromTranslateY !== 0) {
+        if (resetStart) {
+          translateYValue.value = fromTranslateY;
+        }
+        translateYValue.value = spring
+          ? withSpring(0, spring)
+          : withTiming(0, enterConfig);
+      } else {
+        translateYValue.value = 0;
+      }
     };
 
     if (!visible) {
       prevVisibleRef.current = false;
       if (reduceMotion) {
         opacityValue.value = fromOpacity;
-        scaleValue.value = fromScale;
+        scaleValue.value = targetExitScale;
+        translateYValue.value = targetExitTranslateY;
         onExitedRef.current?.();
         return;
       }
       opacityValue.value = withTiming(fromOpacity, exitConfig);
-      if (fromScale !== 1) {
-        scaleValue.value = withTiming(fromScale, exitConfig);
+      if (targetExitScale !== 1) {
+        scaleValue.value = withTiming(targetExitScale, exitConfig);
+      }
+      if (targetExitTranslateY !== 0) {
+        translateYValue.value = withTiming(targetExitTranslateY, exitConfig);
       }
       const timer = setTimeout(() => {
         onExitedRef.current?.();
-      }, exitDurationMs);
+      }, resolvedExitDurationMs);
       return () => {
         clearTimeout(timer);
       };
@@ -192,10 +248,7 @@ function ReanimatedFade({
       hasMountedRef.current = true;
       prevVisibleRef.current = true;
       if (animateOnMount && !reduceMotion) {
-        opacityValue.value = withTiming(1, enterConfig);
-        if (fromScale !== 1) {
-          scaleValue.value = withTiming(1, enterConfig);
-        }
+        animateIn(fromOpacity, false);
       }
       return;
     }
@@ -209,38 +262,44 @@ function ReanimatedFade({
     if (reduceMotion) {
       opacityValue.value = 1;
       scaleValue.value = 1;
+      translateYValue.value = 0;
       return;
     }
 
-    opacityValue.value = fromOpacity;
-    opacityValue.value = withTiming(1, enterConfig);
-    if (fromScale !== 1) {
-      scaleValue.value = fromScale;
-      scaleValue.value = withTiming(1, enterConfig);
-    } else {
-      scaleValue.value = 1;
-    }
+    const startOpacity = becameVisible
+      ? fromOpacity
+      : (retriggerFromOpacity ?? fromOpacity);
+    animateIn(startOpacity, true);
   }, [
     triggerKey,
     visible,
     fromOpacity,
     fromScale,
+    fromTranslateY,
+    retriggerFromOpacity,
+    spring,
     durationMs,
+    exitDurationMs,
+    exitScale,
+    exitTranslateY,
     animateOnMount,
     reduceMotion,
     opacityValue,
     scaleValue,
+    translateYValue,
   ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacityValue.value,
-    transform: [{ scale: scaleValue.value }],
+    transform: [
+      { translateY: translateYValue.value },
+      { scale: scaleValue.value },
+    ],
   }));
 
   return (
     <Animated.View
       testID={testID}
-      needsOffscreenAlphaCompositing
       style={[style, animatedStyle]}
     >
       {children}

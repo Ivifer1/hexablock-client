@@ -20,6 +20,7 @@ export interface AnimatedScaleProps {
   readonly scale: number;
   readonly translateX?: number;
   readonly translateY?: number;
+  readonly opacity?: number;
   readonly initialScale?: number;
   readonly initialTranslateY?: number;
   readonly spring?: MotionSpringConfig;
@@ -45,7 +46,13 @@ export interface AnimatedFadeProps {
   readonly onExited?: () => void;
   readonly fromOpacity?: number;
   readonly fromScale?: number;
+  readonly fromTranslateY?: number;
+  readonly retriggerFromOpacity?: number;
+  readonly spring?: MotionSpringConfig;
   readonly durationMs?: number;
+  readonly exitDurationMs?: number;
+  readonly exitScale?: number;
+  readonly exitTranslateY?: number;
   readonly animateOnMount?: boolean;
   readonly reduceMotion?: boolean;
   readonly style?: StyleProp<ViewStyle>;

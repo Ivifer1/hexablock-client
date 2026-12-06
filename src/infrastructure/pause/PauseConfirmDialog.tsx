@@ -5,15 +5,14 @@ import {
   ICON_SIZE,
   RADIUS,
   SPACING,
-  TINT_RATIO,
   TYPOGRAPHY,
-  blendHex,
   type Theme,
 } from '../theme';
-import { AppButton } from '../ui';
-import { WarningTriangleIcon } from '../ui-icons/PauseIcons';
+import { AppButton, EmblemMedal } from '../ui';
+import { HomeMenuIcon, RestartIcon } from '../ui-icons/PauseIcons';
 
 export interface PauseConfirmDialogProps {
+  readonly kind?: 'RESTART' | 'EXIT';
   readonly title: string;
   readonly message: string;
   readonly cancelLabel: string;
@@ -25,9 +24,10 @@ export interface PauseConfirmDialogProps {
 }
 
 const DIALOG_MAX_WIDTH = 326;
-const BADGE_SIZE = 56;
+const EMBLEM_SIZE = 58;
 
 export function PauseConfirmDialog({
+  kind = 'EXIT',
   title,
   message,
   cancelLabel,
@@ -38,12 +38,22 @@ export function PauseConfirmDialog({
   onConfirm,
 }: PauseConfirmDialogProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const icon =
+    kind === 'RESTART' ? (
+      <RestartIcon color={theme.primaryFg} size={ICON_SIZE.lg} />
+    ) : (
+      <HomeMenuIcon color={theme.primaryFg} size={ICON_SIZE.lg} />
+    );
 
   return (
     <View testID="pause-confirm-dialog" style={styles.card}>
-      <View style={styles.iconBadge}>
-        <WarningTriangleIcon color={theme.warning} size={ICON_SIZE.lg + 4} />
-      </View>
+      <EmblemMedal
+        color={theme.primary}
+        size={EMBLEM_SIZE}
+        isDark={isDark}
+        icon={icon}
+        style={styles.emblem}
+      />
 
       <Text accessibilityRole="header" style={styles.title}>
         {title}
@@ -59,7 +69,7 @@ export function PauseConfirmDialog({
             onPress={onCancel}
             theme={theme}
             isDark={isDark}
-            variant="ghost"
+            variant="secondary"
             size="l"
             fullWidth
           />
@@ -71,7 +81,7 @@ export function PauseConfirmDialog({
             onPress={onConfirm}
             theme={theme}
             isDark={isDark}
-            variant="danger"
+            variant="primary"
             size="l"
             fullWidth
           />
@@ -94,15 +104,7 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       ...theme.shadowMedium,
     },
-    iconBadge: {
-      width: BADGE_SIZE,
-      height: BADGE_SIZE,
-      borderRadius: RADIUS.full,
-      backgroundColor: blendHex(theme.surface, theme.warning, TINT_RATIO.soft),
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.surface, theme.warning, TINT_RATIO.strong),
-      alignItems: 'center',
-      justifyContent: 'center',
+    emblem: {
       marginBottom: SPACING.s4,
     },
     title: {

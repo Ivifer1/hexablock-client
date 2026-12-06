@@ -979,7 +979,33 @@ export class CompositionRoot {
     readonly bestScore: number;
     readonly isNewBest: boolean;
     readonly moveCount: number;
+    readonly elapsedSeconds?: number;
   }): void {
+    const secondaryStats: {
+      readonly key: string;
+      readonly icon: 'GRID' | 'TIME';
+      readonly label: { readonly key: string };
+      readonly value: number;
+      readonly format: 'NUMBER' | 'DURATION_SHORT';
+    }[] = [
+      {
+        key: 'moves',
+        icon: 'GRID',
+        label: { key: 'common.moves' },
+        value: view.moveCount,
+        format: 'NUMBER',
+      },
+    ];
+    if (typeof view.elapsedSeconds === 'number') {
+      secondaryStats.push({
+        key: 'time',
+        icon: 'TIME',
+        label: { key: 'common.time' },
+        value: view.elapsedSeconds,
+        format: 'DURATION_SHORT',
+      });
+    }
+
     this.defeatPresenter.present({
       gameId: view.gameId,
       title: { key: 'defeat.title_lines' },
@@ -990,15 +1016,7 @@ export class CompositionRoot {
       totalGoals: null,
       bestScore: view.bestScore,
       isNewBest: view.isNewBest,
-      secondaryStats: [
-        {
-          key: 'moves',
-          icon: 'GRID',
-          label: { key: 'common.moves' },
-          value: view.moveCount,
-          format: 'NUMBER',
-        },
-      ],
+      secondaryStats,
       tone: 'NEUTRAL',
       availableActions: ['RETRY', 'GO_HOME'],
     });

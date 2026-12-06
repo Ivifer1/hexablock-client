@@ -3,23 +3,22 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
 import type { VictoryViewDTO } from '../../application/dtos';
 import {
+  BORDER_WIDTH,
   COMPONENT_SIZE,
   ICON_SIZE,
-  LETTER_SPACING,
   RADIUS,
   SPACING,
-  TINT_RATIO,
   TYPOGRAPHY,
-  blendHex,
   type Theme,
 } from '../theme';
-import {
-  SparkleBadgeIcon,
-  TrendUpIcon,
-  TrophyIcon,
-} from '../ui-icons/OutcomeIcons';
+import { EmblemMedal, type EmblemShapeStrategy } from '../ui';
+import { TrophyIcon } from '../ui-icons/OutcomeIcons';
 import { formatOutcomeNumber } from './formatters';
-import { ModeContextPill, OutcomeStatGrid } from './OutcomeShared';
+import {
+  ModeContextPill,
+  OutcomeScoreHeroBlock,
+  OutcomeStatGrid,
+} from './OutcomeShared';
 import {
   renderVictoryResultSummary,
   type VictoryResultRendererRegistry,
@@ -33,7 +32,10 @@ export interface VictoryHeroCardProps {
   readonly textCatalog: ITextCatalog;
   readonly locale: SupportedLocale;
   readonly resultRenderers?: VictoryResultRendererRegistry;
+  readonly emblemShapeStrategy?: EmblemShapeStrategy;
 }
+
+const EMBLEM_SIZE = 64;
 
 export function VictoryHeroCard({
   view,
@@ -43,14 +45,14 @@ export function VictoryHeroCard({
   textCatalog,
   locale,
   resultRenderers,
+  emblemShapeStrategy,
 }: VictoryHeroCardProps) {
-  const styles = useMemo(() => createStyles(theme, accentColor), [theme, accentColor]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const titleText = textCatalog.resolve(view.title, locale);
   const scoreLabel = textCatalog.resolve('common.score', locale);
   const scoreUnit = textCatalog.resolve(view.scoreUnit ?? { key: 'common.pts' }, locale);
   const formattedScore = formatOutcomeNumber(view.score, locale);
   const newBestLabel = textCatalog.resolve('common.new_best', locale);
-  const newTagLabel = textCatalog.resolve('common.new_tag', locale);
 
   const modeLabel = view.modeName ? textCatalog.resolve(view.modeName, locale) : null;
   const levelLabel =
@@ -84,23 +86,32 @@ export function VictoryHeroCard({
       : null;
 
   const secondaryStats = view.secondaryStats ?? [];
-  const showTopNewBestBanner = view.isNewBest && !newBestDeltaText;
+  const isLevelStars = view.result.kind === 'LEVEL_STARS';
+  const resultSummaryNode = renderVictoryResultSummary(
+    view.result,
+    {
+      theme,
+      isDark,
+      accentColor,
+      textCatalog,
+      locale,
+    },
+    resultRenderers,
+  );
 
   return (
     <View style={styles.wrapper}>
       <View testID="victory-top-header" style={styles.topHeader}>
-        {showTopNewBestBanner ? (
-          <View testID="victory-new-best-badge" style={styles.topNewBestPill}>
-            <SparkleBadgeIcon color={theme.primary} size={ICON_SIZE.xs} />
-            <Text style={styles.topNewBestText}>{newBestLabel}</Text>
-          </View>
-        ) : (
-          <View testID="victory-emblem" style={styles.emblemHalo}>
-            <View style={styles.emblemCircle}>
-              <TrophyIcon color={theme.primary} size={ICON_SIZE.lg} />
-            </View>
-          </View>
-        )}
+        {isLevelStars ? resultSummaryNode : null}
+
+        <EmblemMedal
+          testID="victory-emblem"
+          color={theme.primary}
+          size={EMBLEM_SIZE}
+          isDark={isDark}
+          shapeStrategy={emblemShapeStrategy}
+          icon={<TrophyIcon color={theme.primaryFg} size={ICON_SIZE.lg + 2} />}
+        />
 
         <Text testID="victory-title" accessibilityRole="header" style={styles.title}>
           {titleText}
@@ -111,57 +122,32 @@ export function VictoryHeroCard({
             testID="victory-mode-pill"
             modeLabel={modeLabel}
             levelLabel={levelLabel}
-            accentColor={accentColor}
             theme={theme}
           />
         ) : null}
       </View>
 
       <View testID="victory-hero-card" style={styles.card}>
-        {renderVictoryResultSummary(
-          view.result,
-          {
-            theme,
-            isDark,
-            accentColor,
-            textCatalog,
-            locale,
-          },
-          resultRenderers,
-        )}
+        <OutcomeScoreHeroBlock
+          label={scoreLabel}
+          formattedScore={formattedScore}
+          scoreUnit={scoreUnit}
+          isNewBest={view.isNewBest}
+          newBestLabel={newBestDeltaText ?? newBestLabel}
+          bestScoreText={bestScoreText}
+          theme={theme}
+          testIDPrefix="victory"
+        />
 
-        <View testID="victory-score-block" style={styles.scoreBlock}>
-          <Text style={styles.scoreLabel}>{scoreLabel}</Text>
-          <View style={styles.scoreRow}>
-            <Text testID="victory-score-value" style={styles.scoreValue}>
-              {formattedScore}
-            </Text>
-            <Text style={styles.scoreUnit}>{scoreUnit}</Text>
-          </View>
-        </View>
-
-        {newBestDeltaText ? (
-          <View testID="victory-new-best-badge" style={styles.deltaPill}>
-            <TrendUpIcon color={theme.primary} size={ICON_SIZE.xs} />
-            <Text style={styles.deltaText}>{newBestDeltaText}</Text>
-          </View>
-        ) : null}
-
-        {bestScoreText ? (
-          <View testID="victory-best-value" style={styles.bestPill}>
-            <TrophyIcon color={theme.primary} size={ICON_SIZE.sm} />
-            <Text style={styles.bestText}>{bestScoreText}</Text>
-            {view.isNewBest ? (
-              <View style={styles.newTagPill}>
-                <Text style={styles.newTagText}>{newTagLabel}</Text>
-              </View>
-            ) : null}
-          </View>
+        {!isLevelStars && resultSummaryNode ? (
+          <>
+            <View style={styles.divider} />
+            {resultSummaryNode}
+          </>
         ) : null}
 
         <OutcomeStatGrid
           stats={secondaryStats}
-          accentColor={theme.primary}
           theme={theme}
           textCatalog={textCatalog}
           locale={locale}
@@ -172,7 +158,7 @@ export function VictoryHeroCard({
   );
 }
 
-function createStyles(theme: Theme, accentColor: string) {
+function createStyles(theme: Theme) {
   return StyleSheet.create({
     wrapper: {
       width: '100%',
@@ -183,44 +169,10 @@ function createStyles(theme: Theme, accentColor: string) {
       alignItems: 'center',
       gap: SPACING.s2,
     },
-    emblemHalo: {
-      width: COMPONENT_SIZE.emblemHalo,
-      height: COMPONENT_SIZE.emblemHalo,
-      borderRadius: RADIUS.full,
-      backgroundColor: blendHex(theme.bg, theme.borderDefault, TINT_RATIO.strong),
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    emblemCircle: {
-      width: COMPONENT_SIZE.emblemBadge,
-      height: COMPONENT_SIZE.emblemBadge,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...theme.shadowMedium,
-    },
-    topNewBestPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.s2,
-      backgroundColor: blendHex(theme.surfaceSubdued, theme.primary, TINT_RATIO.soft),
-      borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-    },
-    topNewBestText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '700',
-      color: theme.textPrimary,
-      textTransform: 'uppercase',
-      letterSpacing: LETTER_SPACING.wide,
-    },
     title: {
       fontSize: TYPOGRAPHY.title1.fontSize,
       lineHeight: TYPOGRAPHY.title1.lineHeight,
-      fontWeight: TYPOGRAPHY.title1.fontWeight,
+      fontWeight: '800',
       color: theme.textPrimary,
       textAlign: 'center',
     },
@@ -228,83 +180,18 @@ function createStyles(theme: Theme, accentColor: string) {
       width: '100%',
       backgroundColor: theme.surface,
       borderRadius: RADIUS.xl,
+      borderWidth: BORDER_WIDTH.thin,
+      borderColor: theme.borderDefault,
       paddingHorizontal: SPACING.s4,
       paddingVertical: SPACING.s4,
       alignItems: 'center',
       gap: SPACING.s3,
       ...theme.shadowMedium,
     },
-    scoreBlock: {
-      alignItems: 'center',
-      gap: SPACING.s1,
-    },
-    scoreLabel: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '600',
-      color: theme.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: LETTER_SPACING.wide,
-    },
-    scoreRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: SPACING.s1,
-    },
-    scoreValue: {
-      fontSize: TYPOGRAPHY.scoreHero.fontSize,
-      lineHeight: TYPOGRAPHY.scoreHero.lineHeight,
-      fontWeight: TYPOGRAPHY.scoreHero.fontWeight,
-      color: theme.textPrimary,
-    },
-    scoreUnit: {
-      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
-      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
-      fontWeight: '700',
-      color: theme.textSecondary,
-    },
-    deltaPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.s2,
-      backgroundColor: theme.surfaceSubdued,
-      borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-    },
-    deltaText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '700',
-      color: theme.primary,
-    },
-    bestPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.s2,
-      backgroundColor: theme.surfaceSubdued,
-      borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-    },
-    bestText: {
-      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
-      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
-      fontWeight: '600',
-      color: theme.textPrimary,
-    },
-    newTagPill: {
-      backgroundColor: blendHex(theme.surfaceSubdued, accentColor, TINT_RATIO.soft),
-      borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.s2,
-      paddingVertical: SPACING.s1,
-    },
-    newTagText: {
-      fontSize: TYPOGRAPHY.overline.fontSize,
-      lineHeight: TYPOGRAPHY.overline.lineHeight,
-      fontWeight: TYPOGRAPHY.overline.fontWeight,
-      color: theme.textPrimary,
-      letterSpacing: LETTER_SPACING.overline,
+    divider: {
+      width: '100%',
+      height: COMPONENT_SIZE.dividerHeight,
+      backgroundColor: theme.borderDefault,
     },
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Appearance } from 'react-native';
 import type {
   IAuthNavigationPort,
@@ -285,6 +285,7 @@ const BOOT_SPLASH_MS = 900;
 export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('HOME');
+  const linesElapsedSecondsRef = useRef(0);
   const [tempMatch, setTempMatch] = useState<TempMatchContext | null>(null);
   const [homeView, setHomeView] = useState<HomeViewDTO | null>(
     () => compositionRoot.homeOutput.current ?? null,
@@ -446,7 +447,10 @@ export default function App() {
       setGamePlayView(nextView);
       if (nextView.isGameOver) {
         navigationHandlers.defeatOrigin = 'GAME';
-        compositionRoot.presentGameDefeat(nextView);
+        compositionRoot.presentGameDefeat({
+          ...nextView,
+          elapsedSeconds: linesElapsedSecondsRef.current,
+        });
         setActiveScreen('DEFEAT');
       }
     });
@@ -608,6 +612,9 @@ export default function App() {
             onPause={() => {
               navigationHandlers.pauseOrigin = 'GAME';
               compositionRoot.pauseController.open(gamePlayView.gameId, null);
+            }}
+            onElapsedSecondsChange={(seconds) => {
+              linesElapsedSecondsRef.current = seconds;
             }}
           />
           <PauseOverlay

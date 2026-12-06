@@ -26,6 +26,12 @@ const mockCreateElement = createElement;
 
 jest.mock('react-native-svg', () => ({
   __esModule: true,
+  default: ({ children, testID }: { readonly children?: unknown; readonly testID?: string }) =>
+    mockCreateElement(mockRNView, { testID: testID ?? 'svg' }, children as never),
+  Circle: () => mockCreateElement(mockRNView, { testID: 'svg-circle' }),
+  Path: () => mockCreateElement(mockRNView, { testID: 'svg-path' }),
+  Polygon: () => mockCreateElement(mockRNView, { testID: 'svg-polygon' }),
+  Rect: () => mockCreateElement(mockRNView, { testID: 'svg-rect' }),
   SvgXml: ({ xml, testID }: { readonly xml: string; readonly testID?: string }) =>
     mockCreateElement(mockRNView, {
       testID: testID ?? 'svg-xml',
