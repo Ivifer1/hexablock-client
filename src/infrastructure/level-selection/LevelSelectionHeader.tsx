@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme, withAlpha } from '../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { HEADER_ACTION_ICON_SIZE, HeaderIconButton } from '../ui';
 import { BackArrowIcon } from '../ui-icons/SettingsIcons';
 
 export interface LevelSelectionHeaderProps {
@@ -17,29 +18,23 @@ export function LevelSelectionHeader({
   title,
   subtitle,
   backLabel,
-  accentColor,
+  accentColor: _accentColor,
   theme,
-  isDark,
+  isDark: _isDark,
   onBack,
 }: LevelSelectionHeaderProps) {
-  const styles = useMemo(
-    () => createStyles(theme, accentColor, isDark),
-    [theme, accentColor, isDark],
-  );
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.header}>
       <View style={styles.leftGroup}>
-        <Pressable
+        <HeaderIconButton
           testID="level-selection-back-button"
-          accessibilityRole="button"
           accessibilityLabel={backLabel}
           onPress={onBack}
-          hitSlop={8}
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
         >
-          <BackArrowIcon color={theme.textPrimary} size={22} />
-        </Pressable>
+          <BackArrowIcon color={theme.textPrimary} size={HEADER_ACTION_ICON_SIZE} />
+        </HeaderIconButton>
 
         <View style={styles.titleGroup}>
           <Text
@@ -49,18 +44,16 @@ export function LevelSelectionHeader({
           >
             {title}
           </Text>
-          <View style={styles.subtitlePill}>
-            <Text numberOfLines={1} style={styles.subtitleText}>
-              {subtitle}
-            </Text>
-          </View>
+          <Text numberOfLines={1} style={styles.subtitleText}>
+            {subtitle}
+          </Text>
         </View>
       </View>
     </View>
   );
 }
 
-function createStyles(theme: Theme, accentColor: string, isDark: boolean) {
+function createStyles(theme: Theme) {
   return StyleSheet.create({
     header: {
       width: '100%',
@@ -78,21 +71,6 @@ function createStyles(theme: Theme, accentColor: string, isDark: boolean) {
       alignItems: 'center',
       gap: SPACING.s3,
     },
-    backButton: {
-      width: SPACING.touchTargetMin,
-      height: SPACING.touchTargetMin,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...theme.shadowLow,
-    },
-    backButtonPressed: {
-      opacity: 0.85,
-      transform: [{ scale: 0.96 }],
-    },
     titleGroup: {
       flex: 1,
       minWidth: 0,
@@ -108,19 +86,11 @@ function createStyles(theme: Theme, accentColor: string, isDark: boolean) {
       letterSpacing: -0.3,
       flexShrink: 1,
     },
-    subtitlePill: {
-      paddingHorizontal: SPACING.s2,
-      paddingVertical: 2,
-      borderRadius: RADIUS.full,
-      backgroundColor: withAlpha(accentColor, isDark ? '2B' : '1A'),
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: withAlpha(accentColor, isDark ? '55' : '38'),
-    },
     subtitleText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '700',
-      color: accentColor,
+      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
     },
   });
 }

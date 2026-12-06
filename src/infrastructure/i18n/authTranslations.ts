@@ -57,6 +57,10 @@ export const AUTH_TEXT_CATALOG: Readonly<
     es: 'Jugar sin cuenta',
     en: 'Play without an account',
   },
+  'auth.or': {
+    es: 'o',
+    en: 'or',
+  },
   'login.error_credentials': {
     es: 'Usuario o contraseña incorrectos',
     en: 'Incorrect username or password',

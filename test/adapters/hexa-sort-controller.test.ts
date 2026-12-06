@@ -71,7 +71,8 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
 
     expect(output.current).toBeDefined();
     expect(output.current?.levelNumber).toBe(1);
-    expect(output.current?.goalTarget).toBe(3);
+    expect(output.current?.goalTarget).toBe(4);
+    expect(output.current?.clearThreshold).toBe(10);
     expect(output.current?.cells).toHaveLength(19);
     expect(output.current?.nextStack.height).toBeGreaterThanOrEqual(3);
     expect(output.current?.canUndo).toBe(false);
@@ -118,6 +119,24 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.UNDO);
   });
 
+  it('should_publish_level_specific_clear_threshold_and_holes_in_sort_view_dto', () => {
+    const output = new RecordingSortOutput();
+    const sfx = new RecordingSfxPlayer();
+    const controller = new HexaSortGameController({
+      output,
+      catalog: createRegistry(),
+      sfxPlayer: sfx,
+      onExitHome: jest.fn(),
+    });
+
+    controller.startLevel(10);
+
+    expect(output.current).toBeDefined();
+    expect(output.current?.levelNumber).toBe(10);
+    expect(output.current?.clearThreshold).toBe(15);
+    expect(output.current?.cells.length).toBeLessThan(19);
+  });
+
   it('should_map_sort_domain_events_to_sound_effects_via_SortEventSoundPolicy', () => {
     const policy = new SortEventSoundPolicy();
 
@@ -134,5 +153,38 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
         payload: { cascadeDepth: 3 },
       }),
     ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+
+    const tieredPolicy = new SortEventSoundPolicy({
+      transferSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: 'game.combo.super',
+      megaComboSoundId: 'game.combo.mega',
+      clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+    });
+
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 1 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.PIECE_ROTATE]);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 2 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 3 },
+      }),
+    ).toEqual(['game.combo.super']);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 4 },
+      }),
+    ).toEqual(['game.combo.mega']);
   });
 });

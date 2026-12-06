@@ -141,6 +141,7 @@ export class HexaMergeVariantFactory
       highestTile,
       unlockedMilestones: Object.freeze([]),
       lastTurnMergeScore: 0,
+      mergeChainCount: 0,
       lastMovements: Object.freeze([]),
       lastMergedKeys: Object.freeze([]),
       lastSpawnedKey: null,

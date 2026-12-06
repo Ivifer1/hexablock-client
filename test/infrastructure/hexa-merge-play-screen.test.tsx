@@ -109,6 +109,7 @@ describe('HexaMergePlayScreen (FR-019..FR-024, P-14)', () => {
     // Given (Arrange)
     const slidDirections: HexDirection[] = [];
     let undoCalls = 0;
+    let backCalls = 0;
     let pauseCalls = 0;
     const controller: IMergeGamePlayController = {
       start: async () => undefined,
@@ -133,6 +134,9 @@ describe('HexaMergePlayScreen (FR-019..FR-024, P-14)', () => {
         textCatalog={textCatalog}
         themeController={themeController}
         locale="es"
+        onBack={() => {
+          backCalls += 1;
+        }}
         onPause={() => {
           pauseCalls += 1;
         }}
@@ -159,10 +163,12 @@ describe('HexaMergePlayScreen (FR-019..FR-024, P-14)', () => {
     expect(screen.getByTestId('merge-undo-button')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('merge-undo-button'));
+    await fireEvent.press(screen.getByTestId('merge-back-button'));
     await fireEvent.press(screen.getByTestId('game-pause-button'));
 
     expect(slidDirections).toEqual([HexDirection.EAST, HexDirection.NORTHWEST]);
     expect(undoCalls).toBe(1);
+    expect(backCalls).toBe(1);
     expect(pauseCalls).toBe(1);
   });
 

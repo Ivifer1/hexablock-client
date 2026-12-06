@@ -8,6 +8,7 @@ import type {
   NumericTileVisualDTO,
 } from '../../application/dtos';
 import {
+  STANDARD_HEX_CORNER_RADIUS_RATIO,
   boardPointToScreenPoint,
   buildRoundedPolygonPath,
   computeBoardViewport,
@@ -19,7 +20,7 @@ export const MERGE_SLIDE_DURATION_MS = 110;
 export const MERGE_POP_DELAY_MS = 85;
 export const MERGE_TURN_ANIMATION_TOTAL_MS = 220;
 
-const CORNER_RADIUS_RATIO = 0.12;
+const CORNER_RADIUS_RATIO = STANDARD_HEX_CORNER_RADIUS_RATIO;
 const HEX_STROKE_WIDTH = 1.5;
 
 function computeTileFontSize(radius: number, label: string): number {

@@ -83,6 +83,14 @@ export function HexModeSelector({
           isDark={isDark}
           onPrevMode={() => handleStepMode(-1)}
           onNextMode={() => handleStepMode(1)}
+          onPressPreview={
+            selectedMode
+              ? () => {
+                  sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
+                  onSelectMode(selectedMode);
+                }
+              : undefined
+          }
         />
       </View>
 

@@ -311,13 +311,20 @@ export function AuthScreen({
 
       {view.showGuestAction ? (
         <View style={styles.guestSection}>
+          <View style={styles.orDivider}>
+            <View style={styles.orDividerLine} />
+            <Text style={styles.orDividerText}>
+              {textCatalog.resolve('auth.or', locale)}
+            </Text>
+            <View style={styles.orDividerLine} />
+          </View>
           <AppButton
             testID="auth-guest-button"
             label={textCatalog.resolve(view.guestLabel, locale)}
             onPress={() => actionController.continueAsGuest()}
             theme={theme}
             isDark={isDark}
-            variant="outline"
+            variant="ghost"
             size="m"
             shape="pill"
             fullWidth
@@ -357,7 +364,25 @@ function createStyles(theme: Theme) {
       paddingTop: SPACING.s1,
     },
     guestSection: {
-      paddingTop: SPACING.s1,
+      paddingTop: SPACING.s2,
+      gap: SPACING.s2,
+    },
+    orDivider: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s3,
+      paddingHorizontal: SPACING.s2,
+    },
+    orDividerLine: {
+      flex: 1,
+      height: BORDER_WIDTH.thin,
+      backgroundColor: theme.borderDefault,
+    },
+    orDividerText: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
     },
     mockToggle: {
       position: 'absolute',

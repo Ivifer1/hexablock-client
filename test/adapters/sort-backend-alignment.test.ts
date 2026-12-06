@@ -93,6 +93,36 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
     expect(mapped?.boardCells?.[0]).toEqual({ q: 0, r: 0 });
   });
 
+  it('should_apply_local_difficulty_holes_and_threshold_when_remote_sort_level_uses_standard_board', () => {
+    const fullRadius2Cells: [number, number][] = [];
+    for (let q = -2; q <= 2; q += 1) {
+      for (let r = -2; r <= 2; r += 1) {
+        if (Math.abs(q + r) <= 2) {
+          fullRadius2Cells.push([q, r]);
+        }
+      }
+    }
+
+    const mapped = mapRemoteSortLevel({
+      ...REMOTE_SORT_LEVEL_1,
+      id: 'sort-006',
+      order: 6,
+      board: {
+        topology: 'hex-axial',
+        cells: fullRadius2Cells,
+      },
+    });
+
+    expect(mapped).not.toBeNull();
+    expect(mapped?.clearThreshold).toBe(12);
+    expect(mapped?.shapeModifiers).toHaveLength(1);
+
+    const factory = new HexaSortVariantFactory({ level: mapped! });
+    const shape = factory.createBoardShape();
+    // Level 6 carves 3 holes out of the 19-cell radius-2 grid -> 16 cells.
+    expect(shape.allCoords()).toHaveLength(16);
+  });
+
   it('should_build_custom_shape_board_when_sort_level_provides_board_cells', () => {
     const level: HexaSortLevelConfig = {
       levelNumber: 1,
@@ -139,7 +169,7 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
     const total = await source.getTotalLevels();
 
     expect(level.levelNumber).toBe(1);
-    expect(level.clearedStacks).toBe(3);
+    expect(level.clearedStacks).toBe(4);
     expect(total).toBe(10);
   });
 

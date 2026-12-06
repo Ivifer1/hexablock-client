@@ -185,4 +185,24 @@ describe('Pause presentation (Screen 08 · Pausa / SUI-09, SUI-10, SUI-08)', () 
     expect(view?.accentColor).toBe(fifthVariant.accentColor);
     expect(view?.levelLabel).toEqual({ key: 'common.level_n', parameters: { n: 7 } });
   });
+
+  it('should_open_directly_into_exit_confirmation_and_resume_when_cancelled', () => {
+    // Given (Arrange)
+    const api = new PauseTestAPI().build();
+
+    // When (Act) — opened directly via in-game back button
+    api.whenExitConfirmationIsOpened('lines');
+
+    // Then (Assert)
+    expect(api.currentView()?.isOpen).toBe(true);
+    expect(api.currentView()?.confirmation?.kind).toBe('EXIT');
+
+    // When (Act) — cancelling closes the overlay and resumes directly
+    api.whenPendingActionIsCanceled();
+
+    // Then (Assert)
+    expect(api.currentView()?.isOpen).toBe(false);
+    expect(api.currentView()?.confirmation).toBeNull();
+    expect(api.navigationEvents()).toEqual([{ kind: 'RESUME' }]);
+  });
 });

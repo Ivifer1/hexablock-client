@@ -22,14 +22,12 @@ import {
   LETTER_SPACING,
   RADIUS,
   SPACING,
-  TINT_RATIO,
   TYPOGRAPHY,
-  blendHex,
   resolveAccentColor,
   useTheme,
   type Theme,
 } from './theme';
-import { AppButton, MenuScreenShell } from './ui';
+import { AppButton, HEADER_ACTION_ICON_SIZE, HeaderIconButton, MenuScreenShell } from './ui';
 import { BackArrowIcon } from './ui-icons/SettingsIcons';
 import { FlagFinishIcon, TrophyIcon } from './ui-icons/OutcomeIcons';
 import { PauseBarsIcon } from './ui-icons/PauseIcons';
@@ -134,28 +132,34 @@ export function TemporaryMatchScreen({
       bodyPaddingBottom={layout.bottomSafeInset + SPACING.s6}
       header={
         <View style={styles.header}>
-          <AppButton
+          <HeaderIconButton
             testID="temp-match-back-button"
-            label={backLabel}
+            accessibilityLabel={backLabel}
             onPress={onBack}
-            theme={theme}
-            isDark={isDark}
-            variant="ghost"
-            size="m"
-            leftIcon={({ color, size }) => <BackArrowIcon color={color} size={size} />}
-          />
+          >
+            <BackArrowIcon color={theme.textPrimary} size={HEADER_ACTION_ICON_SIZE} />
+          </HeaderIconButton>
+
+          <Text
+            testID="temp-match-game-title"
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={styles.headerTitle}
+          >
+            {gameTitle}
+          </Text>
+
           {onPause ? (
-            <AppButton
+            <HeaderIconButton
               testID="temp-match-pause-button"
-              label={pauseLabel}
+              accessibilityLabel={pauseLabel}
               onPress={onPause}
-              theme={theme}
-              isDark={isDark}
-              variant="secondary"
-              size="m"
-              leftIcon={({ color, size }) => <PauseBarsIcon color={color} size={size} />}
-            />
-          ) : null}
+            >
+              <PauseBarsIcon color={theme.textPrimary} size={HEADER_ACTION_ICON_SIZE} />
+            </HeaderIconButton>
+          ) : (
+            <View style={styles.headerSpacer} />
+          )}
         </View>
       }
     >
@@ -163,10 +167,6 @@ export function TemporaryMatchScreen({
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badgeLabel}</Text>
         </View>
-
-        <Text testID="temp-match-game-title" accessibilityRole="header" style={styles.title}>
-          {gameTitle}
-        </Text>
 
         {levelLabel ? (
           <Text testID="temp-match-level-label" style={styles.levelLabel}>
@@ -225,9 +225,27 @@ export function TemporaryMatchScreen({
 function createStyles(theme: Theme, accentColor: string) {
   return StyleSheet.create({
     header: {
+      width: '100%',
+      maxWidth: 480,
+      alignSelf: 'center',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: SPACING.s3,
+    },
+    headerSpacer: {
+      width: SPACING.touchTargetMin,
+      height: SPACING.touchTargetMin,
+    },
+    headerTitle: {
+      flex: 1,
+      minWidth: 0,
+      textAlign: 'center',
+      fontSize: TYPOGRAPHY.title2.fontSize,
+      lineHeight: 24,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      letterSpacing: -0.3,
     },
     card: {
       width: '100%',
@@ -242,26 +260,15 @@ function createStyles(theme: Theme, accentColor: string) {
       ...theme.shadowMedium,
     },
     badge: {
-      backgroundColor: blendHex(theme.surface, accentColor, TINT_RATIO.soft),
-      borderRadius: RADIUS.full,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.surface, accentColor, TINT_RATIO.strong),
-      paddingHorizontal: SPACING.s3,
-      paddingVertical: SPACING.s1,
+      paddingHorizontal: SPACING.s2,
     },
     badgeText: {
       fontSize: TYPOGRAPHY.caption.fontSize,
       lineHeight: TYPOGRAPHY.caption.lineHeight,
       fontWeight: '700',
-      color: accentColor,
+      color: theme.textSecondary,
       letterSpacing: LETTER_SPACING.overline,
-    },
-    title: {
-      fontSize: TYPOGRAPHY.title1.fontSize,
-      lineHeight: TYPOGRAPHY.title1.lineHeight,
-      fontWeight: TYPOGRAPHY.title1.fontWeight,
-      color: theme.textPrimary,
-      textAlign: 'center',
+      textTransform: 'uppercase',
     },
     levelLabel: {
       fontSize: TYPOGRAPHY.subtitle.fontSize,

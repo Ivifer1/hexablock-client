@@ -188,7 +188,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     // Assert
     await waitFor(() => {
       expect(getByText('…')).toBeTruthy();
-      expect(getByText('Jugar ahora')).toBeTruthy();
+      expect(getByText('Jugar')).toBeTruthy();
       expect(getByLabelText('Jugar Hexa Lines')).toBeTruthy();
     });
   });
@@ -321,11 +321,11 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
   it('should_render_points_play_settings_and_block_unavailable_points_when_menu_is_used', async () => {
     // Arrange
-    const { getByLabelText, navigated } = await renderHome({ isPointsAvailable: false });
+    const { getByLabelText, getByTestId, navigated } = await renderHome({ isPointsAvailable: false });
 
     // Act
     await fireEvent.press(getByLabelText('Puntos'));
-    await fireEvent.press(getByLabelText('Jugar'));
+    await fireEvent.press(getByTestId('home-play-button'));
     await fireEvent.press(getByLabelText('Ajustes'));
 
     // Assert
@@ -343,7 +343,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     const { getByLabelText, getByText, rerenderLatest } = await renderHome({ locale: 'es' });
     expect(getByText('Cuatro juegos. Una aventura mental.')).toBeTruthy();
     expect(getByText('Partida directa')).toBeTruthy();
-    expect(getByText('Jugar ahora')).toBeTruthy();
+    expect(getByText('Jugar')).toBeTruthy();
 
     // Act
     await rerenderLatest('en');
@@ -352,7 +352,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     await waitFor(() => {
       expect(getByText('Four games. One mental adventure.')).toBeTruthy();
       expect(getByText('Direct play')).toBeTruthy();
-      expect(getByText('Play now')).toBeTruthy();
+      expect(getByText('Play')).toBeTruthy();
       expect(getByLabelText('Play Hexa Lines')).toBeTruthy();
       expect(getByText('Sign in')).toBeTruthy();
       expect(getByText('Settings')).toBeTruthy();
@@ -405,5 +405,18 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     // Assert
     expect(Number(buttonStyle.minHeight)).toBeLessThan(BUTTON_SIZES.m.minHeight);
     expect(Number(labelStyle.fontSize)).toBeLessThan(BUTTON_SIZES.m.fontSize);
+  });
+
+  it('should_enter_selected_mode_when_center_preview_is_pressed', async () => {
+    // Arrange
+    const { getByTestId, navigated } = await renderHome();
+
+    // Act
+    await fireEvent.press(getByTestId('home-preview-button'));
+
+    // Assert
+    await waitFor(() => {
+      expect(navigated).toEqual(['DIRECT']);
+    });
   });
 });

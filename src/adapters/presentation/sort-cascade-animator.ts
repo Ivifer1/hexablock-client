@@ -30,6 +30,7 @@ export interface PlayCascadeAnimationParams {
   readonly stepDelayMs: number;
   readonly isCancelled: () => boolean;
   readonly onFrame: (frame: CascadeAnimationFrame) => void;
+  readonly onEvent?: (event: GameEvent) => void;
 }
 
 interface AnimationState {
@@ -298,8 +299,10 @@ export async function playSortCascadeAnimation(
   for (const event of params.events) {
     if (params.isCancelled()) return;
     if (event.type === SORT_EVENT_TYPES.CASCADE_TRANSFER) {
+      params.onEvent?.(event);
       await animateTransferEvent(event, anim, params);
     } else if (event.type === SORT_EVENT_TYPES.STACK_CLEARED) {
+      params.onEvent?.(event);
       await animateClearEvent(event, anim, params);
     }
   }

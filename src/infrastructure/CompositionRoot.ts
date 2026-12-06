@@ -1,3 +1,4 @@
+import backendConfig from './config/backend.json';
 import { StaticAssetResolver } from '../adapters/assets';
 import {
   AudioCatalog,
@@ -426,7 +427,7 @@ export class CompositionRoot {
     const resolvedApiBaseUrl = (
       options.apiBaseUrl ??
       process.env.EXPO_PUBLIC_API_URL ??
-      ''
+      backendConfig.apiBaseUrl
     ).trim();
     const httpClient =
       resolvedApiBaseUrl.length > 0
@@ -488,12 +489,25 @@ export class CompositionRoot {
     const defaultLinesSoundPolicy = new GameEventSoundMapPolicy({
       [LINES_EVENT_TYPES.TRAY_REFILLED]: STANDARD_SOUND_EFFECTS.TRAY_REFILL,
     });
-    const mergeSoundPolicy = new MergeEventSoundPolicy();
+    const mergeSoundPolicy = new MergeEventSoundPolicy({
+      singleMergeSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: UI_SOUND_EFFECTS.COMBO_SUPER,
+      megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
+      milestoneSoundId: STANDARD_SOUND_EFFECTS.VICTORY,
+    });
+    const sortSoundPolicy = new SortEventSoundPolicy({
+      transferSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: UI_SOUND_EFFECTS.COMBO_SUPER,
+      megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
+      clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+    });
     const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
       tieredLinesClearSoundPolicy,
       defaultLinesSoundPolicy,
       mergeSoundPolicy,
-      new SortEventSoundPolicy(),
+      sortSoundPolicy,
       ...(options.gameEventSoundPolicies ?? []),
     ]);
     this.gameAudioListener = new GameAudioEventListener({

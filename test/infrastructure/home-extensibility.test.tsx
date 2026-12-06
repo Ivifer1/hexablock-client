@@ -124,4 +124,59 @@ describe('Home extensibility (progress formatters and BottomNavBar)', () => {
     });
     expect(pressed).toEqual(['POINTS']);
   });
+
+  it('should_keep_fixed_dock_height_when_prominent_item_is_selected_or_idle', async () => {
+    // Arrange
+    const items: readonly BottomNavItem<'POINTS' | 'PLAY' | 'SETTINGS'>[] = [
+      {
+        key: 'POINTS',
+        label: 'Puntos',
+        onPress: jest.fn(),
+        renderIcon: () => <View />,
+      },
+      {
+        key: 'PLAY',
+        label: 'Jugar',
+        prominent: true,
+        onPress: jest.fn(),
+        renderIcon: ({ selected }) => (
+          <View style={{ width: selected ? 66 : 49, height: selected ? 72 : 53 }} />
+        ),
+      },
+      {
+        key: 'SETTINGS',
+        label: 'Ajustes',
+        onPress: jest.fn(),
+        renderIcon: () => <View />,
+      },
+    ];
+
+    // Act
+    const activeRender = await render(
+      <BottomNavBar
+        items={items}
+        selectedKey="PLAY"
+        height={72}
+        bottomSafeInset={16}
+        iconSize={24}
+        theme={LIGHT_THEME}
+      />,
+    );
+    const idleRender = await render(
+      <BottomNavBar
+        items={items}
+        selectedKey="POINTS"
+        height={72}
+        bottomSafeInset={16}
+        iconSize={24}
+        theme={LIGHT_THEME}
+      />,
+    );
+
+    // Assert
+    const activeStyle = activeRender.getByTestId('bottom-nav-dock').props.style;
+    const idleStyle = idleRender.getByTestId('bottom-nav-dock').props.style;
+    expect(activeStyle).toEqual(expect.arrayContaining([expect.objectContaining({ height: 64 })]));
+    expect(idleStyle).toEqual(expect.arrayContaining([expect.objectContaining({ height: 64 })]));
+  });
 });

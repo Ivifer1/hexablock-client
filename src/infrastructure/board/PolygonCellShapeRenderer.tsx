@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 import { Circle, Path, Polygon } from 'react-native-svg';
 import { BORDER_WIDTH, TINT_RATIO, blendHex } from '../theme';
-import { buildRoundedPolygonPath, formatPolygonPoints } from './BoardViewportMath';
+import {
+  STANDARD_HEX_CORNER_RADIUS_RATIO,
+  buildRoundedPolygonPath,
+  formatPolygonPoints,
+} from './BoardViewportMath';
 import type { CellShapeRenderContext, ICellShapeRenderer } from './ICellShapeRenderer';
 
 export interface CellSurfaceStyle {
@@ -34,7 +38,7 @@ export interface PolygonCellShapeRendererOptions {
   readonly highlightStyleOverrides?: Readonly<Record<string, CellSurfaceStyleResolver>>;
 }
 
-const DEFAULT_CORNER_RADIUS_RATIO = 0.12;
+const DEFAULT_CORNER_RADIUS_RATIO = STANDARD_HEX_CORNER_RADIUS_RATIO;
 const DEFAULT_EMPTY_DOT_RADIUS_RATIO = 0.1;
 const EMPTY_DOT_OPACITY = 0.65;
 const HEX_FLAT_STROKE_WIDTH = 1.5;
@@ -136,7 +140,7 @@ export class PolygonCellShapeRenderer implements ICellShapeRenderer {
 
   public constructor(options: PolygonCellShapeRendererOptions = {}) {
     this.cornerRadiusRatio = options.cornerRadiusRatio ?? DEFAULT_CORNER_RADIUS_RATIO;
-    this.showEmptyCenterDot = options.showEmptyCenterDot ?? true;
+    this.showEmptyCenterDot = options.showEmptyCenterDot ?? false;
     this.emptyDotRadiusRatio = options.emptyDotRadiusRatio ?? DEFAULT_EMPTY_DOT_RADIUS_RATIO;
     this.cellStyleResolver = options.cellStyleResolver;
     this.stateStyles = {

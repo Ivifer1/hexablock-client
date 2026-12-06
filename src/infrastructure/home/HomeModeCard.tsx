@@ -65,7 +65,6 @@ export function HomeModeCard({
           styles.modePill,
           {
             minHeight: layout.modePillMinHeight,
-            borderColor: theme.borderDefault,
           },
         ]}
       >
@@ -168,12 +167,8 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.s2,
-      paddingHorizontal: SPACING.s5,
-      paddingVertical: SPACING.s1 + 2,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      ...theme.shadowLow,
+      paddingHorizontal: SPACING.s2,
+      paddingVertical: SPACING.s1,
     },
     modePillText: {
       color: theme.textPrimary,

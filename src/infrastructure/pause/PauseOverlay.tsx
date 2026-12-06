@@ -14,14 +14,16 @@ import {
   ICON_SIZE,
   RADIUS,
   SPACING,
-  TINT_RATIO,
   TYPOGRAPHY,
-  blendHex,
-  resolveAccentColor,
   useTheme,
   type Theme,
 } from '../theme';
-import { AppButton, type AppButtonVariantStrategy } from '../ui';
+import {
+  AppButton,
+  HEADER_ACTION_ICON_SIZE,
+  HeaderIconButton,
+  type AppButtonVariantStrategy,
+} from '../ui';
 import {
   PauseBarsIcon,
   PauseSettingsGearIcon,
@@ -81,11 +83,7 @@ export function PauseOverlay({
   }
 
   const activeView = isOpen ? view : cachedView;
-  const resolvedAccent = resolveAccentColor(activeView?.accentColor, theme);
-  const styles = useMemo(
-    () => createStyles(theme, resolvedAccent),
-    [theme, resolvedAccent],
-  );
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   if (!isRendered || !activeView) {
     return null;
@@ -161,6 +159,21 @@ export function PauseOverlay({
               />
             ) : (
               <View testID="pause-overlay-card" style={styles.card}>
+                {activeView.canOpenSettings ? (
+                  <View style={styles.settingsCorner}>
+                    <HeaderIconButton
+                      testID="pause-settings-button"
+                      accessibilityLabel={settingsLabel}
+                      onPress={() => controller.openSettings()}
+                    >
+                      <PauseSettingsGearIcon
+                        color={theme.textPrimary}
+                        size={HEADER_ACTION_ICON_SIZE}
+                      />
+                    </HeaderIconButton>
+                  </View>
+                ) : null}
+
                 <View style={styles.iconBadge}>
                   <PauseBarsIcon color={theme.primary} size={ICON_SIZE.lg + 4} />
                 </View>
@@ -169,9 +182,9 @@ export function PauseOverlay({
                   {titleText}
                 </Text>
 
-                <View testID="pause-context-pill" style={styles.contextPill}>
-                  <Text style={styles.contextText}>{contextText}</Text>
-                </View>
+                <Text testID="pause-context-pill" style={styles.contextText}>
+                  {contextText}
+                </Text>
 
                 {audioControls ? (
                   <View style={styles.audioRow}>
@@ -254,22 +267,6 @@ export function PauseOverlay({
                     )}
                   />
 
-                  {activeView.canOpenSettings ? (
-                    <AppButton
-                      testID="pause-settings-button"
-                      label={settingsLabel}
-                      onPress={() => controller.openSettings()}
-                      theme={theme}
-                      isDark={isDark}
-                      variant="secondary"
-                      size="l"
-                      fullWidth
-                      leftIcon={({ color }) => (
-                        <PauseSettingsGearIcon color={color} size={ICON_SIZE.sm} />
-                      )}
-                    />
-                  ) : null}
-
                   <AppButton
                     testID="pause-exit-button"
                     label={exitLabel}
@@ -290,7 +287,7 @@ export function PauseOverlay({
   );
 }
 
-function createStyles(theme: Theme, accentColor: string) {
+function createStyles(theme: Theme) {
   return StyleSheet.create({
     backdropWrapper: {
       flex: 1,
@@ -307,6 +304,7 @@ function createStyles(theme: Theme, accentColor: string) {
       alignItems: 'center',
     },
     card: {
+      position: 'relative',
       width: '100%',
       maxWidth: CARD_MAX_WIDTH,
       backgroundColor: theme.surface,
@@ -316,6 +314,12 @@ function createStyles(theme: Theme, accentColor: string) {
       padding: SPACING.s6,
       alignItems: 'center',
       ...theme.shadowMedium,
+    },
+    settingsCorner: {
+      position: 'absolute',
+      top: SPACING.s3,
+      right: SPACING.s3,
+      zIndex: 1,
     },
     iconBadge: {
       width: BADGE_SIZE,
@@ -335,24 +339,14 @@ function createStyles(theme: Theme, accentColor: string) {
       color: theme.textPrimary,
       textAlign: 'center',
     },
-    contextPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.s2,
-      paddingHorizontal: SPACING.s3,
-      paddingVertical: SPACING.s1,
-      marginTop: SPACING.s2,
-      marginBottom: SPACING.s6,
-      borderRadius: RADIUS.full,
-      backgroundColor: blendHex(theme.surface, accentColor, TINT_RATIO.soft),
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.surface, accentColor, TINT_RATIO.strong),
-    },
     contextText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
       fontWeight: '600',
-      color: accentColor,
+      color: theme.textSecondary,
+      textAlign: 'center',
+      marginTop: SPACING.s1,
+      marginBottom: SPACING.s5,
     },
     audioRow: {
       width: '100%',

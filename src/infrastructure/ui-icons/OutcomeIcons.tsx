@@ -1,4 +1,5 @@
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
 import { ICON_SIZE } from '../theme';
 
 export interface OutcomeIconProps {
@@ -171,8 +172,8 @@ export function MovesOutlineIcon({ color, size = ICON_SIZE.sm }: OutcomeIconProp
 export function HexTileIcon({ color, size = ICON_SIZE.md }: OutcomeIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Polygon
-        points="12,2.5 20,7.25 20,16.75 12,21.5 4,16.75 4,7.25"
+      <Path
+        d={buildRoundedHexPath(12, 12, 9.5)}
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -189,15 +190,15 @@ export function HexHeroBadgeSvg({
 }: HexHeroBadgeIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
-      <Polygon
-        points="50,4 92,27 92,73 50,96 8,73 8,27"
+      <Path
+        d={buildRoundedHexPath(50, 50, 46)}
         fill={fillColor}
         stroke={strokeColor}
         strokeWidth={2}
         strokeLinejoin="round"
       />
-      <Polygon
-        points="50,14 83,32 83,68 50,86 17,68 17,32"
+      <Path
+        d={buildRoundedHexPath(50, 50, 36)}
         fill={innerFillColor}
       />
     </Svg>

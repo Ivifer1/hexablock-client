@@ -3,6 +3,7 @@ export const GAME_TEXT_CATALOG: Readonly<
 > = {
   'common.score': { es: 'Puntos', en: 'Score' },
   'common.best': { es: 'Mejor', en: 'Best' },
+  'common.record_short': { es: 'Récord', en: 'Record' },
   'common.new_best': { es: '¡Nuevo récord!', en: 'New best!' },
   'common.home': { es: 'Inicio', en: 'Home' },
   'pause.title': { es: 'Pausa', en: 'Paused' },
@@ -27,6 +28,19 @@ export const GAME_TEXT_CATALOG: Readonly<
     es: '¡Alcanzaste {value}! Sigue jugando',
     en: 'Reached {value}! Keep playing',
   },
+  'merge.milestone_title': {
+    es: '¡Meta {value} alcanzada!',
+    en: '{value} milestone reached!',
+  },
+  'merge.milestone_subtitle': {
+    es: 'Sigue jugando en modo infinito',
+    en: 'Keep playing in endless mode',
+  },
+  'merge.single_merge': { es: 'FUSIÓN', en: 'MERGE' },
+  'lines.single_clear': { es: '¡LÍNEA!', en: 'LINE!' },
+  'game.combo_label': { es: 'COMBO', en: 'COMBO' },
+  'game.super_combo_label': { es: 'SUPER', en: 'SUPER' },
+  'game.mega_combo_label': { es: 'MEGA', en: 'MEGA' },
   'merge.dir.east': { es: 'Deslizar al este', en: 'Slide east' },
   'merge.dir.northeast': { es: 'Deslizar al noreste', en: 'Slide northeast' },
   'merge.dir.northwest': { es: 'Deslizar al noroeste', en: 'Slide northwest' },
@@ -65,5 +79,6 @@ export const GAME_TEXT_CATALOG: Readonly<
   'sort.undo': { es: 'Deshacer', en: 'Undo' },
   'sort.redo': { es: 'Rehacer', en: 'Redo' },
   'sort.stack_cleared': { es: '¡PILA COMPLETA!', en: 'STACK CLEARED!' },
+  'sort.cascade_single': { es: 'CASCADA', en: 'CASCADE' },
   'sort.cascade_combo': { es: '¡CASCADA ×{n}!', en: 'CASCADE ×{n}!' },
 };

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg from 'react-native-svg';
+import Svg, { Line } from 'react-native-svg';
 import type { GamePlayCellDTO } from '../../application/dtos';
 import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
@@ -11,7 +11,9 @@ import {
   HexPreviewTileSvg,
   axialToPixel,
   hexPolygonPoints,
+  pickRandomLinesTealShade,
   pixelToAxial,
+  resolveLinesPieceColor,
   resolvePieceBorderColor,
   resolvePieceColor,
 } from './HexTileSvg';
@@ -20,7 +22,9 @@ export {
   CELL_COLOR_PALETTE,
   axialToPixel,
   hexPolygonPoints,
+  pickRandomLinesTealShade,
   pixelToAxial,
+  resolveLinesPieceColor,
   resolvePieceBorderColor,
   resolvePieceColor,
 };
@@ -30,9 +34,89 @@ export const HEX_BOARD_HEX_SIZE = 22;
 
 const CELL_POP_SVG_SIZE = 48;
 const CELL_POP_DURATION_MS = 135;
+const LINE_CLEAR_DURATION_MS = 380;
+const RESTART_VANISH_DURATION_MS = 260;
+
+interface VanishingLinesCell {
+  readonly cell: GamePlayCellDTO;
+  readonly fill: string;
+}
+
+interface ClearedLineSegment {
+  readonly id: string;
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+function extractClearedLineSegments(
+  clearedCells: readonly GamePlayCellDTO[],
+  center: number,
+  hexSize: number,
+  drawRadius: number,
+): readonly ClearedLineSegment[] {
+  if (clearedCells.length < 3) {
+    return [];
+  }
+
+  const axisGroups = new Map<string, GamePlayCellDTO[]>();
+  const addToGroup = (key: string, cell: GamePlayCellDTO) => {
+    const existing = axisGroups.get(key);
+    if (existing) {
+      existing.push(cell);
+    } else {
+      axisGroups.set(key, [cell]);
+    }
+  };
+
+  for (const cell of clearedCells) {
+    addToGroup(`r:${cell.r}`, cell);
+    addToGroup(`q:${cell.q}`, cell);
+    addToGroup(`s:${-cell.q - cell.r}`, cell);
+  }
+
+  const segments: ClearedLineSegment[] = [];
+  const extension = drawRadius * 0.75;
+
+  for (const [axisKey, group] of axisGroups.entries()) {
+    if (group.length < 5) {
+      continue;
+    }
+
+    const points = group
+      .map((cell) => {
+        const { x, y } = axialToPixel(cell.q, cell.r, hexSize);
+        return { x: center + x, y: center + y };
+      })
+      .sort((a, b) => (Math.abs(a.x - b.x) > 0.5 ? a.x - b.x : a.y - b.y));
+
+    const first = points[0];
+    const last = points[points.length - 1];
+    const dx = last.x - first.x;
+    const dy = last.y - first.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1) {
+      continue;
+    }
+
+    const ux = dx / length;
+    const uy = dy / length;
+    segments.push({
+      id: axisKey,
+      x1: first.x - ux * extension,
+      y1: first.y - uy * extension,
+      x2: last.x + ux * extension,
+      y2: last.y + uy * extension,
+    });
+  }
+
+  return segments;
+}
 
 interface HexBoardSvgProps {
   readonly cells: readonly GamePlayCellDTO[];
+  readonly cellColors?: Readonly<Record<string, string>>;
   readonly moveCount: number;
   readonly isDark: boolean;
   readonly theme?: Theme;
@@ -41,6 +125,7 @@ interface HexBoardSvgProps {
 
 export function HexBoardSvg({
   cells,
+  cellColors,
   moveCount,
   isDark,
   theme = LIGHT_THEME,
@@ -53,16 +138,40 @@ export function HexBoardSvg({
   const [prevOccupiedKeys, setPrevOccupiedKeys] = useState<ReadonlySet<string>>(
     () => new Set(cells.filter((c) => c.color !== null).map((c) => c.key)),
   );
+  const [prevOccupiedSnapshot, setPrevOccupiedSnapshot] = useState<
+    readonly VanishingLinesCell[]
+  >(() =>
+    cells
+      .filter((c) => c.color !== null)
+      .map((cell) => ({
+        cell,
+        fill: cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color ?? 'cyan', theme),
+      })),
+  );
   const [poppingCells, setPoppingCells] = useState<readonly GamePlayCellDTO[]>([]);
+  const [vanishingCells, setVanishingCells] = useState<readonly VanishingLinesCell[]>([]);
+  const [vanishEpoch, setVanishEpoch] = useState<number>(0);
 
   if (moveCount !== trackedMoveCount) {
+    const isRestart = moveCount === 0 && trackedMoveCount > 0;
     const nextOccupied = new Set(cells.filter((c) => c.color !== null).map((c) => c.key));
     const newlyPlaced =
       moveCount > trackedMoveCount
         ? cells.filter((c) => c.color !== null && !prevOccupiedKeys.has(c.key))
         : [];
+    const nextSnapshot: VanishingLinesCell[] = cells
+      .filter((c) => c.color !== null)
+      .map((cell) => ({
+        cell,
+        fill: cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color ?? 'cyan', theme),
+      }));
+    if (isRestart && prevOccupiedSnapshot.length > 0) {
+      setVanishingCells(prevOccupiedSnapshot);
+      setVanishEpoch((prev) => prev + 1);
+    }
     setTrackedMoveCount(moveCount);
     setPrevOccupiedKeys(nextOccupied);
+    setPrevOccupiedSnapshot(nextSnapshot);
     setPoppingCells(newlyPlaced);
   }
 
@@ -76,6 +185,12 @@ export function HexBoardSvg({
     const timer = setTimeout(() => setPoppingCells([]), CELL_POP_DURATION_MS + 15);
     return () => clearTimeout(timer);
   }, [poppingCells]);
+
+  useEffect(() => {
+    if (vanishingCells.length === 0) return;
+    const timer = setTimeout(() => setVanishingCells([]), RESTART_VANISH_DURATION_MS + 20);
+    return () => clearTimeout(timer);
+  }, [vanishingCells]);
 
   const clearedCells = useMemo(
     () => cells.filter((c) => c.justCleared),
@@ -95,12 +210,19 @@ export function HexBoardSvg({
 
   useEffect(() => {
     if (!hasCleared) return;
-    const timer = setTimeout(() => setDismissedFlashMove(moveCount), 320);
+    const timer = setTimeout(
+      () => setDismissedFlashMove(moveCount),
+      LINE_CLEAR_DURATION_MS + 20,
+    );
     return () => clearTimeout(timer);
   }, [moveCount, hasCleared]);
 
   const drawRadius = 20;
   const center = HEX_BOARD_VIEW_SIZE / 2;
+  const clearedLineSegments = useMemo(
+    () => extractClearedLineSegments(clearedCells, center, HEX_BOARD_HEX_SIZE, drawRadius),
+    [clearedCells, center, drawRadius],
+  );
   const scale = boardSize / HEX_BOARD_VIEW_SIZE;
   const popBoxSize = CELL_POP_SVG_SIZE * scale;
   const halfPopBox = popBoxSize / 2;
@@ -148,6 +270,7 @@ export function HexBoardSvg({
               cy={cy}
               radius={drawRadius}
               colorKey={cell.color}
+              fillOverride={cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color, theme)}
               theme={theme}
               isDark={isDark}
               onPress={() => onCellPress(cell.q, cell.r)}
@@ -186,6 +309,10 @@ export function HexBoardSvg({
                     cy={CELL_POP_SVG_SIZE / 2}
                     radius={drawRadius}
                     colorKey={cell.color ?? 'cyan'}
+                    fillOverride={
+                      cellColors?.[cell.key] ??
+                      resolveLinesPieceColor(cell.color ?? 'cyan', theme)
+                    }
                     theme={theme}
                     isDark={isDark}
                   />
@@ -196,40 +323,128 @@ export function HexBoardSvg({
         </View>
       ) : null}
 
+      {vanishingCells.length > 0 ? (
+        <View pointerEvents="none" style={styles.cellOverlayRoot}>
+          {vanishingCells.map(({ cell, fill }) => {
+            const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+            const left = (center + x) * scale - halfPopBox;
+            const top = (center + y) * scale - halfPopBox;
+            return (
+              <AnimatedClearPop
+                key={`vanish-${vanishEpoch}-${cell.key}`}
+                triggerKey={`vanish-${vanishEpoch}-${cell.key}`}
+                originX={left}
+                originY={top}
+                liftDistance={0}
+                durationMs={RESTART_VANISH_DURATION_MS}
+                reduceMotion={reduceMotion}
+                accessibilityLabel="lines-restart-vanish"
+                style={[styles.cellPopBox, { width: popBoxSize, height: popBoxSize }]}
+              >
+                <Svg
+                  width="100%"
+                  height="100%"
+                  viewBox={`0 0 ${CELL_POP_SVG_SIZE} ${CELL_POP_SVG_SIZE}`}
+                >
+                  <HexFilledTileSvg
+                    cx={CELL_POP_SVG_SIZE / 2}
+                    cy={CELL_POP_SVG_SIZE / 2}
+                    radius={drawRadius}
+                    colorKey={cell.color ?? 'cyan'}
+                    fillOverride={fill}
+                    theme={theme}
+                    isDark={isDark}
+                  />
+                </Svg>
+              </AnimatedClearPop>
+            );
+          })}
+        </View>
+      ) : null}
+
       {flashActive ? (
-        <AnimatedClearPop
-          key={`clear-${moveCount}`}
-          triggerKey={`clear-${moveCount}`}
-          originX={0}
-          originY={0}
-          liftDistance={6}
-          durationMs={300}
-          reduceMotion={reduceMotion}
-          style={styles.previewOverlay}
-        >
-          <Svg
-            width="100%"
-            height="100%"
-            viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
-            style={styles.svg}
-          >
-            {clearedCells.map((cell) => {
-              const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
-              return (
-                <HexFilledTileSvg
-                  key={`cleared-${cell.key}`}
-                  cx={center + x}
-                  cy={center + y}
-                  radius={drawRadius}
-                  colorKey={cell.color ?? 'amber'}
-                  theme={theme}
-                  isDark={isDark}
-                  isFlashing
-                />
-              );
-            })}
-          </Svg>
-        </AnimatedClearPop>
+        <View pointerEvents="none" style={styles.cellOverlayRoot}>
+          {clearedCells.map((cell) => {
+            const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+            const left = (center + x) * scale - halfPopBox;
+            const top = (center + y) * scale - halfPopBox;
+            return (
+              <AnimatedClearPop
+                key={`clear-${moveCount}-${cell.key}`}
+                triggerKey={`clear-${moveCount}-${cell.key}`}
+                originX={left}
+                originY={top}
+                liftDistance={0}
+                durationMs={LINE_CLEAR_DURATION_MS}
+                reduceMotion={reduceMotion}
+                style={[styles.cellPopBox, { width: popBoxSize, height: popBoxSize }]}
+              >
+                <Svg
+                  width="100%"
+                  height="100%"
+                  viewBox={`0 0 ${CELL_POP_SVG_SIZE} ${CELL_POP_SVG_SIZE}`}
+                >
+                  <HexFilledTileSvg
+                    cx={CELL_POP_SVG_SIZE / 2}
+                    cy={CELL_POP_SVG_SIZE / 2}
+                    radius={drawRadius}
+                    colorKey={cell.color ?? 'amber'}
+                    theme={theme}
+                    isDark={isDark}
+                    isFlashing
+                  />
+                </Svg>
+              </AnimatedClearPop>
+            );
+          })}
+          {clearedLineSegments.length > 0 ? (
+            <AnimatedClearPop
+              key={`clear-beam-${moveCount}`}
+              triggerKey={`clear-beam-${moveCount}`}
+              originX={0}
+              originY={0}
+              liftDistance={0}
+              durationMs={LINE_CLEAR_DURATION_MS}
+              keepScale
+              reduceMotion={reduceMotion}
+              style={styles.previewOverlay}
+            >
+              <Svg
+                width="100%"
+                height="100%"
+                viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
+                style={styles.svg}
+              >
+                {clearedLineSegments.map((segment) => (
+                  <Line
+                    key={`beam-glow-${segment.id}`}
+                    x1={segment.x1}
+                    y1={segment.y1}
+                    x2={segment.x2}
+                    y2={segment.y2}
+                    stroke="#FEF3C7"
+                    strokeWidth={14}
+                    strokeLinecap="round"
+                    opacity={0.28}
+                  />
+                ))}
+                {clearedLineSegments.map((segment) => (
+                  <Line
+                    key={`beam-core-${segment.id}`}
+                    x1={segment.x1}
+                    y1={segment.y1}
+                    x2={segment.x2}
+                    y2={segment.y2}
+                    stroke="#FEF3C7"
+                    strokeWidth={3.6}
+                    strokeLinecap="round"
+                    opacity={0.85}
+                  />
+                ))}
+              </Svg>
+            </AnimatedClearPop>
+          ) : null}
+        </View>
       ) : null}
 
       {previewCells.length > 0 ? (

@@ -14,6 +14,7 @@ export class PauseController implements IPauseController {
   private readonly confirmHandlers: Readonly<
     Record<PauseConfirmationKind, (snapshot: PauseSnapshot) => void>
   >;
+  private closeOnConfirmationCancel = false;
 
   public constructor(
     private readonly state: PauseStateHolder,
@@ -27,17 +28,23 @@ export class PauseController implements IPauseController {
     };
   }
 
-  public open(gameId: GameId, levelNumber: LevelNumber | null = null): void {
+  public open(
+    gameId: GameId,
+    levelNumber: LevelNumber | null = null,
+    initialConfirmation: PauseConfirmationKind | null = null,
+  ): void {
+    this.closeOnConfirmationCancel = initialConfirmation !== null;
     const next = this.state.update({
       isOpen: true,
       gameId,
       levelNumber,
-      pendingConfirmation: null,
+      pendingConfirmation: initialConfirmation,
     });
     this.presenter.present(next);
   }
 
   public resume(): void {
+    this.closeOnConfirmationCancel = false;
     const next = this.state.update({
       isOpen: false,
       pendingConfirmation: null,
@@ -47,6 +54,7 @@ export class PauseController implements IPauseController {
   }
 
   public requestConfirmation(kind: PauseConfirmationKind): void {
+    this.closeOnConfirmationCancel = false;
     const next = this.state.update({ pendingConfirmation: kind });
     this.presenter.present(next);
   }
@@ -59,11 +67,16 @@ export class PauseController implements IPauseController {
     }
 
     if (!confirmed) {
+      if (this.closeOnConfirmationCancel) {
+        this.resume();
+        return;
+      }
       const next = this.state.update({ pendingConfirmation: null });
       this.presenter.present(next);
       return;
     }
 
+    this.closeOnConfirmationCancel = false;
     const next = this.state.update({
       isOpen: false,
       pendingConfirmation: null,

@@ -90,6 +90,16 @@ export class HexaMergeRules<TCoord extends ICoord, TDirection>
     }
 
     const nextBoard = state.board.clear().setCells(placements);
+    const previousMergedKeys = new Set(state.lastMergedKeys);
+    const reusedPreviousMergedTile =
+      mergedKeys.length > 0 &&
+      movements.some((movement) => movement.merged && previousMergedKeys.has(movement.fromKey));
+    const mergeChainCount =
+      mergedKeys.length === 0
+        ? 0
+        : reusedPreviousMergedTile
+          ? state.mergeChainCount + 1
+          : 1;
 
     return Object.freeze({
       ...state,
@@ -97,6 +107,7 @@ export class HexaMergeRules<TCoord extends ICoord, TDirection>
       moveCount: state.moveCount + 1,
       highestTile,
       lastTurnMergeScore: turnMergeScore,
+      mergeChainCount,
       lastMovements: Object.freeze(movements),
       lastMergedKeys: Object.freeze(mergedKeys),
       lastSpawnedKey: null,
@@ -115,6 +126,7 @@ export class HexaMergeRules<TCoord extends ICoord, TDirection>
           type: MERGE_EVENT_TYPES.TILES_MERGED,
           payload: Object.freeze({
             mergeCount: state.lastMergedKeys.length,
+            mergeChain: state.mergeChainCount,
             mergeScore: state.lastTurnMergeScore,
             mergedKeys: state.lastMergedKeys,
             highestTile: state.highestTile,

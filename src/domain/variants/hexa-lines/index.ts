@@ -26,3 +26,9 @@ export {
 export type { ILinesGeometryStrategy } from './ilines-geometry.strategy';
 export type { IPieceCatalogFactory } from './ipiece-catalog-factory';
 export { LinesPieceBuilder } from './lines-piece-builder';
+export {
+  DEFAULT_LINES_QUOTA_STAGES,
+  QuotaLinesPieceSource,
+  type QuotaLinesPieceSourceConfig,
+  type TrayQuotaStage,
+} from './quota-lines-piece-source';

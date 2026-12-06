@@ -162,18 +162,29 @@ describe('GameBoardView & BoardCellView UI (TAB-01 / TAB-03 / SUI-09)', () => {
     expect(queryByTestId('board-cell-shape-0,0')).toBeNull();
   });
 
-  it('should_render_empty_center_dot_only_on_empty_cells_by_default', async () => {
+  it('should_omit_empty_center_dots_by_default_and_allow_opt_in', async () => {
     // Given (Arrange)
     const boardView = BoardRendererMother.hexViewRadius2();
+    const withDotsRenderer = new PolygonCellShapeRenderer({ showEmptyCenterDot: true });
 
     // When (Act)
-    const { getByTestId, queryByTestId } = await render(
+    const defaultRender = await render(
       <GameBoardView board={boardView} width={300} height={300} />,
+    );
+    const optedInRender = await render(
+      <GameBoardView
+        board={boardView}
+        width={300}
+        height={300}
+        shapeRenderer={withDotsRenderer}
+      />,
     );
 
     // Then (Assert)
-    expect(queryByTestId('board-cell-empty-dot-0,0')).toBeNull();
-    expect(getByTestId('board-cell-empty-dot-0,1')).toBeTruthy();
+    expect(defaultRender.queryByTestId('board-cell-empty-dot-0,0')).toBeNull();
+    expect(defaultRender.queryByTestId('board-cell-empty-dot-0,1')).toBeNull();
+    expect(optedInRender.queryByTestId('board-cell-empty-dot-0,0')).toBeNull();
+    expect(optedInRender.getByTestId('board-cell-empty-dot-0,1')).toBeTruthy();
   });
 
   it('should_apply_per_cell_visual_surface_colors_and_line_glow_highlight', async () => {

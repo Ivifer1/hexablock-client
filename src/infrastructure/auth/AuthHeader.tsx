@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { HEADER_ACTION_ICON_SIZE, HeaderIconButton } from '../ui';
 import { BackArrowIcon } from '../ui-icons/SettingsIcons';
 
 export interface AuthHeaderProps {
@@ -21,19 +22,13 @@ export function AuthHeader({
   return (
     <View style={styles.header}>
       <View style={styles.leftGroup}>
-        <Pressable
+        <HeaderIconButton
           testID="auth-back-button"
-          accessibilityRole="button"
           accessibilityLabel={backLabel}
           onPress={onBack}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.backButtonPressed,
-          ]}
         >
-          <BackArrowIcon color={theme.textPrimary} size={22} />
-        </Pressable>
+          <BackArrowIcon color={theme.textPrimary} size={HEADER_ACTION_ICON_SIZE} />
+        </HeaderIconButton>
 
         <Text
           accessibilityRole="header"
@@ -64,21 +59,6 @@ function createStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.s3,
-    },
-    backButton: {
-      width: SPACING.touchTargetMin,
-      height: SPACING.touchTargetMin,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...theme.shadowLow,
-    },
-    backButtonPressed: {
-      opacity: 0.85,
-      transform: [{ scale: 0.96 }],
     },
     title: {
       fontSize: TYPOGRAPHY.title2.fontSize,

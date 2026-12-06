@@ -43,27 +43,50 @@ function ReanimatedRoot({ children, style }: MotionRootProps) {
 function ReanimatedScale({
   scale,
   translateX = 0,
+  translateY = 0,
+  initialScale,
+  initialTranslateY,
   spring = MOTION_SPRINGS.tileSelection,
   reduceMotion = false,
   style,
   testID,
   children,
 }: AnimatedScaleProps) {
-  const scaleValue = useSharedValue(scale);
+  const scaleValue = useSharedValue(
+    reduceMotion ? scale : (initialScale ?? scale),
+  );
   const translateXValue = useSharedValue(translateX);
+  const translateYValue = useSharedValue(
+    reduceMotion ? translateY : (initialTranslateY ?? translateY),
+  );
 
   useEffect(() => {
     if (reduceMotion) {
       scaleValue.value = scale;
       translateXValue.value = translateX;
+      translateYValue.value = translateY;
       return;
     }
     scaleValue.value = withSpring(scale, spring);
     translateXValue.value = withSpring(translateX, spring);
-  }, [scale, translateX, spring, reduceMotion, scaleValue, translateXValue]);
+    translateYValue.value = withSpring(translateY, spring);
+  }, [
+    scale,
+    translateX,
+    translateY,
+    spring,
+    reduceMotion,
+    scaleValue,
+    translateXValue,
+    translateYValue,
+  ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateXValue.value }, { scale: scaleValue.value }],
+    transform: [
+      { translateX: translateXValue.value },
+      { translateY: translateYValue.value },
+      { scale: scaleValue.value },
+    ],
   }));
 
   return (
@@ -547,6 +570,7 @@ export interface AnimatedClearPopProps {
   readonly originY: number;
   readonly liftDistance: number;
   readonly durationMs: number;
+  readonly keepScale?: boolean;
   readonly reduceMotion?: boolean;
   readonly accessibilityLabel?: string;
   readonly style?: StyleProp<ViewStyle>;
@@ -559,6 +583,7 @@ export function AnimatedClearPop({
   originY,
   liftDistance,
   durationMs,
+  keepScale = false,
   reduceMotion = false,
   accessibilityLabel,
   style,
@@ -583,7 +608,11 @@ export function AnimatedClearPop({
   const animatedStyle = useAnimatedStyle(() => {
     const t = progress.value;
     // Brief pop-up swell in first 25%, then shrink and float gently while fading out
-    const scale = t < 0.25 ? 1 + (t / 0.25) * 0.14 : 1.14 - ((t - 0.25) / 0.75) * 0.56;
+    const scale = keepScale
+      ? 1
+      : t < 0.25
+        ? 1 + (t / 0.25) * 0.14
+        : 1.14 - ((t - 0.25) / 0.75) * 0.56;
     const opacity = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.8);
     const y = originY - liftDistance * t;
     return {

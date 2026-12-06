@@ -19,6 +19,9 @@ export interface MotionRootProps {
 export interface AnimatedScaleProps {
   readonly scale: number;
   readonly translateX?: number;
+  readonly translateY?: number;
+  readonly initialScale?: number;
+  readonly initialTranslateY?: number;
   readonly spring?: MotionSpringConfig;
   readonly reduceMotion?: boolean;
   readonly style?: StyleProp<ViewStyle>;

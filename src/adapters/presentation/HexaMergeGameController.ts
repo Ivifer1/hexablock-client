@@ -103,7 +103,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
 
   private activeGameId: GameId = '';
   private titleKey = 'game.merge.name';
-  private accentColor = 'emerald';
+  private accentColor = 'cyan';
   private bestScore = 0;
   private isPaused = false;
   private isNewBest = false;
@@ -147,8 +147,8 @@ export class HexaMergeGameController implements IMergeGamePlayController {
       this.accentColor = descriptor.accentColor;
     }
 
-    await this.loadStoredBestScore(gameId);
     await this.bootFreshEngine();
+    await this.loadStoredBestScore(gameId);
   }
 
   public async slide(direction: HexDirection): Promise<void> {
@@ -161,7 +161,9 @@ export class HexaMergeGameController implements IMergeGamePlayController {
     });
 
     if (!outcome.success) {
-      this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
+      if (!this.audioListener) {
+        this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
+      }
       return;
     }
 
@@ -200,10 +202,10 @@ export class HexaMergeGameController implements IMergeGamePlayController {
   }
 
   public async restart(): Promise<void> {
-    if (this.engine) {
-      const state = this.engine.getState();
-      await this.persistScoreIfImproved(state);
-      this.recordMatchHistoryOnce(state);
+    const previousState = this.engine?.getState();
+    if (previousState) {
+      this.recordMatchHistoryOnce(previousState);
+      void this.persistScoreIfImproved(previousState);
     }
     await this.bootFreshEngine();
   }
@@ -214,6 +216,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
       void this.persistScoreIfImproved(state);
       this.recordMatchHistoryOnce(state);
     }
+    this.engine = undefined;
     this.isPaused = false;
     this.onExitHome();
   }
@@ -278,6 +281,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
       const stored = await this.progressRepository.findByVariant(gameId);
       if (stored && stored.bestScore > this.bestScore) {
         this.bestScore = stored.bestScore;
+        this.presentCurrentState();
       }
     } catch {
       // Keep local bestScore when offline or unauthenticated.
@@ -339,6 +343,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
       isGameOver: state.status !== GameStatus.PLAYING,
       isNewBest: this.isNewBest,
       lastPointsEarned: this.lastPointsEarned,
+      mergeChainCount: state.mergeChainCount,
       milestoneBannerValue: this.milestoneBannerValue,
       turnTransition: this.turnTransition,
     });

@@ -5,7 +5,11 @@ import type {
 } from '../dtos';
 
 export interface IPauseController {
-  open(gameId: GameId, levelNumber?: LevelNumber | null): void;
+  open(
+    gameId: GameId,
+    levelNumber?: LevelNumber | null,
+    initialConfirmation?: PauseConfirmationKind | null,
+  ): void;
   resume(): void;
   requestConfirmation(kind: PauseConfirmationKind): void;
   resolveConfirmation(confirmed: boolean): void;

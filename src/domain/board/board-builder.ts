@@ -1,4 +1,8 @@
 import type { IBoardShape } from '../topology/board-shape';
+import {
+  CompositeBoardShapeModifier,
+  type IBoardShapeModifier,
+} from '../topology/board-shape-modifier';
 import type { HexCoord } from '../topology/hex-coord';
 import type { HexDirection } from '../topology/hex-direction';
 import { HexGeometryFactory } from '../topology/hex-geometry-factory';
@@ -25,6 +29,7 @@ export class BoardBuilder<TCell, TCoord extends ICoord, TDirection> {
   private geometryFactory?: IGridGeometryFactory<TCoord, TDirection>;
   private shape?: IBoardShape<TCoord>;
   private topology?: ITopology<TCoord, TDirection>;
+  private readonly shapeModifiers: IBoardShapeModifier<TCoord>[] = [];
   private readonly pendingCells: [TCoord, TCell][] = [];
 
   private constructor(geometryFactory?: IGridGeometryFactory<TCoord, TDirection>) {
@@ -69,6 +74,18 @@ export class BoardBuilder<TCell, TCoord extends ICoord, TDirection> {
     return this;
   }
 
+  public withShapeModifier(modifier: IBoardShapeModifier<TCoord>): this {
+    this.shapeModifiers.push(modifier);
+    return this;
+  }
+
+  public withShapeModifiers(modifiers: Iterable<IBoardShapeModifier<TCoord>>): this {
+    for (const modifier of modifiers) {
+      this.shapeModifiers.push(modifier);
+    }
+    return this;
+  }
+
   public withTopology(topology: ITopology<TCoord, TDirection>): this {
     this.topology = topology;
     return this;
@@ -96,7 +113,12 @@ export class BoardBuilder<TCell, TCoord extends ICoord, TDirection> {
       throw new Error('BoardBuilder requires a topology before calling build().');
     }
 
-    const emptyBoard = new Board<TCell, TCoord, TDirection>(this.shape, resolvedTopology);
+    const resolvedShape =
+      this.shapeModifiers.length > 0
+        ? new CompositeBoardShapeModifier<TCoord>(this.shapeModifiers).apply(this.shape)
+        : this.shape;
+
+    const emptyBoard = new Board<TCell, TCoord, TDirection>(resolvedShape, resolvedTopology);
     if (this.pendingCells.length === 0) {
       return emptyBoard;
     }
@@ -123,6 +145,7 @@ export class HexBoardBuilder<TCell> {
   private readonly geometryFactory: IGridGeometryFactory<HexCoord, HexDirection>;
   private shape?: IBoardShape<HexCoord>;
   private topology?: ITopology<HexCoord, HexDirection>;
+  private readonly shapeModifiers: IBoardShapeModifier<HexCoord>[] = [];
   private readonly pendingCells: [HexCoord, TCell][] = [];
 
   private constructor(
@@ -152,6 +175,18 @@ export class HexBoardBuilder<TCell> {
     return this;
   }
 
+  public withShapeModifier(modifier: IBoardShapeModifier<HexCoord>): this {
+    this.shapeModifiers.push(modifier);
+    return this;
+  }
+
+  public withShapeModifiers(modifiers: Iterable<IBoardShapeModifier<HexCoord>>): this {
+    for (const modifier of modifiers) {
+      this.shapeModifiers.push(modifier);
+    }
+    return this;
+  }
+
   public withTopology(topology: ITopology<HexCoord, HexDirection>): this {
     this.topology = topology;
     return this;
@@ -174,8 +209,12 @@ export class HexBoardBuilder<TCell> {
       throw new Error('HexBoardBuilder requires a board shape before calling build().');
     }
 
+    const resolvedShape =
+      this.shapeModifiers.length > 0
+        ? new CompositeBoardShapeModifier<HexCoord>(this.shapeModifiers).apply(this.shape)
+        : this.shape;
     const resolvedTopology = this.topology ?? this.geometryFactory.createTopology();
-    const emptyBoard = new HexBoard<TCell>(this.shape, undefined, resolvedTopology);
+    const emptyBoard = new HexBoard<TCell>(resolvedShape, undefined, resolvedTopology);
     if (this.pendingCells.length === 0) {
       return emptyBoard;
     }

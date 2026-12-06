@@ -37,6 +37,7 @@ export interface MergeState<TCoord extends ICoord, TDirection>
   readonly highestTile: number;
   readonly unlockedMilestones: readonly number[];
   readonly lastTurnMergeScore: number;
+  readonly mergeChainCount: number;
   readonly lastMovements: readonly MergeTileMovement[];
   readonly lastMergedKeys: readonly string[];
   readonly lastSpawnedKey: string | null;

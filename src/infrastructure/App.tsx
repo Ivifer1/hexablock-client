@@ -346,6 +346,7 @@ export default function App() {
       setActiveScreen('AUTH');
     };
     navigationHandlers.onOpenLevels = (gameId) => {
+      setSortPlayView(null);
       compositionRoot.initializeLevelSelection(gameId);
       setActiveScreen('LEVELS');
     };
@@ -424,6 +425,10 @@ export default function App() {
       void compositionRoot.loadPointsSummary().then(setPointsEntries);
     };
     navigationHandlers.onGoBackHome = () => {
+      setGamePlayView(null);
+      setMergePlayView(null);
+      setSortPlayView(null);
+      setTempMatch(null);
       compositionRoot.initializeHome();
       setActiveScreen('HOME');
     };
@@ -527,6 +532,10 @@ export default function App() {
             themeController={compositionRoot.themeController}
             locale={locale}
             isPauseOverlayVisible={Boolean(pauseView?.isOpen)}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'MERGE_GAME';
+              compositionRoot.pauseController.open(mergePlayView.gameId, null, 'EXIT');
+            }}
             onPause={() => {
               navigationHandlers.pauseOrigin = 'MERGE_GAME';
               compositionRoot.pauseController.open(mergePlayView.gameId, null);
@@ -554,7 +563,14 @@ export default function App() {
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
             locale={locale}
-            onBack={() => navigationHandlers.onOpenLevels(sortPlayView.gameId)}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'SORT_GAME';
+              compositionRoot.pauseController.open(
+                sortPlayView.gameId,
+                sortPlayView.levelNumber,
+                'EXIT',
+              );
+            }}
             onPause={() => {
               navigationHandlers.pauseOrigin = 'SORT_GAME';
               compositionRoot.pauseController.open(
@@ -585,7 +601,10 @@ export default function App() {
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
             locale={locale}
-            onBack={() => navigationHandlers.onGoBackHome()}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'GAME';
+              compositionRoot.pauseController.open(gamePlayView.gameId, null, 'EXIT');
+            }}
             onPause={() => {
               navigationHandlers.pauseOrigin = 'GAME';
               compositionRoot.pauseController.open(gamePlayView.gameId, null);
@@ -682,11 +701,12 @@ export default function App() {
               );
             }}
             onBack={() => {
-              if (tempMatch.origin === 'LEVELS') {
-                navigationHandlers.onOpenLevels(tempMatch.gameId);
-                return;
-              }
-              navigationHandlers.onGoBackHome();
+              navigationHandlers.pauseOrigin = 'TEMP_MATCH';
+              compositionRoot.pauseController.open(
+                tempMatch.gameId,
+                tempMatch.levelNumber,
+                'EXIT',
+              );
             }}
             textCatalog={compositionRoot.textCatalog}
             themeController={compositionRoot.themeController}
