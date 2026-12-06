@@ -1,10 +1,9 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
 import type { VictoryAction } from '../../application/dtos';
 import {
   BORDER_WIDTH,
-  COMPONENT_SIZE,
   RADIUS,
   SPACING,
   TINT_RATIO,
@@ -74,7 +73,7 @@ export const VICTORY_ACTION_DESCRIPTORS: Readonly<
   GO_TO_LEVELS: {
     labelKey: 'common.levels',
     testID: 'victory-action-levels',
-    variant: 'ghost',
+    variant: elevatedSecondaryButtonVariant,
     group: 'FOOTER',
     iconSide: 'LEFT',
     icon: ({ color, size }) => <LevelsGridIcon color={color} size={size} />,
@@ -82,7 +81,7 @@ export const VICTORY_ACTION_DESCRIPTORS: Readonly<
   GO_HOME: {
     labelKey: 'common.home',
     testID: 'victory-action-home',
-    variant: 'ghost',
+    variant: elevatedSecondaryButtonVariant,
     group: 'FOOTER',
     iconSide: 'LEFT',
     icon: ({ color, size }) => <HomeOutlineIcon color={color} size={size} />,
@@ -157,12 +156,11 @@ export function VictoryActionStack({
 
       {footerActions.length > 0 ? (
         <View style={styles.footerRow}>
-          {footerActions.map((action, index) => {
+          {footerActions.map((action) => {
             const descriptor = descriptors[action];
             if (!descriptor) return null;
             return (
-              <Fragment key={action}>
-                {index > 0 ? <View style={styles.footerSeparatorDot} /> : null}
+              <View key={action} style={styles.footerCell}>
                 <AppButton
                   testID={descriptor.testID}
                   label={textCatalog.resolve(descriptor.labelKey, locale)}
@@ -171,9 +169,10 @@ export function VictoryActionStack({
                   isDark={isDark}
                   variant={descriptor.variant}
                   size="m"
+                  fullWidth
                   leftIcon={descriptor.icon}
                 />
-              </Fragment>
+              </View>
             );
           })}
         </View>
@@ -210,17 +209,13 @@ function createStyles(theme: Theme) {
       gap: SPACING.s2,
     },
     footerRow: {
+      width: '100%',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      flexWrap: 'wrap',
-      gap: SPACING.s3,
+      gap: SPACING.s2,
     },
-    footerSeparatorDot: {
-      width: COMPONENT_SIZE.footerSeparatorDot,
-      height: COMPONENT_SIZE.footerSeparatorDot,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.borderStrong,
+    footerCell: {
+      flex: 1,
     },
   });
 }

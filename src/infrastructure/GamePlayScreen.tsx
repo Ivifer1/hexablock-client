@@ -52,6 +52,7 @@ interface GamePlayScreenProps {
   readonly locale: LocaleCode;
   readonly onBack?: () => void;
   readonly onPause?: () => void;
+  readonly onElapsedSecondsChange?: (seconds: number) => void;
 }
 
 interface BoardBounds {
@@ -132,6 +133,7 @@ export function GamePlayScreen({
   locale,
   onBack,
   onPause,
+  onElapsedSecondsChange,
 }: GamePlayScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const resolvedAccent = resolveAccentColor(view.accentColor, theme);
@@ -243,6 +245,10 @@ export function GamePlayScreen({
     },
     [view.tray, trayVisuals],
   );
+
+  useEffect(() => {
+    onElapsedSecondsChange?.(elapsedSeconds);
+  }, [elapsedSeconds, onElapsedSecondsChange]);
 
   useEffect(() => {
     if (view.isPaused || view.isGameOver) {
@@ -431,6 +437,7 @@ export function GamePlayScreen({
           value: String(view.bestScore),
           accented: true,
           labelAccentColor: view.isNewBest ? amber : undefined,
+          valueAccentColor: view.isNewBest ? amber : undefined,
         },
       ]}
       feedbackNode={

@@ -121,10 +121,12 @@ export function SettingsScreen({
       overlay={
         <SettingsLogoutDialog
           visible={view.isLogoutConfirmOpen}
+          title={textCatalog.resolve('settings.logout', activeLocale)}
           message={textCatalog.resolve('settings.logout_confirm', activeLocale)}
           cancelLabel={textCatalog.resolve('common.cancel', activeLocale)}
           confirmLabel={textCatalog.resolve('common.confirm', activeLocale)}
           theme={theme}
+          isDark={isDark}
           onCancel={() => accountController.cancelLogout()}
           onConfirm={() => accountController.confirmLogout()}
         />

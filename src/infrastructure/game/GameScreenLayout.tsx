@@ -36,6 +36,7 @@ export interface GamePrimaryMetric {
   readonly value: string | number;
   readonly accented?: boolean;
   readonly labelAccentColor?: string;
+  readonly valueAccentColor?: string;
   readonly testID?: string;
   readonly accessibilityLabel?: string;
 }
@@ -213,7 +214,10 @@ export function GameScreenLayout({
                     <Text
                       testID={metric.testID}
                       accessibilityLabel={metric.accessibilityLabel}
-                      style={metric.accented ? styles.accentValue : styles.primaryValue}
+                      style={[
+                        metric.accented ? styles.accentValue : styles.primaryValue,
+                        metric.valueAccentColor ? { color: metric.valueAccentColor } : null,
+                      ]}
                     >
                       {metric.value}
                     </Text>

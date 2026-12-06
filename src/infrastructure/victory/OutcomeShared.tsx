@@ -6,6 +6,7 @@ import {
   BORDER_WIDTH,
   COMPONENT_SIZE,
   ICON_SIZE,
+  LETTER_SPACING,
   RADIUS,
   SPACING,
   TYPOGRAPHY,
@@ -18,6 +19,7 @@ import {
   LinesGridIcon,
   MergesDotsIcon,
   MovesOutlineIcon,
+  TrophyIcon,
 } from '../ui-icons/OutcomeIcons';
 import {
   formatCompactDuration,
@@ -60,7 +62,7 @@ export const elevatedSecondaryButtonVariant: AppButtonVariantStrategy = (theme) 
   borderWidth: BORDER_WIDTH.thin,
   textColor: theme.textPrimary,
   iconColor: theme.primary,
-  fontWeight: '600',
+  fontWeight: '700',
   shadowStyle: theme.shadowLow,
 });
 
@@ -77,9 +79,88 @@ function formatStatValue(
   return formatter ? formatter(stat.value, locale) : formatOutcomeNumber(stat.value, locale);
 }
 
+export interface NewRecordPillProps {
+  readonly label: string;
+  readonly theme: Theme;
+  readonly testID?: string;
+}
+
+/**
+ * In-game golden record badge reused verbatim from EndlessFeedbackBanner.tsx
+ * so celebrating a personal best feels identical during and after a match.
+ */
+export function NewRecordPill({ label, theme, testID }: NewRecordPillProps) {
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  return (
+    <View testID={testID} style={styles.recordPill}>
+      <Text style={styles.recordPillStar}>★</Text>
+      <Text style={styles.recordPillText}>{label}</Text>
+    </View>
+  );
+}
+
+export interface OutcomeScoreHeroBlockProps {
+  readonly label: string;
+  readonly formattedScore: string;
+  readonly scoreUnit: string;
+  readonly isNewBest?: boolean;
+  readonly newBestLabel?: string | null;
+  readonly bestScoreText?: string | null;
+  readonly theme: Theme;
+  readonly testIDPrefix: string;
+}
+
+/**
+ * Standardized centered score block shared across Victory and Defeat cards.
+ */
+export function OutcomeScoreHeroBlock({
+  label,
+  formattedScore,
+  scoreUnit,
+  isNewBest = false,
+  newBestLabel,
+  bestScoreText,
+  theme,
+  testIDPrefix,
+}: OutcomeScoreHeroBlockProps) {
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  return (
+    <View testID={`${testIDPrefix}-score-block`} style={styles.scoreBlock}>
+      <Text style={styles.scoreLabel}>{label}</Text>
+      <View style={styles.scoreRow}>
+        <Text testID={`${testIDPrefix}-score-value`} style={styles.scoreValue}>
+          {formattedScore}
+        </Text>
+        <Text style={styles.scoreUnit}>{scoreUnit}</Text>
+      </View>
+
+      {isNewBest && newBestLabel ? (
+        <NewRecordPill
+          testID={`${testIDPrefix}-new-best-badge`}
+          label={newBestLabel}
+          theme={theme}
+        />
+      ) : bestScoreText ? (
+        <View
+          testID={
+            testIDPrefix === 'victory'
+              ? 'victory-best-value'
+              : `${testIDPrefix}-best-row`
+          }
+          style={styles.bestPill}
+        >
+          <TrophyIcon color={theme.primary} size={ICON_SIZE.xs} />
+          <Text style={styles.bestText}>{bestScoreText}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export interface OutcomeStatGridProps {
   readonly stats: readonly OutcomeStatDTO[];
-  readonly accentColor: string;
+  readonly accentColor?: string;
   readonly theme: Theme;
   readonly textCatalog: ITextCatalog;
   readonly locale: SupportedLocale;
@@ -90,7 +171,6 @@ export interface OutcomeStatGridProps {
 
 export function OutcomeStatGrid({
   stats,
-  accentColor,
   theme,
   textCatalog,
   locale,
@@ -98,7 +178,7 @@ export function OutcomeStatGrid({
   iconRenderers = DEFAULT_STAT_ICON_RENDERERS,
   valueFormatters = DEFAULT_STAT_FORMATTERS,
 }: OutcomeStatGridProps) {
-  const styles = useMemo(() => createStyles(theme, accentColor), [theme, accentColor]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   if (stats.length === 0) {
     return null;
@@ -119,7 +199,7 @@ export function OutcomeStatGrid({
             style={styles.statTile}
           >
             <View style={styles.statHeader}>
-              {renderIcon(accentColor, theme)}
+              {renderIcon(theme.primary, theme)}
               <Text style={styles.statLabel} numberOfLines={1}>
                 {textCatalog.resolve(stat.label, locale)}
               </Text>
@@ -149,7 +229,7 @@ export function OutcomeStatGrid({
 export interface ModeContextPillProps {
   readonly modeLabel: string;
   readonly levelLabel?: string | null;
-  readonly accentColor: string;
+  readonly accentColor?: string;
   readonly theme: Theme;
   readonly testID?: string;
 }
@@ -157,11 +237,10 @@ export interface ModeContextPillProps {
 export function ModeContextPill({
   modeLabel,
   levelLabel,
-  accentColor,
   theme,
   testID = 'outcome-mode-pill',
 }: ModeContextPillProps) {
-  const styles = useMemo(() => createStyles(theme, accentColor), [theme, accentColor]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const text = levelLabel ? `${modeLabel} · ${levelLabel}` : modeLabel;
 
   return (
@@ -171,21 +250,92 @@ export function ModeContextPill({
   );
 }
 
-function createStyles(theme: Theme, accentColor: string) {
+function createStyles(theme: Theme) {
   return StyleSheet.create({
+    scoreBlock: {
+      width: '100%',
+      alignItems: 'center',
+      gap: SPACING.s2,
+    },
+    scoreLabel: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '700',
+      color: theme.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: LETTER_SPACING.wide,
+    },
+    scoreRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: SPACING.s1,
+    },
+    scoreValue: {
+      fontSize: TYPOGRAPHY.scoreHero.fontSize,
+      lineHeight: TYPOGRAPHY.scoreHero.lineHeight,
+      fontWeight: TYPOGRAPHY.scoreHero.fontWeight,
+      color: theme.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    scoreUnit: {
+      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
+      fontWeight: '700',
+      color: theme.textSecondary,
+    },
+    recordPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: SPACING.s1,
+      backgroundColor: theme.warning,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: SPACING.s3,
+      paddingVertical: 5,
+    },
+    recordPillStar: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '900',
+      color: theme.primaryFg,
+    },
+    recordPillText: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '900',
+      color: theme.primaryFg,
+      letterSpacing: LETTER_SPACING.wide,
+      textTransform: 'uppercase',
+    },
+    bestPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s1 + 2,
+      backgroundColor: theme.surfaceSubdued,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: SPACING.s3,
+      paddingVertical: SPACING.s1 + 1,
+    },
+    bestText: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
+    },
     statsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
       width: '100%',
-      gap: SPACING.s3,
+      gap: SPACING.s2,
     },
     statTile: {
       flex: 1,
       minWidth: COMPONENT_SIZE.statTileMinWidth,
+      backgroundColor: theme.surfaceSubdued,
       borderRadius: RADIUS.lg,
       paddingHorizontal: SPACING.s3,
-      paddingVertical: SPACING.s2,
+      paddingVertical: SPACING.s2 + 2,
       alignItems: 'center',
       gap: SPACING.s1,
     },
@@ -203,8 +353,9 @@ function createStyles(theme: Theme, accentColor: string) {
     statValue: {
       fontSize: TYPOGRAPHY.title2.fontSize,
       lineHeight: TYPOGRAPHY.title2.lineHeight,
-      fontWeight: '700',
+      fontWeight: '800',
       color: theme.textPrimary,
+      fontVariant: ['tabular-nums'],
     },
     statSublabel: {
       fontSize: TYPOGRAPHY.caption.fontSize,
@@ -216,7 +367,7 @@ function createStyles(theme: Theme, accentColor: string) {
       fontSize: TYPOGRAPHY.caption.fontSize,
       lineHeight: TYPOGRAPHY.caption.lineHeight,
       fontWeight: '600',
-      color: accentColor,
+      color: theme.primary,
     },
     modePill: {
       flexDirection: 'row',

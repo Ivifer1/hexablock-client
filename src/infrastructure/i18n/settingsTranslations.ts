@@ -7,7 +7,7 @@ import { OUTCOME_TEXT_CATALOG } from './outcomeTranslations';
 import { PAUSE_TEXT_CATALOG } from './pauseTranslations';
 
 export const DEFAULT_LOCALES: readonly LocaleDescriptor[] = [
-  { code: 'es', nativeName: 'Español', numberLocale: 'es-ES', thousandsSeparator: ' ' },
+  { code: 'es', nativeName: 'Español', numberLocale: 'es-ES', thousandsSeparator: '.' },
   { code: 'en', nativeName: 'English', numberLocale: 'en-US', thousandsSeparator: ',' },
 ];
 

@@ -86,7 +86,7 @@ describe('VictoryScreen UI (06 · Victoria)', () => {
     // Then
     expect(screen.getByText('¡Nivel completado!')).toBeTruthy();
     expect(screen.getByText('Hexa Fit · Nivel 4')).toBeTruthy();
-    expect(screen.getByText('1 450')).toBeTruthy();
+    expect(screen.getByText('1.450')).toBeTruthy();
     expect(screen.getByText('+250 pts nuevo récord personal')).toBeTruthy();
     expect(screen.getByTestId('victory-result-level-stars')).toBeTruthy();
     expect(screen.getByText('18')).toBeTruthy();
