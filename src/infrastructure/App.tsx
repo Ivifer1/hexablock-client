@@ -21,6 +21,7 @@ import type {
   LevelSelectionViewDTO,
   MergePlayViewDTO,
   PauseViewDTO,
+  RoguelikeViewDTO,
   SettingsEntryOrigin,
   SettingsViewDTO,
   SortPlayViewDTO,
@@ -42,6 +43,7 @@ import { MotionRoot } from './motion';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
 import { PointsScreen, type PointsEntryView } from './PointsScreen';
 import { PauseOverlay } from './pause';
+import { RoguelikeGameScreen } from './roguelike';
 import { SettingsScreen } from './SettingsScreen';
 import { TemporaryMatchScreen } from './TemporaryMatchScreen';
 import { useTheme } from './theme';
@@ -57,6 +59,7 @@ type ActiveScreen =
   | 'VICTORY'
   | 'DEFEAT'
   | 'GAME'
+  | 'ROGUELIKE'
   | 'MERGE_GAME'
   | 'SORT_GAME'
   | 'POINTS';
@@ -83,6 +86,7 @@ const navigationHandlers: {
   onAdvanceTempLevel: (gameId: GameId) => void;
   onReplayTempMatch: (gameId: GameId) => void;
   onOpenGame: (gameId: GameId) => void;
+  onOpenRoguelike: (gameId: GameId) => void;
   onOpenSortLevel: (levelNumber: LevelNumber) => void;
   onRestartSortLevel: () => void;
   onNextSortLevel: () => void;
@@ -102,6 +106,7 @@ const navigationHandlers: {
   onAdvanceTempLevel: () => undefined,
   onReplayTempMatch: () => undefined,
   onOpenGame: () => undefined,
+  onOpenRoguelike: () => undefined,
   onOpenSortLevel: () => undefined,
   onRestartSortLevel: () => undefined,
   onNextSortLevel: () => undefined,
@@ -122,6 +127,9 @@ const HOME_DESTINATION_HANDLERS: Readonly<
   },
   DIRECT: (targetGameId) => {
     if (targetGameId) navigationHandlers.onOpenGame(targetGameId);
+  },
+  ROGUELIKE: (targetGameId) => {
+    if (targetGameId) navigationHandlers.onOpenRoguelike(targetGameId);
   },
 };
 
@@ -301,6 +309,9 @@ export default function App() {
   const [gamePlayView, setGamePlayView] = useState<GamePlayViewDTO | null>(
     () => compositionRoot.gamePlayOutput.current ?? null,
   );
+  const [roguelikeView, setRoguelikeView] = useState<RoguelikeViewDTO | null>(
+    () => compositionRoot.roguelikeOutput.current ?? null,
+  );
   const [mergePlayView, setMergePlayView] = useState<MergePlayViewDTO | null>(
     () => compositionRoot.mergePlayOutput.current ?? null,
   );
@@ -380,6 +391,10 @@ export default function App() {
       compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
       setActiveScreen('GAME');
     };
+    navigationHandlers.onOpenRoguelike = (gameId) => {
+      compositionRoot.initializeRoguelike(gameId);
+      setActiveScreen('ROGUELIKE');
+    };
     navigationHandlers.onOpenSortLevel = (levelNumber) => {
       navigationHandlers.pauseOrigin = 'SORT_GAME';
       navigationHandlers.defeatOrigin = 'SORT_GAME';
@@ -426,6 +441,8 @@ export default function App() {
       compositionRoot.levelSelectionOutput.subscribe(setLevelSelectionView);
     const unsubscribeVictory = compositionRoot.victoryOutput.subscribe(setVictoryView);
     const unsubscribeDefeat = compositionRoot.defeatOutput.subscribe(setDefeatView);
+    const unsubscribeRoguelike =
+      compositionRoot.roguelikeOutput.subscribe(setRoguelikeView);
     const unsubscribeGame = compositionRoot.gamePlayOutput.subscribe((nextView) => {
       setGamePlayView(nextView);
       if (nextView.isGameOver) {
@@ -466,6 +483,7 @@ export default function App() {
       unsubscribeVictory();
       unsubscribeDefeat();
       unsubscribeGame();
+      unsubscribeRoguelike();
       unsubscribeMergeGame();
       unsubscribeSortGame();
       unsubscribePause();
@@ -490,6 +508,19 @@ export default function App() {
       return (
         <AppLoadingScreen
           title={compositionRoot.textCatalog.resolve('app.title', locale)}
+          themeController={compositionRoot.themeController}
+        />
+      );
+    }
+
+    if (activeScreen === 'ROGUELIKE' && roguelikeView) {
+      return (
+        <RoguelikeGameScreen
+          view={roguelikeView}
+          controller={compositionRoot.roguelikeController}
+          actionsController={compositionRoot.roguelikeActionsController}
+          shopController={compositionRoot.roguelikeShopController}
+          packController={compositionRoot.roguelikePackController}
           themeController={compositionRoot.themeController}
         />
       );

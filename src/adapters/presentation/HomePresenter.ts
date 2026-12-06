@@ -28,6 +28,7 @@ export interface IHomePresenter {
 const DEFAULT_ENTRY_KIND_LABEL_KEYS: Readonly<Record<GameEntryKind, string>> = {
   DIRECT: 'home.entry_direct',
   LEVELS: 'home.entry_levels',
+  ROGUELIKE: 'home.entry_roguelike',
 };
 
 export class HomePresenter implements IHomePresenter {

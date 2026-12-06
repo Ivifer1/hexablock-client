@@ -364,7 +364,59 @@ function buildHexaFitPreviewSvg(): string {
   return wrapFullBleedHexSvg('fit', `<g>${markup}</g>`);
 }
 
+/**
+ * Hexa Relic preview: full-bleed hex board showcasing a glowing rose Flor
+ * ring pattern with tile point badges and a radiant relic prism at center.
+ */
+function buildHexaRelicPreviewSvg(): string {
+  const hexSize = 26;
+  const drawRadius = 23.4;
+  const coords = generateRegularHexCoords(3);
+
+  const ringValues: Readonly<Record<string, { color: string; value: number }>> = {
+    '1,0': { color: 'rose', value: 25 },
+    '1,-1': { color: 'rose', value: 20 },
+    '0,-1': { color: 'rose', value: 25 },
+    '-1,0': { color: 'rose', value: 15 },
+    '-1,1': { color: 'rose', value: 20 },
+    '0,1': { color: 'rose', value: 25 },
+    '-2,1': { color: 'cyan', value: 15 },
+    '2,-1': { color: 'violet', value: 20 },
+  };
+
+  const markup = coords
+    .map(({ q, r }) => {
+      const { x, y } = axialToPixel(q, r, hexSize);
+      const cx = CENTER + x;
+      const cy = CENTER + y;
+      const key = coordKey(q, r);
+
+      if (q === 0 && r === 0) {
+        return (
+          renderFilledHexTile(cx, cy, drawRadius, '#F59E0B', 2.2, '#FDE68A') +
+          `<polygon points="${fmt(cx)},${fmt(cy - 10)} ${fmt(cx + 8)},${fmt(cy)} ${fmt(cx)},${fmt(cy + 10)} ${fmt(cx - 8)},${fmt(cy)}" fill="#FFFFFF" fill-opacity="0.92"/>`
+        );
+      }
+
+      const tile = ringValues[key];
+      if (tile) {
+        const isRing = tile.color === 'rose';
+        const fill = CELL_COLOR_PALETTE[tile.color] ?? '#E11D48';
+        return (
+          renderFilledHexTile(cx, cy, drawRadius, fill, isRing ? 2.2 : 1.6, isRing ? '#FDE68A' : undefined) +
+          `<text x="${fmt(cx)}" y="${fmt(cy + 5)}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="13" fill="#FFFFFF">${tile.value}</text>`
+        );
+      }
+
+      return renderEmptyCell(cx, cy, drawRadius, 1.4);
+    })
+    .join('');
+
+  return wrapFullBleedHexSvg('relic', `<g>${markup}</g>`);
+}
+
 export const HEXA_LINES_PREVIEW_SVG = buildHexaLinesPreviewSvg();
 export const HEXA_MERGE_PREVIEW_SVG = buildHexaMergePreviewSvg();
 export const HEXA_SORT_PREVIEW_SVG = buildHexaSortPreviewSvg();
 export const HEXA_FIT_PREVIEW_SVG = buildHexaFitPreviewSvg();
+export const HEXA_RELIC_PREVIEW_SVG = buildHexaRelicPreviewSvg();

@@ -46,6 +46,7 @@ import {
   LevelSelectionOutputStore,
   MergePlayOutputStore,
   PauseOutputStore,
+  RoguelikeOutputStore,
   SettingsOutputStore,
   SortPlayOutputStore,
   VictoryOutputStore,
@@ -64,6 +65,7 @@ import {
   DefeatController,
   DefeatPresenter,
   HexaLinesGameController,
+  HexaRelicGameController,
   HexaMergeGameController,
   HexaSortGameController,
   HomeController,
@@ -144,6 +146,10 @@ import {
   type IOutcomeMetricsPolicyRegistry,
   type IPauseController,
   type IPauseNavigationPort,
+  type IRoguelikeActionsController,
+  type IRoguelikeController,
+  type IRoguelikePackController,
+  type IRoguelikeShopController,
   type ISessionActionsPort,
   type ISettingsAccountController,
   type ISettingsNavigationPort,
@@ -287,6 +293,7 @@ export class CompositionRoot {
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly gamePlayOutput: GamePlayOutputStore;
+  public readonly roguelikeOutput: RoguelikeOutputStore;
   public readonly mergePlayOutput: MergePlayOutputStore;
   public readonly sortPlayOutput: SortPlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
@@ -335,6 +342,10 @@ export class CompositionRoot {
   public readonly defeatController: IDefeatController;
   public readonly gamePlayController: IGamePlayController;
   public readonly gamePieceActions: IGamePieceActionsController;
+  public readonly roguelikeController: IRoguelikeController;
+  public readonly roguelikeActionsController: IRoguelikeActionsController;
+  public readonly roguelikeShopController: IRoguelikeShopController;
+  public readonly roguelikePackController: IRoguelikePackController;
   public readonly mergeGamePlayController: IMergeGamePlayController;
   public readonly sortSessionController: ISortSessionController;
   public readonly sortMoveActions: ISortMoveActionsController;
@@ -394,6 +405,7 @@ export class CompositionRoot {
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
     this.gamePlayOutput = new GamePlayOutputStore();
+    this.roguelikeOutput = new RoguelikeOutputStore();
     this.mergePlayOutput = new MergePlayOutputStore();
     this.sortPlayOutput = new SortPlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
@@ -691,6 +703,22 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    const relicController = new HexaRelicGameController({
+      output: this.roguelikeOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+    });
+    this.roguelikeController = relicController;
+    this.roguelikeActionsController = relicController;
+    this.roguelikeShopController = relicController;
+    this.roguelikePackController = relicController;
     this.mergeGamePlayController = new HexaMergeGameController({
       output: this.mergePlayOutput,
       catalog: this.modeRegistry,
@@ -861,6 +889,10 @@ export class CompositionRoot {
 
   public initializeGame(gameId: GameId): void {
     void this.gamePlayController.start(gameId);
+  }
+
+  public initializeRoguelike(gameId: GameId): void {
+    this.roguelikeController.startRun(gameId);
   }
 
   public initializeMergeGame(gameId: GameId): void {

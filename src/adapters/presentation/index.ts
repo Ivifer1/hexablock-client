@@ -30,6 +30,10 @@ export {
   type MatchCompletedSummary,
 } from './HexaLinesGameController';
 export {
+  HexaRelicGameController,
+  type HexaRelicGameControllerConfig,
+} from './HexaRelicGameController';
+export {
   HexaMergeGameController,
   type HexaMergeGameControllerConfig,
 } from './HexaMergeGameController';

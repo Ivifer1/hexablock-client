@@ -306,7 +306,9 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
       expect(getByTestId('home-center-preview').props.accessibilityLabel).not.toBe(initialPreview);
     });
 
-    // Act: step back to Lines, then wrap to Fit
+    // Act: step back to Lines, wrap to Relic, then step back to Fit
+    await fireEvent.press(getByTestId('home-prev-mode-button'));
+    await rerenderLatest();
     await fireEvent.press(getByTestId('home-prev-mode-button'));
     await rerenderLatest();
     await fireEvent.press(getByTestId('home-prev-mode-button'));

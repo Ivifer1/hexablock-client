@@ -191,7 +191,9 @@ export function GamePlayScreen({
   const [hadProgress, setHadProgress] = useState(false);
   const reduceMotion = useReducedMotion();
 
-  const pendingPlacementRef = useRef<Readonly<Record<string, string>>>({});
+  const [pendingPlacementColors, setPendingPlacementColors] = useState<
+    Readonly<Record<string, string>>
+  >({});
   const [trayVisuals, setTrayVisuals] = useState<readonly (TraySlotVisual | null)[]>(() =>
     syncTrayVisuals([], view.tray, true),
   );
@@ -222,12 +224,12 @@ export function GamePlayScreen({
       }
     } else if (!Object.prototype.hasOwnProperty.call(nextBoardColors, cell.key)) {
       nextBoardColors[cell.key] =
-        pendingPlacementRef.current[cell.key] ?? pickRandomLinesTealShade();
+        pendingPlacementColors[cell.key] ?? pickRandomLinesTealShade();
       boardColorsChanged = true;
     }
   }
   if (boardColorsChanged) {
-    pendingPlacementRef.current = {};
+    setPendingPlacementColors({});
     setBoardCellColors(nextBoardColors);
   }
 
@@ -241,7 +243,7 @@ export function GamePlayScreen({
         const key = `${anchorQ + cellOffset.q},${anchorR + cellOffset.r}`;
         staged[key] = visual.colors[idx] ?? pickRandomLinesTealShade();
       });
-      pendingPlacementRef.current = staged;
+      setPendingPlacementColors(staged);
     },
     [view.tray, trayVisuals],
   );
