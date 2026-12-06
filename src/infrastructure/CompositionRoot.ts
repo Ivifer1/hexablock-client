@@ -706,6 +706,7 @@ export class CompositionRoot {
     const relicController = new HexaRelicGameController({
       output: this.roguelikeOutput,
       catalog: this.modeRegistry,
+      progressRepository,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;

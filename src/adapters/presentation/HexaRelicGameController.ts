@@ -1,13 +1,16 @@
 import type { GameId } from '../../application/dtos';
 import type {
   IGameModeCatalog,
+  IProgressRepository,
   IRoguelikeActionsController,
   IRoguelikeController,
   IRoguelikePackController,
   IRoguelikeShopController,
 } from '../../application/ports';
 import type { IRoguelikeOutputPort } from '../../application/ports/output';
+import { RecordProgressUseCase } from '../../application/use-cases';
 import { GameEngine } from '../../domain/engine';
+import { GameStatus } from '../../domain/rules/game-status';
 import { HexCoord } from '../../domain/topology/hex-coord';
 import {
   HexaRelicVariantFactory,
@@ -21,6 +24,7 @@ import { mapHexaRelicToViewDTO } from './HexaRelicViewMapper';
 export interface HexaRelicGameControllerConfig {
   readonly output: IRoguelikeOutputPort;
   readonly catalog: IGameModeCatalog;
+  readonly progressRepository?: IProgressRepository;
   readonly onExitHome: () => void;
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly seedProvider?: () => number;
@@ -36,6 +40,8 @@ export class HexaRelicGameController
   private readonly factory = new HexaRelicVariantFactory();
   private readonly output: IRoguelikeOutputPort;
   private readonly catalog: IGameModeCatalog;
+  private readonly progressRepository?: IProgressRepository;
+  private readonly recordProgressUseCase?: RecordProgressUseCase;
   private readonly onExitHome: () => void;
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly seedProvider: () => number;
@@ -52,6 +58,10 @@ export class HexaRelicGameController
   public constructor(config: HexaRelicGameControllerConfig) {
     this.output = config.output;
     this.catalog = config.catalog;
+    this.progressRepository = config.progressRepository;
+    this.recordProgressUseCase = config.progressRepository
+      ? new RecordProgressUseCase(config.progressRepository)
+      : undefined;
     this.onExitHome = config.onExitHome;
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
@@ -68,6 +78,7 @@ export class HexaRelicGameController
     const { engine } = this.factory.createSession(this.seedProvider());
     this.engine = engine;
     this.publish();
+    void this.loadStoredBestScore(gameId);
   }
 
   public restartRun(): void {
@@ -223,6 +234,33 @@ export class HexaRelicGameController
     if (score > this.bestScore) {
       this.bestScore = score;
       this.onBestScoreUpdated?.(this.activeGameId, this.bestScore);
+      void this.persistBestScore(score);
+    }
+  }
+
+  private async loadStoredBestScore(gameId: GameId): Promise<void> {
+    if (!this.progressRepository) return;
+    try {
+      const stored = await this.progressRepository.findByVariant(gameId);
+      if (stored && stored.bestScore > this.bestScore) {
+        this.bestScore = stored.bestScore;
+        this.publish();
+      }
+    } catch {
+      // Offline or unauthenticated sessions keep local bestScore.
+    }
+  }
+
+  private async persistBestScore(score: number): Promise<void> {
+    if (!this.recordProgressUseCase || !this.activeGameId || score <= 0) return;
+    try {
+      await this.recordProgressUseCase.execute({
+        variantId: this.activeGameId,
+        status: GameStatus.LOST,
+        score,
+      });
+    } catch {
+      // Offline or guest persistence failures never interrupt gameplay.
     }
   }
 
