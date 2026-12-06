@@ -87,7 +87,7 @@ describe('CompositionRoot', () => {
     root.initializeHome();
 
     // Assert
-    expect(root.modeRegistry.findAll()).toHaveLength(5);
+    expect(root.modeRegistry.findAll()).toHaveLength(DEFAULT_HOME_MODE_REGISTRATIONS.length + 1);
     expect(root.modeIconResolver.resolve('hexa-fill-icon')).toBe(BlockIcon);
     expect(root.previewAssetResolver.resolve('hexa-fill-preview')).toEqual(fifthRegistration.preview);
     expect(root.modeIconResolver.resolve('lines')).toBeTruthy();

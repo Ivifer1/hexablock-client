@@ -43,8 +43,8 @@ export const HOME_TEXT_CATALOG: Readonly<
   'game.relic.name': { es: 'Hexa Relic', en: 'Hexa Relic' },
   'game.relic.short_name': { es: 'Relic', en: 'Relic' },
   'game.relic.desc': {
-    es: 'Arma patrones, activa reliquias y supera cada ronda.',
-    en: 'Build hex patterns, trigger relics, and beat each blind.',
+    es: 'Arma figuras y reliquias para superar rondas.',
+    en: 'Build patterns and relics to beat rounds.',
   },
   'common.sign_in': { es: 'Iniciar sesión', en: 'Sign in' },
   'common.best_none': { es: 'Sin récord aún', en: 'No best score yet' },
