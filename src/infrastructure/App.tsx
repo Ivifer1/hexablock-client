@@ -511,6 +511,7 @@ export default function App() {
           controller={compositionRoot.roguelikeController}
           actionsController={compositionRoot.roguelikeActionsController}
           shopController={compositionRoot.roguelikeShopController}
+          packController={compositionRoot.roguelikePackController}
           themeController={compositionRoot.themeController}
         />
       );

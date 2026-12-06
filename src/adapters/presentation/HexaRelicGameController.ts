@@ -3,6 +3,7 @@ import type {
   IGameModeCatalog,
   IRoguelikeActionsController,
   IRoguelikeController,
+  IRoguelikePackController,
   IRoguelikeShopController,
 } from '../../application/ports';
 import type { IRoguelikeOutputPort } from '../../application/ports/output';
@@ -26,7 +27,11 @@ export interface HexaRelicGameControllerConfig {
 }
 
 export class HexaRelicGameController
-  implements IRoguelikeController, IRoguelikeActionsController, IRoguelikeShopController
+  implements
+    IRoguelikeController,
+    IRoguelikeActionsController,
+    IRoguelikeShopController,
+    IRoguelikePackController
 {
   private readonly factory = new HexaRelicVariantFactory();
   private readonly output: IRoguelikeOutputPort;
@@ -109,7 +114,9 @@ export class HexaRelicGameController
 
   public playHand(): void {
     this.activePowerUpId = null;
-    if (this.apply({ type: 'PLAY_HAND' })) {
+    if (!this.engine) return;
+    const outcome = this.engine.applyMove({ type: 'PLAY_HAND' });
+    if (outcome.success) {
       this.selectedHandIndex = 0;
       this.syncBestScore();
       this.publish();
@@ -164,8 +171,16 @@ export class HexaRelicGameController
     this.apply({ type: 'SWAP_RELIC', offerIndex, replaceSlotIndex });
   }
 
-  public buyExtra(offerIndex: number): void {
-    this.apply({ type: 'BUY_EXTRA', offerIndex });
+  public openPack(packIndex: number): void {
+    this.apply({ type: 'OPEN_PACK', packIndex });
+  }
+
+  public pickPackOption(optionIndex: number, replaceSlotIndex?: number): void {
+    this.apply({ type: 'PICK_PACK_OPTION', optionIndex, replaceSlotIndex });
+  }
+
+  public skipPack(): void {
+    this.apply({ type: 'SKIP_PACK' });
   }
 
   public rerollShop(): void {

@@ -1,3 +1,4 @@
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import { axialToPixel, hexPolygonPoints } from '../game/HexBoardSvg';
 
@@ -5,6 +6,70 @@ interface IconProps {
   readonly iconKey: string;
   readonly color: string;
   readonly size?: number;
+}
+
+function ExtraRelicGlyph({ iconKey, color }: { readonly iconKey: string; readonly color: string }) {
+  switch (iconKey) {
+    case 'shield':
+      return (
+        <>
+          <Path d="M12 3l7 3v5.5c0 4.4-3 7.8-7 9.5-4-1.7-7-5.1-7-9.5V6l7-3z" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+          <Path d="M9 12l2 2 4-4" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case 'skull':
+      return (
+        <>
+          <Path d="M6 11a6 6 0 1 1 12 0c0 2.4-1.2 4.2-2.5 5v2.5h-7V16C7.2 15.2 6 13.4 6 11z" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+          <Circle cx={9.5} cy={11} r={1.3} fill={color} />
+          <Circle cx={14.5} cy={11} r={1.3} fill={color} />
+        </>
+      );
+    case 'hand':
+      return (
+        <>
+          <Path d="M8 13V6.5a1.2 1.2 0 1 1 2.4 0V11m0-5.5a1.2 1.2 0 1 1 2.4 0V11m0-4.5a1.2 1.2 0 1 1 2.4 0V12m0-3.5a1.2 1.2 0 1 1 2.4 0v5.5a5.5 5.5 0 0 1-5.5 5.5h-1.2A4.8 4.8 0 0 1 6 14.7V11a1.2 1.2 0 1 1 2 0" fill={color} fillOpacity={0.18} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case 'pillar':
+      return (
+        <>
+          <Path d="M6 5h12M7.5 8h9v11h-9V8zM5 19h14" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          <Line x1={10.5} y1={8} x2={10.5} y2={19} stroke={color} strokeWidth={1.4} />
+          <Line x1={13.5} y1={8} x2={13.5} y2={19} stroke={color} strokeWidth={1.4} />
+        </>
+      );
+    case 'bolt':
+      return (
+        <Polygon points="13.5,2.5 5.5,13 11.5,13 10.5,21.5 18.5,11 12.5,11" fill={color} fillOpacity={0.28} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+      );
+    case 'star':
+      return (
+        <Polygon points="12,3 14.6,8.6 20.8,9.4 16.2,13.6 17.4,19.8 12,16.8 6.6,19.8 7.8,13.6 3.2,9.4 9.4,8.6" fill={color} fillOpacity={0.24} stroke={color} strokeWidth={1.7} strokeLinejoin="round" />
+      );
+    case 'flask':
+      return (
+        <>
+          <Path d="M9.5 3h5M10.5 3v5.2L5.5 17.8A2 2 0 0 0 7.3 20.5h9.4a2 2 0 0 0 1.8-2.7l-5-9.6V3" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          <Line x1={7.5} y1={15} x2={16.5} y2={15} stroke={color} strokeWidth={1.6} />
+        </>
+      );
+    case 'gem':
+      return (
+        <>
+          <Polygon points="7.5,4.5 16.5,4.5 21,10 12,20.5 3,10" fill={color} fillOpacity={0.22} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+          <Line x1={3} y1={10} x2={21} y2={10} stroke={color} strokeWidth={1.4} />
+        </>
+      );
+    default:
+      return (
+        <>
+          <Polygon points="12,2.5 21,12 12,21.5 3,12" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+          <Polygon points="12,7 16.5,12 12,17 7.5,12" fill={color} fillOpacity={0.42} />
+          <Line x1={12} y1={2.5} x2={12} y2={21.5} stroke={color} strokeWidth={1.2} strokeOpacity={0.6} />
+        </>
+      );
+  }
 }
 
 function RelicGlyph({ iconKey, color }: { readonly iconKey: string; readonly color: string }) {
@@ -111,13 +176,7 @@ function RelicGlyph({ iconKey, color }: { readonly iconKey: string; readonly col
         </>
       );
     default:
-      return (
-        <>
-          <Polygon points="12,2.5 21,12 12,21.5 3,12" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
-          <Polygon points="12,7 16.5,12 12,17 7.5,12" fill={color} fillOpacity={0.42} />
-          <Line x1={12} y1={2.5} x2={12} y2={21.5} stroke={color} strokeWidth={1.2} strokeOpacity={0.6} />
-        </>
-      );
+      return <ExtraRelicGlyph iconKey={iconKey} color={color} />;
   }
 }
 
@@ -131,6 +190,7 @@ export function RelicVectorIcon({ iconKey, color, size = 20 }: IconProps) {
 
 /**
  * Hexagonal medallion frame wrapping a relic glyph for cards and the detail modal.
+ * Uses a centered View overlay instead of nested <Svg> so Android renders it centered.
  */
 export function RelicEmblem({
   iconKey,
@@ -141,31 +201,44 @@ export function RelicEmblem({
   readonly color: string;
   readonly size?: number;
 }) {
-  const innerSize = Math.round(size * 0.56);
+  const innerSize = Math.round(size * 0.5);
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48" fill="none">
-      <Polygon
-        points={hexPolygonPoints(24, 24, 21.5)}
-        fill={color}
-        fillOpacity={0.14}
-        stroke={color}
-        strokeWidth={2}
-        strokeLinejoin="round"
-      />
-      <Polygon
-        points={hexPolygonPoints(24, 24, 17)}
-        fill={color}
-        fillOpacity={0.08}
-        stroke={color}
-        strokeOpacity={0.35}
-        strokeWidth={1}
-      />
-      <Svg x={(48 - innerSize) / 2} y={(48 - innerSize) / 2} width={innerSize} height={innerSize} viewBox="0 0 24 24">
-        <RelicGlyph iconKey={iconKey} color={color} />
+    <View style={[emblemStyles.box, { width: size, height: size }]}>
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 48 48"
+        fill="none"
+        style={StyleSheet.absoluteFill}
+      >
+        <Polygon
+          points={hexPolygonPoints(24, 24, 21.5)}
+          fill={color}
+          fillOpacity={0.14}
+          stroke={color}
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
+        <Polygon
+          points={hexPolygonPoints(24, 24, 17)}
+          fill={color}
+          fillOpacity={0.08}
+          stroke={color}
+          strokeOpacity={0.35}
+          strokeWidth={1}
+        />
       </Svg>
-    </Svg>
+      <RelicVectorIcon iconKey={iconKey} color={color} size={innerSize} />
+    </View>
   );
 }
+
+const emblemStyles = StyleSheet.create({
+  box: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
 
 const PATTERN_SAMPLES: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
   flower: [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]],

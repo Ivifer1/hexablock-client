@@ -2,6 +2,7 @@ import { PowerUpInventory } from '../../src/domain/powerups';
 import { HexCoord } from '../../src/domain/topology/hex-coord';
 import {
   buildBlindForStage,
+  buildBoardShapeForLevel,
   detectBestRelicPattern,
   HexaRelicVariantFactory,
   MAX_EQUIPPED_RELICS,
@@ -22,29 +23,39 @@ describe('Hexa Relic Roguelike Domain & Generic Power-Ups', () => {
     expect(afterAdd.getCount('bomb')).toBe(5);
   });
 
-  it('should_scale_targets_aggressively_and_configure_radical_bosses', () => {
+  it('should_scale_targets_aggressively_and_change_board_shape_per_level', () => {
     const r1 = buildBlindForStage(0);
-    const boss1 = buildBlindForStage(2);
-    const boss2 = buildBlindForStage(5);
-    const boss3 = buildBlindForStage(8);
+    const r1Level2 = buildBlindForStage(3);
+    const boss1 = buildBlindForStage(2, 0);
+    const boss2 = buildBlindForStage(5, 1);
+    const boss3 = buildBlindForStage(8, 2);
 
-    expect(r1.targetScore).toBeGreaterThanOrEqual(450);
+    expect(r1.targetScore).toBeGreaterThanOrEqual(380);
+    expect(r1Level2.targetScore).toBeGreaterThan(r1.targetScore * 1.8);
     expect(boss1.isBoss).toBe(true);
-    expect(boss1.frozenCoords.length).toBeGreaterThanOrEqual(10);
+    expect(boss1.frozenCoords.length).toBeGreaterThanOrEqual(4);
     expect(boss2.maxHands).toBe(1);
     expect(boss3.hideHandColors).toBe(true);
-    expect(boss2.targetScore).toBeGreaterThan(boss1.targetScore * 1.8);
+
+    const shape0 = buildBoardShapeForLevel(0);
+    const shape1 = buildBoardShapeForLevel(1);
+    const shape2 = buildBoardShapeForLevel(2);
+    expect(shape0.cellCount).toBe(19);
+    expect(shape1.cellCount).toBe(21);
+    expect(shape2.cellCount).toBe(23);
   });
 
-  it('should_start_with_an_empty_board_and_fallback_to_largest_group_or_high_tile', () => {
+  it('should_start_with_an_empty_board_and_preserve_unplayed_hand_tiles', () => {
     const factory = new HexaRelicVariantFactory();
     const { engine } = factory.createSession(123);
     const state = engine.getState();
 
     expect(state.phase).toBe('PLAYING');
-    expect(state.hand).toHaveLength(6);
+    expect(state.hand).toHaveLength(8);
     expect(state.board.getOccupiedCells()).toHaveLength(0);
     expect(state.hand.every((t) => t.modifier === null)).toBe(true);
+
+    const keptTileIds = state.hand.slice(2).map((t) => t.id);
 
     expect(engine.applyMove({ type: 'PLAY_HAND' }).success).toBe(false);
 
@@ -62,6 +73,9 @@ describe('Hexa Relic Roguelike Domain & Generic Power-Ups', () => {
     expect(fallback?.coords).toHaveLength(1);
     expect(engine.applyMove({ type: 'PLAY_HAND' }).success).toBe(true);
     expect(engine.getState().roundScore).toBeGreaterThan(0);
+    // Played tiles (0..1) are consumed and NOT refilled; remaining 6 tiles stay in hand
+    expect(engine.getState().hand).toHaveLength(6);
+    expect(engine.getState().hand.map((t) => t.id)).toEqual(keptTileIds);
   });
 
   it('should_score_a_valid_geometric_pattern_and_trigger_relics_via_game_engine', () => {
@@ -124,29 +138,21 @@ describe('Hexa Relic Roguelike Domain & Generic Power-Ups', () => {
 
     expect(engine.getState().phase).toBe('SHOP');
 
-    // Find an affordable offer to test SWAP_RELIC (or sell relic to verify refund)
-    const shop = engine.getState().shop!;
-    const affordableIdx = shop.relicOffers.findIndex(
-      (o) => engine.getState().coins + 3 >= o.price,
-    );
-    if (affordableIdx !== -1) {
-      const offerId = shop.relicOffers[affordableIdx].relicId;
-      const swapOutcome = engine.applyMove({
-        type: 'SWAP_RELIC',
-        offerIndex: affordableIdx,
-        replaceSlotIndex: 0,
-      });
-      expect(swapOutcome.success).toBe(true);
-      expect(engine.getState().equippedRelicIds[0]).toBe(offerId);
-      expect(engine.getState().equippedRelicIds.length).toBeLessThanOrEqual(
-        MAX_EQUIPPED_RELICS,
-      );
-    }
+    // Open Celestial Booster Pack (index 0) and pick option 0 to level up a pattern!
+    expect(engine.applyMove({ type: 'OPEN_PACK', packIndex: 0 }).success).toBe(true);
+    expect(engine.getState().shop?.openedPack?.options).toHaveLength(3);
+    const chosenKey = engine.getState().shop!.openedPack!.options[0].targetKey as keyof ReturnType<typeof engine.getState>['patternLevels'];
+    expect(engine.applyMove({ type: 'PICK_PACK_OPTION', optionIndex: 0 }).success).toBe(true);
+    expect(engine.getState().shop?.openedPack).toBeNull();
+    expect(engine.getState().patternLevels[chosenKey]).toBe(2);
 
     const coinsBeforeSell = engine.getState().coins;
     const countBeforeSell = engine.getState().equippedRelicIds.length;
     expect(engine.applyMove({ type: 'SELL_RELIC', slotIndex: 0 }).success).toBe(true);
     expect(engine.getState().equippedRelicIds.length).toBe(countBeforeSell - 1);
     expect(engine.getState().coins).toBeGreaterThan(coinsBeforeSell);
+    expect(engine.getState().equippedRelicIds.length).toBeLessThanOrEqual(
+      MAX_EQUIPPED_RELICS,
+    );
   });
 });

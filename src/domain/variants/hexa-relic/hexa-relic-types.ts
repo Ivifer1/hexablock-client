@@ -72,6 +72,9 @@ export interface RelicBlindConfig {
   readonly frozenCoords: readonly { readonly q: number; readonly r: number }[];
   readonly disabledColor: RelicTileColor | null;
   readonly hideHandColors: boolean;
+  readonly minTilesToPlay: number;
+  readonly forbidBasicPatterns: boolean;
+  readonly handSizeDelta: number;
 }
 
 export interface ShopRelicOffer {
@@ -80,23 +83,48 @@ export interface ShopRelicOffer {
   readonly sold: boolean;
 }
 
-export interface ShopExtraOffer {
+export type BoosterPackKind = 'PATTERN_PACK' | 'RELIC_PACK';
+
+export interface ShopBoosterPackOffer {
   readonly id: string;
-  readonly kind: 'PATTERN_UPGRADE' | 'POWERUP';
+  readonly kind: BoosterPackKind;
+  readonly name: string;
+  readonly subtitle: string;
+  readonly price: number;
+  readonly opened: boolean;
+}
+
+export interface OpenedPackOption {
+  readonly optionIndex: number;
+  readonly kind: 'PATTERN_UPGRADE' | 'RELIC';
   readonly targetKey: string;
   readonly name: string;
   readonly description: string;
   readonly iconKey: string;
   readonly accentColor: string;
-  readonly price: number;
-  readonly sold: boolean;
+  readonly rarity?: RelicRarity;
+}
+
+export interface OpenedBoosterPack {
+  readonly packKind: BoosterPackKind;
+  readonly packName: string;
+  readonly options: readonly OpenedPackOption[];
 }
 
 export interface RelicShopState {
   readonly relicOffers: readonly ShopRelicOffer[];
-  readonly extraOffers: readonly ShopExtraOffer[];
+  readonly packOffers: readonly ShopBoosterPackOffer[];
+  readonly openedPack: OpenedBoosterPack | null;
   readonly rerollCost: number;
   readonly lastRewardCoins: number;
+}
+
+export interface CascadeStep {
+  readonly kind: 'PATTERN' | 'RELIC';
+  readonly sourceId: string;
+  readonly label: string;
+  readonly chipsAfter: number;
+  readonly multAfter: number;
 }
 
 export interface LastHandSummary {
@@ -110,6 +138,7 @@ export interface LastHandSummary {
   readonly totalPoints: number;
   readonly triggeredRelicIds: readonly string[];
   readonly triggeredLabels: Readonly<Record<string, string>>;
+  readonly steps: readonly CascadeStep[];
 }
 
 export interface HexaRelicState
@@ -117,6 +146,8 @@ export interface HexaRelicState
   readonly board: IBoard<HexaRelicCell, HexCoord, HexDirection>;
   readonly phase: HexaRelicPhase;
   readonly stageIndex: number;
+  readonly levelBossIndex: number;
+  readonly levelShapeIndex: number;
   readonly blind: RelicBlindConfig;
   readonly roundScore: number;
   readonly handsRemaining: number;
@@ -147,7 +178,9 @@ export type HexaRelicMove =
   | { readonly type: 'BUY_RELIC'; readonly offerIndex: number }
   | { readonly type: 'SELL_RELIC'; readonly slotIndex: number }
   | { readonly type: 'SWAP_RELIC'; readonly offerIndex: number; readonly replaceSlotIndex: number }
-  | { readonly type: 'BUY_EXTRA'; readonly offerIndex: number }
+  | { readonly type: 'OPEN_PACK'; readonly packIndex: number }
+  | { readonly type: 'PICK_PACK_OPTION'; readonly optionIndex: number; readonly replaceSlotIndex?: number }
+  | { readonly type: 'SKIP_PACK' }
   | { readonly type: 'REROLL_SHOP' }
   | { readonly type: 'NEXT_ROUND' };
 
@@ -161,7 +194,7 @@ export const HEXA_RELIC_EVENT_TYPES = {
 } as const;
 
 export const MAX_EQUIPPED_RELICS = 5;
-export const HAND_SIZE = 6;
+export const HAND_SIZE = 8;
 export const BOARD_RADIUS = 3;
 export const SHOP_REROLL_COST = 3;
 
@@ -176,71 +209,71 @@ export const RELIC_TILE_COLORS: readonly RelicTileColor[] = [
 export const RELIC_PATTERNS: Readonly<Record<RelicPatternKey, RelicPatternDefinition>> = {
   flower: {
     key: 'flower',
-    name: 'Flor (Anillo)',
+    name: 'Flor',
     description: '6 fichas rodeando una celda',
-    baseChips: 100,
-    baseMult: 9,
-    upgradeChips: 35,
+    baseChips: 95,
+    baseMult: 8,
+    upgradeChips: 30,
     upgradeMult: 4,
   },
   trident: {
     key: 'trident',
-    name: 'Tridente (Y)',
-    description: '1 centro + 3 vecinos alternos del mismo color',
-    baseChips: 60,
-    baseMult: 5,
-    upgradeChips: 22,
-    upgradeMult: 3,
-  },
-  diamond: {
-    key: 'diamond',
-    name: 'Diamante',
-    description: '4 del mismo color formando un rombo',
+    name: 'Tridente',
+    description: '1 centro y 3 vecinos alternos',
     baseChips: 55,
     baseMult: 5,
     upgradeChips: 20,
     upgradeMult: 3,
   },
+  diamond: {
+    key: 'diamond',
+    name: 'Diamante',
+    description: '4 del mismo color en rombo',
+    baseChips: 50,
+    baseMult: 5,
+    upgradeChips: 18,
+    upgradeMult: 3,
+  },
   chain: {
     key: 'chain',
-    name: 'Arco 4+',
-    description: '4 o más fichas del mismo color conectadas',
-    baseChips: 45,
+    name: 'Arco',
+    description: '4 o mas fichas conectadas',
+    baseChips: 42,
     baseMult: 4,
-    upgradeChips: 18,
+    upgradeChips: 16,
     upgradeMult: 2,
   },
   prisma: {
     key: 'prisma',
     name: 'Prisma',
-    description: 'Triángulo cerrado con 3 colores distintos',
-    baseChips: 40,
+    description: 'Triangulo con 3 colores distintos',
+    baseChips: 38,
     baseMult: 4,
-    upgradeChips: 16,
+    upgradeChips: 15,
     upgradeMult: 2,
   },
   line: {
     key: 'line',
-    name: 'Eje (Línea 3+)',
-    description: '3 o más del mismo color en línea recta',
-    baseChips: 35,
-    baseMult: 3,
-    upgradeChips: 15,
-    upgradeMult: 2,
-  },
-  triangle: {
-    key: 'triangle',
-    name: 'Tríada',
-    description: '3 del mismo color en triángulo cerrado',
-    baseChips: 30,
+    name: 'Eje',
+    description: '3 o mas en linea recta',
+    baseChips: 34,
     baseMult: 3,
     upgradeChips: 14,
     upgradeMult: 2,
   },
+  triangle: {
+    key: 'triangle',
+    name: 'Triada',
+    description: '3 del mismo color en triangulo',
+    baseChips: 28,
+    baseMult: 3,
+    upgradeChips: 12,
+    upgradeMult: 2,
+  },
   pair: {
     key: 'pair',
-    name: 'Par Conectado',
-    description: 'Mayor grupo de 2+ fichas seguidas del mismo color',
+    name: 'Par',
+    description: '2 o mas seguidas del mismo color',
     baseChips: 16,
     baseMult: 2,
     upgradeChips: 8,
@@ -249,7 +282,7 @@ export const RELIC_PATTERNS: Readonly<Record<RelicPatternKey, RelicPatternDefini
   high_tile: {
     key: 'high_tile',
     name: 'Ficha Alta',
-    description: 'Sin figura: puntúa tu ficha de mayor valor',
+    description: 'Tu ficha de mayor valor',
     baseChips: 8,
     baseMult: 1,
     upgradeChips: 5,

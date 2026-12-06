@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import {
   Animated,
   Platform,
   Pressable,
   SafeAreaView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -17,6 +18,7 @@ import type {
 import type {
   IRoguelikeActionsController,
   IRoguelikeController,
+  IRoguelikePackController,
   IRoguelikeShopController,
   IThemeController,
 } from '../../application/ports';
@@ -46,6 +48,7 @@ import { RelicHandTray } from './RelicHandTray';
 import { RelicHudHeader } from './RelicHudHeader';
 import { RelicPatternsSheet } from './RelicPatternsSheet';
 import { RelicRoadmapSheet } from './RelicRoadmapSheet';
+import { RelicScoreOverlay } from './RelicScoreOverlay';
 import { RelicShopSheet } from './RelicShopSheet';
 import { RelicEmblem } from './RelicSvgIcons';
 
@@ -54,6 +57,7 @@ export interface RoguelikeGameScreenProps {
   readonly controller: IRoguelikeController;
   readonly actionsController: IRoguelikeActionsController;
   readonly shopController: IRoguelikeShopController;
+  readonly packController: IRoguelikePackController;
   readonly themeController: IThemeController;
 }
 
@@ -66,19 +70,27 @@ interface BoardBounds {
 
 interface DragState {
   readonly tile: RoguelikeHandTileDTO;
-  readonly pageX: number;
-  readonly pageY: number;
-  readonly startX: number;
-  readonly startY: number;
+  readonly x: number;
+  readonly y: number;
+  readonly moved: boolean;
+}
+
+interface PendingScoreSnapshot {
+  readonly initialChips: number;
+  readonly initialMult: number;
+  readonly preHandScore: number;
 }
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const ANDROID_TOP_INSET =
+  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 0;
 
 export function RoguelikeGameScreen({
   view,
   controller,
   actionsController,
   shopController,
+  packController,
   themeController,
 }: RoguelikeGameScreenProps) {
   const { theme, isDark } = useTheme(themeController);
@@ -89,67 +101,63 @@ export function RoguelikeGameScreen({
   const [dismissedBossTag, setDismissedBossTag] = useState<string | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [settledMoveNumber, setSettledMoveNumber] = useState<number>(0);
+  const [scoreSnap, setScoreSnap] = useState<PendingScoreSnapshot | null>(null);
 
   const boardRef = useRef<ComponentRef<typeof View>>(null);
   const boardBoundsRef = useRef<BoardBounds | null>(null);
-
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const dragLastRef = useRef<{ x: number; y: number } | null>(null);
   const [scoreScale] = useState(() => new Animated.Value(1));
-  const [formulaPop] = useState(() => new Animated.Value(1));
-  const [relicBounce] = useState(() => new Animated.Value(0));
-  const [burstOpacity] = useState(() => new Animated.Value(0));
-  const [burstY] = useState(() => new Animated.Value(12));
-  const burstText = view.lastHand ? `+${view.lastHand.totalPoints} pts` : null;
 
-  useEffect(() => {
-    if (!view.lastHand) return;
+  const isScoreOverlayOpen =
+    view.lastHand !== null && view.lastHand.moveNumber > settledMoveNumber;
+
+  const handleFinishScoreOverlay = useCallback(() => {
+    if (view.lastHand) {
+      setSettledMoveNumber(view.lastHand.moveNumber);
+    }
+    setScoreSnap(null);
     scoreScale.setValue(1.22);
-    formulaPop.setValue(1.18);
-    relicBounce.setValue(-8);
-    burstOpacity.setValue(1);
-    burstY.setValue(12);
+    Animated.spring(scoreScale, {
+      toValue: 1,
+      stiffness: 200,
+      damping: 12,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [scoreScale, view.lastHand]);
 
-    Animated.parallel([
-      Animated.spring(scoreScale, {
-        toValue: 1,
-        stiffness: 240,
-        damping: 13,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.spring(formulaPop, {
-        toValue: 1,
-        stiffness: 240,
-        damping: 14,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.spring(relicBounce, {
-        toValue: 0,
-        stiffness: 200,
-        damping: 10,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(burstY, {
-        toValue: -36,
-        duration: 850,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.sequence([
-        Animated.delay(450),
-        Animated.timing(burstOpacity, {
-          toValue: 0,
-          duration: 400,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-      ]),
-    ]).start();
-  }, [view.lastHand, burstOpacity, burstY, formulaPop, relicBounce, scoreScale]);
+  const handlePlayHand = useCallback(() => {
+    if (!view.canPlayHand || isScoreOverlayOpen) return;
+    setScoreSnap({
+      initialChips: view.previewChips,
+      initialMult: view.previewMult,
+      preHandScore: view.roundScore,
+    });
+    controller.playHand();
+  }, [controller, isScoreOverlayOpen, view]);
 
   const measureBoard = useCallback(() => {
     const node = boardRef.current as
       | (ComponentRef<typeof View> & {
+          getBoundingClientRect?: () => { left: number; top: number; width: number; height: number };
           measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
         })
       | null;
-    node?.measureInWindow?.((x, y, width, height) => {
+    if (!node) return;
+    if (Platform.OS === 'web' && typeof node.getBoundingClientRect === 'function') {
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        boardBoundsRef.current = {
+          x: rect.left,
+          y: rect.top,
+          width: rect.width,
+          height: rect.height,
+        };
+      }
+      return;
+    }
+    node.measureInWindow?.((x, y, width, height) => {
       if (width > 0 && height > 0) {
         boardBoundsRef.current = { x, y, width, height };
       }
@@ -171,36 +179,46 @@ export function RoguelikeGameScreen({
   );
 
   const handleDragStart = useCallback(
-    (tile: RoguelikeHandTileDTO, pageX: number, pageY: number) => {
+    (tile: RoguelikeHandTileDTO, x: number, y: number) => {
       measureBoard();
-      setDragState({ tile, pageX, pageY, startX: pageX, startY: pageY });
+      dragStartRef.current = { x, y };
+      dragLastRef.current = { x, y };
+      setDragState({ tile, x, y, moved: false });
     },
     [measureBoard],
   );
 
   const handleDragMove = useCallback(
-    (pageX: number, pageY: number) => {
-      setDragState((prev) => (prev ? { ...prev, pageX, pageY } : null));
-      const axial = resolveAxialFromPage(pageX, pageY);
-      setHoverKey(axial ? `${axial.q},${axial.r}` : null);
+    (x: number, y: number) => {
+      const nextX = x || dragLastRef.current?.x || 0;
+      const nextY = y || dragLastRef.current?.y || 0;
+      dragLastRef.current = { x: nextX, y: nextY };
+      const start = dragStartRef.current;
+      const moved = start ? Math.hypot(nextX - start.x, nextY - start.y) >= 8 : false;
+      setDragState((prev) => (prev ? { ...prev, x: nextX, y: nextY, moved } : null));
+      if (moved) {
+        const axial = resolveAxialFromPage(nextX, nextY);
+        setHoverKey(axial ? `${axial.q},${axial.r}` : null);
+      }
     },
     [resolveAxialFromPage],
   );
 
   const handleDragEnd = useCallback(
-    (index: number, pageX: number, pageY: number) => {
-      const axial = resolveAxialFromPage(pageX, pageY);
-      setDragState((prev) => {
-        if (prev && axial) {
-          const moved = Math.hypot(pageX - prev.startX, pageY - prev.startY);
-          if (moved >= 10) {
-            controller.selectHandTile(index);
-            controller.pressBoardCell(axial.q, axial.r);
-          }
-        }
-        return null;
-      });
+    (index: number, x: number, y: number) => {
+      const finalX = x || dragLastRef.current?.x || 0;
+      const finalY = y || dragLastRef.current?.y || 0;
+      const start = dragStartRef.current;
+      const moved = start ? Math.hypot(finalX - start.x, finalY - start.y) >= 8 : false;
+      const axial = moved ? resolveAxialFromPage(finalX, finalY) : null;
+      dragStartRef.current = null;
+      dragLastRef.current = null;
+      setDragState(null);
       setHoverKey(null);
+      if (axial) {
+        controller.selectHandTile(index);
+        controller.pressBoardCell(axial.q, axial.r);
+      }
     },
     [controller, resolveAxialFromPage],
   );
@@ -212,9 +230,8 @@ export function RoguelikeGameScreen({
     view.roundScore === 0 &&
     dismissedBossTag !== view.stageTag;
 
-  const isDraggingMoved =
-    dragState !== null &&
-    Math.hypot(dragState.pageX - dragState.startX, dragState.pageY - dragState.startY) >= 10;
+  const shownRoundScore =
+    isScoreOverlayOpen && scoreSnap ? scoreSnap.preHandScore : view.roundScore;
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg }]}>
@@ -227,7 +244,7 @@ export function RoguelikeGameScreen({
           stageName={view.stageName}
           isBoss={view.isBoss}
           bossRule={view.bossRule}
-          roundScore={view.roundScore}
+          roundScore={shownRoundScore}
           targetScore={view.targetScore}
           handsRemaining={view.handsRemaining}
           discardsRemaining={view.discardsRemaining}
@@ -240,7 +257,7 @@ export function RoguelikeGameScreen({
           onOpenRoadmap={() => setShowRoadmap(true)}
         />
 
-        {/* Active Relics Strip with Trigger Bounce */}
+        {/* Active Relics Strip */}
         <View style={styles.relicStrip}>
           {Array.from({ length: view.maxRelics }).map((_, idx) => {
             const relic = view.relics[idx];
@@ -251,46 +268,33 @@ export function RoguelikeGameScreen({
                   style={[
                     styles.relicSlot,
                     styles.relicEmpty,
-                    { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderStrong },
+                    { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderDefault },
                   ]}
-                >
-                  <Text style={{ color: theme.textTertiary, fontWeight: '700' }}>+</Text>
-                </View>
+                />
               );
             }
-            const triggered = Boolean(relic.triggerLabel);
             return (
-              <Animated.View
+              <Pressable
                 key={`${relic.id}-${idx}`}
+                onPress={() => setInspectedRelic(relic)}
                 style={[
-                  styles.relicWrap,
-                  triggered ? { transform: [{ translateY: relicBounce }] } : null,
+                  styles.relicSlot,
+                  { backgroundColor: theme.surface, borderColor: relic.accentColor },
                 ]}
               >
-                <Pressable
-                  onPress={() => setInspectedRelic(relic)}
-                  style={[
-                    styles.relicSlot,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: triggered ? theme.warning : relic.accentColor,
-                    },
-                  ]}
+                <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={30} />
+                <Text
+                  style={[styles.relicName, { color: theme.textSecondary }]}
+                  numberOfLines={1}
                 >
-                  <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={32} />
-                  <Text
-                    style={[styles.relicName, { color: theme.textSecondary }]}
-                    numberOfLines={1}
-                  >
-                    {relic.name}
-                  </Text>
-                </Pressable>
-              </Animated.View>
+                  {relic.name}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
 
-        {/* Live Pattern & Base x Mult */}
+        {/* Live Pattern Preview Bar */}
         <View
           style={[
             styles.evalBar,
@@ -307,62 +311,59 @@ export function RoguelikeGameScreen({
               ]}
               numberOfLines={1}
             >
-              {view.previewPatternName
-                ? `${view.previewPatternName} · Nv.${view.previewPatternLevel}`
-                : view.lastHand
-                  ? `Ultima: ${view.lastHand.patternName} (+${view.lastHand.totalPoints})`
+              {view.hideHandColors && view.pendingCount > 0
+                ? 'Figura Oculta (Jefe)'
+                : view.previewPatternName
+                  ? `${view.previewPatternName} · Nv.${view.previewPatternLevel}`
                   : 'Arrastra o toca fichas al tablero'}
             </Text>
             <Text style={[styles.evalSub, { color: theme.textSecondary }]} numberOfLines={1}>
-              {view.previewPatternName
-                ? `${view.previewCount} fichas activas + reliquias`
-                : 'Arma figuras para multiplicar puntos'}
+              {view.hideHandColors && view.pendingCount > 0
+                ? `${view.pendingCount} fichas colocadas · se revelan al puntuar`
+                : view.previewPatternName
+                  ? `${view.previewCount} fichas activas`
+                  : 'Forma figuras para multiplicar puntos'}
             </Text>
           </View>
-          <Animated.View
-            style={[styles.formulaRow, { transform: [{ scale: formulaPop }] }]}
-          >
+          <View style={styles.formulaRow}>
             <View style={[styles.numPill, { backgroundColor: '#0891B2' }]}>
               <Text style={styles.numText}>
-                {view.previewPatternName ? view.previewChips : view.lastHand?.finalChips ?? 0}
+                {view.hideHandColors && view.pendingCount > 0
+                  ? '?'
+                  : view.previewPatternName
+                    ? view.previewChips
+                    : 0}
               </Text>
             </View>
             <Text style={[styles.timesText, { color: theme.textTertiary }]}>×</Text>
             <View style={[styles.numPill, { backgroundColor: accentColor }]}>
               <Text style={styles.numText}>
-                {view.previewPatternName ? view.previewMult : view.lastHand?.finalMult ?? 0}
+                {view.hideHandColors && view.pendingCount > 0
+                  ? '?'
+                  : view.previewPatternName
+                    ? view.previewMult
+                    : 0}
               </Text>
             </View>
-          </Animated.View>
+          </View>
         </View>
 
-        {/* Board + Floating Score Burst */}
+        {/* Compact Dynamic-Shape Board */}
         <View ref={boardRef} onLayout={measureBoard} style={styles.boardBox}>
           <RelicBoardView
             cells={view.cells}
-            hoverKey={hoverKey}
+            hoverKey={isScoreOverlayOpen ? null : hoverKey}
+            hideBoardTiles={view.hideHandColors}
+            disabledColor={view.disabledColor}
             theme={theme}
             isDark={isDark}
-            onCellPress={(q, r) => controller.pressBoardCell(q, r)}
+            onCellPress={(q, r) => {
+              if (!isScoreOverlayOpen) controller.pressBoardCell(q, r);
+            }}
           />
-          {burstText ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.scoreBurst,
-                {
-                  backgroundColor: accentColor,
-                  opacity: burstOpacity,
-                  transform: [{ translateY: burstY }],
-                },
-              ]}
-            >
-              <Text style={styles.scoreBurstText}>{burstText}</Text>
-            </Animated.View>
-          ) : null}
         </View>
 
-        {/* Clean Bottom Thumb Dock */}
+        {/* Bottom Hand Dock */}
         <View
           style={[
             styles.dock,
@@ -371,12 +372,10 @@ export function RoguelikeGameScreen({
         >
           <View style={styles.dockHeader}>
             <Text style={[styles.dockLabel, { color: theme.textSecondary }]}>
-              {view.hideHandColors
-                ? 'MANO OCULTA (JEFE)'
-                : `TU MANO (${view.hand.filter((t) => !t.isPlaced).length})`}
+              {view.hideHandColors ? 'MANO OCULTA' : 'TU MANO'}
             </Text>
             <Pressable
-              disabled={view.pendingCount === 0}
+              disabled={view.pendingCount === 0 || isScoreOverlayOpen}
               onPress={() => actionsController.recallAll()}
             >
               <Text
@@ -393,7 +392,8 @@ export function RoguelikeGameScreen({
           <RelicHandTray
             hand={view.hand}
             hideHandColors={view.hideHandColors}
-            draggingIndex={isDraggingMoved ? dragState.tile.index : null}
+            disabledColor={view.disabledColor}
+            draggingIndex={dragState?.moved ? dragState.tile.index : null}
             accentColor={accentColor}
             theme={theme}
             onSelectTile={(idx) => controller.selectHandTile(idx)}
@@ -411,20 +411,26 @@ export function RoguelikeGameScreen({
                 fullWidth
                 theme={theme}
                 isDark={isDark}
-                disabled={!view.canDiscard}
+                disabled={!view.canDiscard || isScoreOverlayOpen}
                 onPress={() => actionsController.discardSelected()}
               />
             </View>
             <View style={styles.playWrap}>
               <AppButton
-                label={view.canPlayHand ? 'Jugar Mano' : 'Coloca fichas'}
+                label={
+                  view.canPlayHand
+                    ? 'Jugar Mano'
+                    : view.minTilesToPlay > 1 && view.pendingCount < view.minTilesToPlay
+                      ? `Min. ${view.minTilesToPlay} fichas`
+                      : 'Coloca fichas'
+                }
                 size="m"
                 variant="primary"
                 fullWidth
                 theme={theme}
                 isDark={isDark}
-                disabled={!view.canPlayHand}
-                onPress={() => controller.playHand()}
+                disabled={!view.canPlayHand || isScoreOverlayOpen}
+                onPress={handlePlayHand}
               />
             </View>
           </View>
@@ -432,12 +438,12 @@ export function RoguelikeGameScreen({
       </View>
 
       {/* Drag Ghost Hex */}
-      {isDraggingMoved && dragState ? (
+      {dragState?.moved ? (
         <View
           pointerEvents="none"
           style={[
             styles.dragGhost,
-            { left: dragState.pageX - 28, top: dragState.pageY - 40 },
+            { left: dragState.x - 28, top: dragState.y - 42 },
           ]}
         >
           <Svg width={56} height={56} viewBox="-26 -26 52 52">
@@ -465,7 +471,22 @@ export function RoguelikeGameScreen({
         </View>
       ) : null}
 
-      {view.phase === 'SHOP' && view.shop ? (
+      {/* Centered Balatro-Style Scoring Overlay Modal */}
+      {isScoreOverlayOpen && view.lastHand ? (
+        <RelicScoreOverlay
+          key={`score-${view.lastHand.moveNumber}`}
+          hand={view.lastHand}
+          patternKey={view.lastHand.steps[0]?.sourceId ?? 'triangle'}
+          initialChips={scoreSnap?.initialChips ?? view.lastHand.baseChips}
+          initialMult={scoreSnap?.initialMult ?? view.lastHand.baseMult}
+          relics={view.relics}
+          accentColor={accentColor}
+          theme={theme}
+          onFinish={handleFinishScoreOverlay}
+        />
+      ) : null}
+
+      {view.phase === 'SHOP' && view.shop && !isScoreOverlayOpen ? (
         <RelicShopSheet
           shop={view.shop}
           equippedRelics={view.relics}
@@ -477,6 +498,7 @@ export function RoguelikeGameScreen({
           theme={theme}
           isDark={isDark}
           shopController={shopController}
+          packController={packController}
         />
       ) : null}
 
@@ -521,7 +543,7 @@ export function RoguelikeGameScreen({
         />
       ) : null}
 
-      {view.isDefeated ? (
+      {view.isDefeated && !isScoreOverlayOpen ? (
         <View style={[styles.defeatBackdrop, { backgroundColor: theme.backdrop }]}>
           <View
             style={[
@@ -548,6 +570,8 @@ export function RoguelikeGameScreen({
               isDark={isDark}
               onPress={() => {
                 setDismissedBossTag(null);
+                setSettledMoveNumber(0);
+                setScoreSnap(null);
                 controller.restartRun();
               }}
             />
@@ -568,7 +592,10 @@ export function RoguelikeGameScreen({
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
+  safeArea: {
+    flex: 1,
+    paddingTop: ANDROID_TOP_INSET,
+  },
   container: {
     flex: 1,
     width: '100%',
@@ -578,11 +605,10 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.s2,
     gap: SPACING.s2,
   },
-  relicStrip: { flexDirection: 'row', gap: 6 },
-  relicWrap: { flex: 1 },
+  relicStrip: { flexDirection: 'row', gap: 6, height: 54 },
   relicSlot: {
     flex: 1,
-    height: 58,
+    height: 54,
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
     alignItems: 'center',
@@ -590,8 +616,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     gap: 2,
   },
-  relicEmpty: { borderStyle: 'dashed', opacity: 0.55 },
-  relicName: { fontSize: 9, fontWeight: '700' },
+  relicEmpty: { borderStyle: 'dashed', opacity: 0.35 },
+  relicName: { fontSize: 8.5, fontWeight: '700' },
   evalBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -615,14 +641,12 @@ const styles = StyleSheet.create({
   },
   numText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   timesText: { fontSize: 13, fontWeight: '800' },
-  boardBox: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scoreBurst: {
-    position: 'absolute',
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: RADIUS.full,
+  boardBox: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    maxHeight: 225,
   },
-  scoreBurstText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   dock: {
     borderRadius: RADIUS.xl,
     borderWidth: BORDER_WIDTH.thin,

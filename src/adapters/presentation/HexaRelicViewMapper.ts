@@ -67,7 +67,7 @@ function mapShopRelicOffer(
   const canBuyDirect = isAvailable && !isFull && state.coins >= offer.price;
   const canSwap =
     isAvailable &&
-    state.equippedRelicIds.length > 0 &&
+    isFull &&
     state.coins + maxSellValue >= offer.price;
 
   return {
@@ -98,18 +98,24 @@ function mapShopView(state: HexaRelicState): RoguelikeShopViewDTO | null {
     relicOffers: shop.relicOffers.map((offer, idx) =>
       mapShopRelicOffer(offer, idx, state, isFull, maxSellValue),
     ),
-    extraOffers: shop.extraOffers.map((extra, offerIndex) => ({
-      offerIndex,
-      name: extra.name,
-      description: extra.description,
-      iconKey: extra.iconKey,
-      accentColor: extra.accentColor,
-      price: extra.price,
-      sold: extra.sold,
-      canBuy: !extra.sold && state.coins >= extra.price,
+    packOffers: shop.packOffers.map((pack, packIndex) => ({
+      packIndex,
+      kind: pack.kind,
+      name: pack.name,
+      subtitle: pack.subtitle,
+      price: pack.price,
+      opened: pack.opened,
+      canOpen: !pack.opened && !shop.openedPack && state.coins >= pack.price,
     })),
+    openedPack: shop.openedPack
+      ? {
+          packKind: shop.openedPack.packKind,
+          packName: shop.openedPack.packName,
+          options: shop.openedPack.options,
+        }
+      : null,
     rerollCost: shop.rerollCost,
-    canReroll: state.coins >= shop.rerollCost,
+    canReroll: !shop.openedPack && state.coins >= shop.rerollCost,
     lastRewardCoins: shop.lastRewardCoins,
     isRelicSlotsFull: isFull,
   };
@@ -237,11 +243,14 @@ function mapPreviewStats(
   }
   const def = RELIC_PATTERNS[preview.key];
   const level = state.patternLevels[preview.key] ?? 1;
+  const isForbiddenBasic =
+    state.blind.forbidBasicPatterns &&
+    (preview.key === 'pair' || preview.key === 'high_tile');
   return {
     previewPatternName: def.name,
     previewPatternLevel: level,
-    previewChips: def.baseChips + (level - 1) * def.upgradeChips,
-    previewMult: def.baseMult + (level - 1) * def.upgradeMult,
+    previewChips: isForbiddenBasic ? 0 : def.baseChips + (level - 1) * def.upgradeChips,
+    previewMult: isForbiddenBasic ? 0 : def.baseMult + (level - 1) * def.upgradeMult,
     previewCount: preview.coords.length,
   };
 }
@@ -253,18 +262,21 @@ function mapLastHand(state: HexaRelicState): RoguelikeLastHandDTO | null {
     moveNumber: state.moveCount,
     patternName: RELIC_PATTERNS[lh.patternKey].name,
     patternLevel: lh.patternLevel,
+    baseChips: lh.baseChips,
+    baseMult: lh.baseMult,
     finalChips: lh.finalChips,
     finalMult: lh.finalMult,
     totalPoints: lh.totalPoints,
     triggeredRelicIds: lh.triggeredRelicIds,
     triggeredLabels: lh.triggeredLabels,
+    steps: lh.steps,
   };
 }
 
 function mapAnteStages(state: HexaRelicState): readonly RoguelikeStageNodeDTO[] {
   const baseStage = (state.blind.ante - 1) * 3;
   return [0, 1, 2].map((offset) => {
-    const blind = buildBlindForStage(baseStage + offset);
+    const blind = buildBlindForStage(baseStage + offset, state.levelBossIndex);
     const round = offset + 1;
     const isCompleted =
       round < state.blind.roundInAnte ||
@@ -294,7 +306,7 @@ export function mapHexaRelicToViewDTO(
   const preview = detectBestRelicPattern(state.board);
   const patternKeys = new Set(preview ? preview.coords.map((c) => `${c.q},${c.r}`) : []);
   const { cells, placedHandIndices } = mapBoardCells(state, patternKeys);
-  const nextBlind = buildBlindForStage(state.stageIndex + 1);
+  const nextBlind = buildBlindForStage(state.stageIndex + 1, state.levelBossIndex);
 
   const hand: RoguelikeHandTileDTO[] = state.hand.map((tile, index) => ({
     id: tile.id,
@@ -322,6 +334,8 @@ export function mapHexaRelicToViewDTO(
     isBoss: state.blind.isBoss,
     bossRule: state.blind.bossRule,
     hideHandColors: state.blind.hideHandColors,
+    disabledColor: state.blind.disabledColor,
+    minTilesToPlay: state.blind.minTilesToPlay,
     roundScore: state.roundScore,
     targetScore: state.blind.targetScore,
     totalScore: state.score,
@@ -337,7 +351,11 @@ export function mapHexaRelicToViewDTO(
     patterns: mapPatterns(state),
     ...mapPreviewStats(state, preview),
     pendingCount: placedHandIndices.size,
-    canPlayHand: state.phase === 'PLAYING' && state.handsRemaining > 0 && preview !== null,
+    canPlayHand:
+      state.phase === 'PLAYING' &&
+      state.handsRemaining > 0 &&
+      placedHandIndices.size >= state.blind.minTilesToPlay &&
+      preview !== null,
     canDiscard:
       state.phase === 'PLAYING' &&
       state.discardsRemaining > 0 &&

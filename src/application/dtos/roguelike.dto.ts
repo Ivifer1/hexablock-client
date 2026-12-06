@@ -66,35 +66,63 @@ export interface RoguelikeShopRelicDTO {
   readonly canSwap: boolean;
 }
 
-export interface RoguelikeShopExtraDTO {
-  readonly offerIndex: number;
+export interface RoguelikeShopPackDTO {
+  readonly packIndex: number;
+  readonly kind: 'PATTERN_PACK' | 'RELIC_PACK';
+  readonly name: string;
+  readonly subtitle: string;
+  readonly price: number;
+  readonly opened: boolean;
+  readonly canOpen: boolean;
+}
+
+export interface RoguelikeOpenedPackOptionDTO {
+  readonly optionIndex: number;
+  readonly kind: 'PATTERN_UPGRADE' | 'RELIC';
+  readonly targetKey: string;
   readonly name: string;
   readonly description: string;
   readonly iconKey: string;
   readonly accentColor: string;
-  readonly price: number;
-  readonly sold: boolean;
-  readonly canBuy: boolean;
+  readonly rarity?: 'common' | 'rare' | 'epic' | 'legendary';
+}
+
+export interface RoguelikeOpenedPackDTO {
+  readonly packKind: 'PATTERN_PACK' | 'RELIC_PACK';
+  readonly packName: string;
+  readonly options: readonly RoguelikeOpenedPackOptionDTO[];
 }
 
 export interface RoguelikeShopViewDTO {
   readonly relicOffers: readonly RoguelikeShopRelicDTO[];
-  readonly extraOffers: readonly RoguelikeShopExtraDTO[];
+  readonly packOffers: readonly RoguelikeShopPackDTO[];
+  readonly openedPack: RoguelikeOpenedPackDTO | null;
   readonly rerollCost: number;
   readonly canReroll: boolean;
   readonly lastRewardCoins: number;
   readonly isRelicSlotsFull: boolean;
 }
 
+export interface RoguelikeCascadeStepDTO {
+  readonly kind: 'PATTERN' | 'RELIC';
+  readonly sourceId: string;
+  readonly label: string;
+  readonly chipsAfter: number;
+  readonly multAfter: number;
+}
+
 export interface RoguelikeLastHandDTO {
   readonly moveNumber: number;
   readonly patternName: string;
   readonly patternLevel: number;
+  readonly baseChips: number;
+  readonly baseMult: number;
   readonly finalChips: number;
   readonly finalMult: number;
   readonly totalPoints: number;
   readonly triggeredRelicIds: readonly string[];
   readonly triggeredLabels: Readonly<Record<string, string>>;
+  readonly steps: readonly RoguelikeCascadeStepDTO[];
 }
 
 export interface RoguelikeStageNodeDTO {
@@ -124,6 +152,8 @@ export interface RoguelikeViewDTO {
   readonly isBoss: boolean;
   readonly bossRule: string | null;
   readonly hideHandColors: boolean;
+  readonly disabledColor: string | null;
+  readonly minTilesToPlay: number;
   readonly roundScore: number;
   readonly targetScore: number;
   readonly totalScore: number;

@@ -56,9 +56,15 @@ function collectRingCoords(
   byKey: ReadonlyMap<string, PlacedEntry>,
 ): HexCoord[] | null {
   const ring: HexCoord[] = [];
+  let anchorTile: RelicTile | null = null;
   for (const [dq, dr] of AXIAL_DIRS) {
     const nb = getNeighbor(byKey, center, dq, dr);
     if (!nb) return null;
+    if (!anchorTile) {
+      anchorTile = nb.tile;
+    } else if (!colorsMatch(anchorTile, nb.tile)) {
+      return null;
+    }
     ring.push(nb.coord);
   }
   return ring;

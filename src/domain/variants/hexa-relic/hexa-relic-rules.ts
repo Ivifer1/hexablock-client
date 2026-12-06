@@ -1,3 +1,4 @@
+import { HexBoard } from '../../board/hex-board';
 import type { IBoard } from '../../board/iboard';
 import {
   BlockedCellsBoardModifier,
@@ -10,7 +11,7 @@ import type { IGameRules } from '../../rules/igame-rules';
 import type { ResolutionResult } from '../../rules/resolution-result';
 import { HexCoord } from '../../topology/hex-coord';
 import type { HexDirection } from '../../topology/hex-direction';
-import { buildBlindForStage } from './hexa-relic-blinds';
+import { buildBlindForStage, buildBoardShapeForLevel } from './hexa-relic-blinds';
 import { createRelicPowerUpRegistry } from './hexa-relic-powerups';
 import {
   applyShopMove,
@@ -21,6 +22,7 @@ import {
   HEXA_RELIC_EVENT_TYPES,
   RELIC_PATTERNS,
   RELIC_TILE_COLORS,
+  type CascadeStep,
   type DetectedPattern,
   type HexaRelicCell,
   type HexaRelicMove,
@@ -51,7 +53,7 @@ export function clearBoardForBlind(
 }
 
 export function generateRelicTile(random: IRandom, sequence: number): RelicTile {
-  const color = RELIC_TILE_COLORS[random.nextInt(0, 3)];
+  const color = RELIC_TILE_COLORS[random.nextInt(0, RELIC_TILE_COLORS.length - 1)];
   const value = TILE_VALUES[random.nextInt(0, TILE_VALUES.length - 1)];
   return Object.freeze({ id: `tile-${sequence}`, color, value, modifier: null });
 }
@@ -62,12 +64,19 @@ function isHandIndexPlaced(state: HexaRelicState, handIndex: number): boolean {
     .some((entry) => entry.content.handIndex === handIndex);
 }
 
+function isForbiddenBasicPattern(state: HexaRelicState, key: DetectedPattern['key']): boolean {
+  return state.blind.forbidBasicPatterns && (key === 'pair' || key === 'high_tile');
+}
+
 function evaluatePatternBase(
   state: HexaRelicState,
   match: DetectedPattern,
 ): { baseChips: number; baseMult: number; earnedCoins: number; level: number } {
-  const patDef = RELIC_PATTERNS[match.key];
   const level = state.patternLevels[match.key] ?? 1;
+  if (isForbiddenBasicPattern(state, match.key)) {
+    return { baseChips: 0, baseMult: 0, earnedCoins: 0, level };
+  }
+  const patDef = RELIC_PATTERNS[match.key];
   let baseChips = patDef.baseChips + (level - 1) * patDef.upgradeChips;
   let baseMult = patDef.baseMult + (level - 1) * patDef.upgradeMult;
   let earnedCoins = 0;
@@ -82,6 +91,38 @@ function evaluatePatternBase(
   return { baseChips, baseMult, earnedCoins, level };
 }
 
+function buildRelicEvalContext(
+  state: HexaRelicState,
+  match: DetectedPattern,
+  handsRemaining: number,
+  nextCoins: number,
+) {
+  const placedCount = state.board
+    .getOccupiedCells()
+    .filter((c) => Boolean(c.content.pendingTile)).length;
+  const matchedColors: RelicTile['color'][] = [];
+  const matchedValues: number[] = [];
+  for (const coord of match.coords) {
+    const tile = state.board.getCell(coord)?.pendingTile;
+    if (tile) {
+      matchedColors.push(tile.color);
+      matchedValues.push(tile.value);
+    }
+  }
+  return {
+    patternKey: match.key,
+    matchedCoords: match.coords,
+    handsLeftAfter: handsRemaining,
+    discardsRemaining: state.discardsRemaining,
+    coins: nextCoins,
+    distinctHandColors: new Set(state.hand.map((t) => t.color)).size,
+    unplayedHandCount: Math.max(0, state.hand.length - placedCount),
+    isBoss: state.blind.isBoss,
+    matchedColors,
+    matchedValues,
+  };
+}
+
 interface CascadeInput {
   readonly state: HexaRelicState;
   readonly match: DetectedPattern;
@@ -91,38 +132,63 @@ interface CascadeInput {
   readonly nextCoins: number;
 }
 
+function applyDeltaToTotals(
+  chips: number,
+  mult: number,
+  delta: { additivePoints?: number; additiveMultiplier?: number; multiplicativeMultiplier?: number },
+): { chips: number; mult: number } {
+  const nextChips = chips + (delta.additivePoints ?? 0);
+  const addedMult = delta.additiveMultiplier
+    ? Number((mult + delta.additiveMultiplier).toFixed(2))
+    : mult;
+  const nextMult = delta.multiplicativeMultiplier
+    ? Number((addedMult * delta.multiplicativeMultiplier).toFixed(2))
+    : addedMult;
+  return { chips: nextChips, mult: nextMult };
+}
+
 function evaluateRelicsCascade(input: CascadeInput): {
   finalChips: number;
   finalMult: number;
   triggeredRelicIds: readonly string[];
   triggeredLabels: Readonly<Record<string, string>>;
+  steps: readonly CascadeStep[];
 } {
   const { state, match, handsRemaining, nextCoins } = input;
   let finalChips = input.baseChips;
   let finalMult = input.baseMult;
   const triggeredRelicIds: string[] = [];
   const triggeredLabels: Record<string, string> = {};
-  const distinctHandColors = new Set(state.hand.map((t) => t.color)).size;
+  const steps: CascadeStep[] = [
+    Object.freeze({
+      kind: 'PATTERN' as const,
+      sourceId: match.key,
+      label: RELIC_PATTERNS[match.key].name,
+      chipsAfter: finalChips,
+      multAfter: finalMult,
+    }),
+  ];
+  const evalCtx = buildRelicEvalContext(state, match, handsRemaining, nextCoins);
+  const relicIds = input.baseChips === 0 && input.baseMult === 0 ? [] : state.equippedRelicIds;
 
-  for (const relicId of state.equippedRelicIds) {
-    const relic = findRelicById(relicId);
-    const delta = relic?.evaluateEffect({
-      patternKey: match.key,
-      matchedCoords: match.coords,
-      handsLeftAfter: handsRemaining,
-      coins: nextCoins,
-      distinctHandColors,
-    });
+  for (const relicId of relicIds) {
+    const delta = findRelicById(relicId)?.evaluateEffect(evalCtx);
     if (!delta) continue;
     triggeredRelicIds.push(relicId);
-    triggeredLabels[relicId] = delta.label ?? '+';
-    if (delta.additivePoints) finalChips += delta.additivePoints;
-    if (delta.additiveMultiplier) {
-      finalMult = Number((finalMult + delta.additiveMultiplier).toFixed(2));
-    }
-    if (delta.multiplicativeMultiplier) {
-      finalMult = Number((finalMult * delta.multiplicativeMultiplier).toFixed(2));
-    }
+    const label = delta.label ?? '+';
+    triggeredLabels[relicId] = label;
+    const updated = applyDeltaToTotals(finalChips, finalMult, delta);
+    finalChips = updated.chips;
+    finalMult = updated.mult;
+    steps.push(
+      Object.freeze({
+        kind: 'RELIC' as const,
+        sourceId: relicId,
+        label,
+        chipsAfter: finalChips,
+        multAfter: finalMult,
+      }),
+    );
   }
 
   if (state.doubleNextHand) {
@@ -135,13 +201,13 @@ function evaluateRelicsCascade(input: CascadeInput): {
     finalMult,
     triggeredRelicIds: Object.freeze(triggeredRelicIds),
     triggeredLabels: Object.freeze(triggeredLabels),
+    steps: Object.freeze(steps),
   };
 }
 
-function clearPendingTilesAndRefill(
+function consumePlayedTiles(
   state: HexaRelicState,
-  random: IRandom,
-): { nextBoard: HexaRelicState['board']; nextHand: readonly RelicTile[]; nextSeq: number } {
+): { nextBoard: HexaRelicState['board']; nextHand: readonly RelicTile[] } {
   const used = new Set<number>();
   let nextBoard = state.board;
   for (const { coord, content } of state.board.getOccupiedCells()) {
@@ -150,13 +216,8 @@ function clearPendingTilesAndRefill(
       nextBoard = nextBoard.clearCell(coord);
     }
   }
-  let nextSeq = state.tileSequence;
-  const nextHand = state.hand.map((tile, idx) => {
-    if (!used.has(idx)) return tile;
-    nextSeq += 1;
-    return generateRelicTile(random, nextSeq);
-  });
-  return { nextBoard, nextHand: Object.freeze(nextHand), nextSeq };
+  const nextHand = state.hand.filter((_, idx) => !used.has(idx));
+  return { nextBoard, nextHand: Object.freeze(nextHand) };
 }
 
 export class HexaRelicRules
@@ -184,7 +245,13 @@ export class HexaRelicRules
         state,
         move,
         this.random,
-        (s, nextStage) => clearBoardForBlind(s.board, buildBlindForStage(nextStage)),
+        (nextStage, shapeIdx, bossIdx) => {
+          const nextBlind = buildBlindForStage(nextStage, bossIdx);
+          const freshBoard = new HexBoard<HexaRelicCell>(
+            buildBoardShapeForLevel(shapeIdx),
+          );
+          return clearBoardForBlind(freshBoard, nextBlind);
+        },
         generateRelicTile,
       );
     }
@@ -203,15 +270,18 @@ export class HexaRelicRules
   }
 
   public evaluateStatus(state: HexaRelicState): GameStatus {
-    const outOfHands =
+    const outOfResources =
       state.phase === 'PLAYING' &&
-      state.handsRemaining <= 0 &&
-      state.roundScore < state.blind.targetScore;
-    return outOfHands ? GameStatus.LOST : GameStatus.PLAYING;
+      state.roundScore < state.blind.targetScore &&
+      (state.handsRemaining <= 0 || state.hand.length < state.blind.minTilesToPlay);
+    return outOfResources ? GameStatus.LOST : GameStatus.PLAYING;
   }
 
   public hasValidMoves(state: HexaRelicState): boolean {
-    return state.phase === 'SHOP' || state.handsRemaining > 0;
+    return (
+      state.phase === 'SHOP' ||
+      (state.handsRemaining > 0 && state.hand.length >= state.blind.minTilesToPlay)
+    );
   }
 
   private canPlaceTile(state: HexaRelicState, handIndex: number, coord: HexCoord): boolean {
@@ -231,6 +301,17 @@ export class HexaRelicRules
     );
   }
 
+  private canPlayCurrentHand(state: HexaRelicState): boolean {
+    const placedCount = state.board
+      .getOccupiedCells()
+      .filter((e) => Boolean(e.content.pendingTile)).length;
+    return (
+      state.handsRemaining > 0 &&
+      placedCount >= state.blind.minTilesToPlay &&
+      detectBestRelicPattern(state.board) !== null
+    );
+  }
+
   private isValidPlayingMove(state: HexaRelicState, move: HexaRelicMove): boolean {
     switch (move.type) {
       case 'PLACE_TILE':
@@ -242,7 +323,7 @@ export class HexaRelicRules
       case 'DISCARD_TILE':
         return this.canDiscardTile(state, move.handIndex);
       case 'PLAY_HAND':
-        return state.handsRemaining > 0 && detectBestRelicPattern(state.board) !== null;
+        return this.canPlayCurrentHand(state);
       case 'USE_POWERUP':
         return Boolean(
           this.powerUps
@@ -312,7 +393,7 @@ export class HexaRelicRules
     });
     const totalPoints = Math.round(cascade.finalChips * cascade.finalMult);
     const nextRoundScore = state.roundScore + totalPoints;
-    const { nextBoard, nextHand, nextSeq } = clearPendingTilesAndRefill(state, this.random);
+    const { nextBoard, nextHand } = consumePlayedTiles(state);
 
     const summary: LastHandSummary = Object.freeze({
       patternKey: match.key,
@@ -325,10 +406,11 @@ export class HexaRelicRules
       totalPoints,
       triggeredRelicIds: cascade.triggeredRelicIds,
       triggeredLabels: cascade.triggeredLabels,
+      steps: cascade.steps,
     });
 
     const cleared = nextRoundScore >= state.blind.targetScore;
-    const rewardCoins = cleared ? 4 + handsRemaining : 0;
+    const rewardCoins = cleared ? 3 + handsRemaining : 0;
     const nextShop = cleared
       ? generateShopState(state.equippedRelicIds, this.random, rewardCoins)
       : null;
@@ -345,7 +427,7 @@ export class HexaRelicRules
       phase: cleared ? 'SHOP' : 'PLAYING',
       shop: nextShop,
       lastHand: summary,
-      tileSequence: nextSeq,
+      tileSequence: state.tileSequence,
     });
   }
 }

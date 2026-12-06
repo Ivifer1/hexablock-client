@@ -8,21 +8,98 @@ import {
 } from '../game/HexBoardSvg';
 import type { Theme } from '../theme';
 
-export const RELIC_BOARD_VIEW_WIDTH = 340;
-export const RELIC_BOARD_VIEW_HEIGHT = 316;
+export const RELIC_BOARD_VIEW_WIDTH = 276;
+export const RELIC_BOARD_VIEW_HEIGHT = 248;
 export const RELIC_BOARD_HEX_SIZE = 22;
+
+const BLIND_TILE_COLOR = '#475569';
 
 interface RelicBoardViewProps {
   readonly cells: readonly RoguelikeCellDTO[];
   readonly hoverKey: string | null;
+  readonly hideBoardTiles: boolean;
+  readonly disabledColor: string | null;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly onCellPress: (q: number, r: number) => void;
 }
 
+interface CellVisuals {
+  readonly fill: string;
+  readonly fillOpacity: number;
+  readonly stroke: string;
+  readonly strokeWidth: number;
+  readonly label: string;
+  readonly labelColor: string;
+}
+
+function resolveCellVisuals(
+  cell: RoguelikeCellDTO,
+  opts: {
+    hoverKey: string | null;
+    hideBoardTiles: boolean;
+    disabledColor: string | null;
+    emptyFill: string;
+    emptyStroke: string;
+    filledStroke: string;
+  },
+): CellVisuals {
+  if (cell.frozen) {
+    return {
+      fill: '#DC2626',
+      fillOpacity: 0.2,
+      stroke: '#DC2626',
+      strokeWidth: 2,
+      label: '×',
+      labelColor: '#DC2626',
+    };
+  }
+  if (cell.color) {
+    if (opts.hideBoardTiles) {
+      return {
+        fill: BLIND_TILE_COLOR,
+        fillOpacity: 1,
+        stroke: opts.filledStroke,
+        strokeWidth: 1.8,
+        label: '?',
+        labelColor: '#FFFFFF',
+      };
+    }
+    const isDebuffed = opts.disabledColor === cell.color;
+    return {
+      fill: CELL_COLOR_PALETTE[cell.color] ?? '#E11D48',
+      fillOpacity: isDebuffed ? 0.42 : 1,
+      stroke: cell.isInPattern ? '#F59E0B' : opts.filledStroke,
+      strokeWidth: cell.isInPattern ? 3.2 : 1.8,
+      label: isDebuffed ? '0' : cell.value !== null ? String(cell.value) : '',
+      labelColor: '#FFFFFF',
+    };
+  }
+  if (opts.hoverKey === cell.key) {
+    return {
+      fill: '#10B981',
+      fillOpacity: 0.45,
+      stroke: '#059669',
+      strokeWidth: 3.2,
+      label: '',
+      labelColor: '#FFFFFF',
+    };
+  }
+  return {
+    fill: opts.emptyFill,
+    fillOpacity: 1,
+    stroke: opts.emptyStroke,
+    strokeWidth: 1.4,
+    label: '',
+    labelColor: '#FFFFFF',
+  };
+}
+
 export function RelicBoardView({
   cells,
   hoverKey,
+  hideBoardTiles,
+  disabledColor,
   theme,
   isDark,
   onCellPress,
@@ -41,53 +118,33 @@ export function RelicBoardView({
       >
         {cells.map((cell) => {
           const { x, y } = axialToPixel(cell.q, cell.r, RELIC_BOARD_HEX_SIZE);
-          const isHoveredEmpty = hoverKey === cell.key && !cell.frozen && !cell.color;
-          let fill = emptyFill;
-          let fillOpacity = 1;
-          let stroke = emptyStroke;
-          let strokeWidth = 1.4;
-
-          if (cell.frozen) {
-            fill = '#DC2626';
-            fillOpacity = 0.2;
-            stroke = '#DC2626';
-            strokeWidth = 2;
-          } else if (cell.color) {
-            fill = CELL_COLOR_PALETTE[cell.color] ?? '#E11D48';
-            stroke = cell.isInPattern ? '#F59E0B' : filledStroke;
-            strokeWidth = cell.isInPattern ? 3.2 : 1.8;
-          } else if (isHoveredEmpty) {
-            fill = '#10B981';
-            fillOpacity = 0.32;
-            stroke = '#10B981';
-            strokeWidth = 2.6;
-          }
-
-          const label = cell.frozen
-            ? '×'
-            : cell.value !== null
-              ? String(cell.value)
-              : '';
-
+          const vis = resolveCellVisuals(cell, {
+            hoverKey,
+            hideBoardTiles,
+            disabledColor,
+            emptyFill,
+            emptyStroke,
+            filledStroke,
+          });
           return (
             <G key={cell.key} onPress={() => onCellPress(cell.q, cell.r)}>
               <Polygon
                 points={hexPolygonPoints(x, y, RELIC_BOARD_HEX_SIZE - 2)}
-                fill={fill}
-                fillOpacity={fillOpacity}
-                stroke={stroke}
-                strokeWidth={strokeWidth}
+                fill={vis.fill}
+                fillOpacity={vis.fillOpacity}
+                stroke={vis.stroke}
+                strokeWidth={vis.strokeWidth}
               />
-              {label ? (
+              {vis.label ? (
                 <SvgText
                   x={x}
                   y={y + 4}
                   fontSize={cell.frozen ? 13 : 11}
                   fontWeight="800"
-                  fill={cell.frozen ? '#DC2626' : '#FFFFFF'}
+                  fill={vis.labelColor}
                   textAnchor="middle"
                 >
-                  {label}
+                  {vis.label}
                 </SvgText>
               ) : null}
             </G>
@@ -100,10 +157,9 @@ export function RelicBoardView({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     width: '100%',
-    maxWidth: 340,
-    minHeight: 220,
+    maxWidth: 276,
+    height: 198,
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',

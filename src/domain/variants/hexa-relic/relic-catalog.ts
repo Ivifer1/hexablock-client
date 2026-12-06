@@ -5,14 +5,20 @@ import type {
   HexaRelicState,
   RelicDefinition,
   RelicPatternKey,
+  RelicTileColor,
 } from './hexa-relic-types';
 
 export interface RelicEvalContext {
   readonly patternKey: RelicPatternKey;
   readonly matchedCoords: readonly HexCoord[];
   readonly handsLeftAfter: number;
+  readonly discardsRemaining: number;
   readonly coins: number;
   readonly distinctHandColors: number;
+  readonly unplayedHandCount: number;
+  readonly isBoss: boolean;
+  readonly matchedColors: readonly RelicTileColor[];
+  readonly matchedValues: readonly number[];
 }
 
 export interface RelicCatalogEntry extends RelicDefinition {
@@ -25,7 +31,11 @@ function isCenter(coord: HexCoord): boolean {
 
 function isPerimeter(coord: HexCoord): boolean {
   const dist = (Math.abs(coord.q) + Math.abs(coord.r) + Math.abs(-coord.q - coord.r)) / 2;
-  return dist === 3;
+  return dist >= 2;
+}
+
+function isBasicPattern(key: RelicPatternKey): boolean {
+  return key === 'high_tile' || key === 'pair';
 }
 
 export const RELIC_CATALOG: readonly RelicCatalogEntry[] = [
@@ -90,7 +100,7 @@ export const RELIC_CATALOG: readonly RelicCatalogEntry[] = [
   {
     id: 'gold_smith',
     name: 'Orfebre',
-    description: '+1 Mult por cada 2 monedas ahorradas',
+    description: '+1 Mult por cada 2 Hexcoin ahorrados',
     iconKey: 'coin',
     accentColor: '#D97706',
     rarity: 'rare',
@@ -177,6 +187,124 @@ export const RELIC_CATALOG: readonly RelicCatalogEntry[] = [
       label: '+20 / +2M',
     }),
   },
+  {
+    id: 'discard_vault',
+    name: 'Ahorrador',
+    description: '+4 Mult por cada descarte sin usar',
+    iconKey: 'shield',
+    accentColor: '#059669',
+    rarity: 'rare',
+    price: 10,
+    sellPrice: 4,
+    evaluateEffect: (ctx) =>
+      ctx.discardsRemaining > 0
+        ? {
+            additiveMultiplier: ctx.discardsRemaining * 4,
+            label: `+${ctx.discardsRemaining * 4} Mult`,
+          }
+        : null,
+  },
+  {
+    id: 'boss_slayer',
+    name: 'Cazador',
+    description: '×2.5 Mult durante rondas de Jefe',
+    iconKey: 'skull',
+    accentColor: '#E11D48',
+    rarity: 'epic',
+    price: 14,
+    sellPrice: 6,
+    evaluateEffect: (ctx) =>
+      ctx.isBoss ? { multiplicativeMultiplier: 2.5, label: '×2.5 Mult' } : null,
+  },
+  {
+    id: 'full_hand_sage',
+    name: 'Mano Llena',
+    description: '+15 Base por cada ficha que conservas en mano',
+    iconKey: 'hand',
+    accentColor: '#7C3AED',
+    rarity: 'rare',
+    price: 11,
+    sellPrice: 5,
+    evaluateEffect: (ctx) =>
+      ctx.unplayedHandCount > 0
+        ? {
+            additivePoints: ctx.unplayedHandCount * 15,
+            label: `+${ctx.unplayedHandCount * 15} Base`,
+          }
+        : null,
+  },
+  {
+    id: 'monolith',
+    name: 'Monolito',
+    description: '×2 Mult si todas las fichas del patrón valen 20+',
+    iconKey: 'pillar',
+    accentColor: '#0891B2',
+    rarity: 'epic',
+    price: 15,
+    sellPrice: 7,
+    evaluateEffect: (ctx) =>
+      ctx.matchedValues.length > 0 && ctx.matchedValues.every((v) => v >= 20)
+        ? { multiplicativeMultiplier: 2, label: '×2 Mult' }
+        : null,
+  },
+  {
+    id: 'quick_spark',
+    name: 'Chispa Rápida',
+    description: '+45 Base si aún te quedan 2 o más manos',
+    iconKey: 'bolt',
+    accentColor: '#D97706',
+    rarity: 'common',
+    price: 8,
+    sellPrice: 3,
+    evaluateEffect: (ctx) =>
+      ctx.handsLeftAfter >= 2 ? { additivePoints: 45, label: '+45 Base' } : null,
+  },
+  {
+    id: 'symphony',
+    name: 'Sinfonía',
+    description: '+45 Base y +3 Mult en Arco, Prisma o Flor',
+    iconKey: 'star',
+    accentColor: '#E11D48',
+    rarity: 'rare',
+    price: 12,
+    sellPrice: 5,
+    evaluateEffect: (ctx) =>
+      ctx.patternKey === 'chain' ||
+      ctx.patternKey === 'prisma' ||
+      ctx.patternKey === 'flower'
+        ? { additivePoints: 45, additiveMultiplier: 3, label: '+45 / +3M' }
+        : null,
+  },
+  {
+    id: 'alchemist',
+    name: 'Alquimista',
+    description: '+3 Mult en Par/Ficha Alta, +6 Mult en figuras',
+    iconKey: 'flask',
+    accentColor: '#7C3AED',
+    rarity: 'common',
+    price: 9,
+    sellPrice: 4,
+    evaluateEffect: (ctx) => {
+      const bonus = isBasicPattern(ctx.patternKey) ? 3 : 6;
+      return { additiveMultiplier: bonus, label: `+${bonus} Mult` };
+    },
+  },
+  {
+    id: 'cyan_core',
+    name: 'Núcleo Frío',
+    description: '+25 Base por cada ficha Cian o Esmeralda usada',
+    iconKey: 'gem',
+    accentColor: '#0891B2',
+    rarity: 'common',
+    price: 8,
+    sellPrice: 3,
+    evaluateEffect: (ctx) => {
+      const count = ctx.matchedColors.filter((c) => c === 'cyan' || c === 'emerald').length;
+      return count > 0
+        ? { additivePoints: count * 25, label: `+${count * 25} Base` }
+        : null;
+    },
+  },
 ];
 
 const RELIC_MAP = new Map<string, RelicCatalogEntry>(
@@ -195,15 +323,31 @@ export function createRelicScoringModifier(
     evaluate(context: TurnScoreContext<HexaRelicState>): ScoringModifierDelta | null {
       const summary = context.afterState.lastHand;
       if (!summary) return null;
-      const distinctHandColors = new Set(
-        context.beforeState.hand.map((tile) => tile.color),
-      ).size;
+      const before = context.beforeState;
+      const distinctHandColors = new Set(before.hand.map((tile) => tile.color)).size;
+      const placedCount = before.board
+        .getOccupiedCells()
+        .filter((c) => Boolean(c.content.pendingTile)).length;
+      const matchedColors: RelicTileColor[] = [];
+      const matchedValues: number[] = [];
+      for (const coord of summary.matchedCoords) {
+        const tile = before.board.getCell(coord)?.pendingTile;
+        if (tile) {
+          matchedColors.push(tile.color);
+          matchedValues.push(tile.value);
+        }
+      }
       return entry.evaluateEffect({
         patternKey: summary.patternKey,
         matchedCoords: summary.matchedCoords,
         handsLeftAfter: context.afterState.handsRemaining,
+        discardsRemaining: before.discardsRemaining,
         coins: context.afterState.coins,
         distinctHandColors,
+        unplayedHandCount: Math.max(0, before.hand.length - placedCount),
+        isBoss: before.blind.isBoss,
+        matchedColors,
+        matchedValues,
       });
     },
   };

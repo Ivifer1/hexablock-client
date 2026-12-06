@@ -41,10 +41,7 @@ export function RelicDetailModal({
       <Pressable
         style={[
           styles.card,
-          {
-            backgroundColor: theme.surface,
-            borderColor: rarityColor,
-          },
+          { backgroundColor: theme.surface, borderColor: rarityColor },
         ]}
         onPress={(e) => e.stopPropagation()}
       >
@@ -60,7 +57,7 @@ export function RelicDetailModal({
         </View>
 
         <View style={styles.emblemWrap}>
-          <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={82} />
+          <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={76} />
         </View>
 
         <Text style={[TYPOGRAPHY.title1, { color: theme.textPrimary, textAlign: 'center' }]}>
@@ -81,34 +78,12 @@ export function RelicDetailModal({
           </Text>
         </View>
 
-        <View style={styles.metaRow}>
-          <View
-            style={[
-              styles.metaPill,
-              { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderDefault },
-            ]}
-          >
-            <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>
-              Ranura
-            </Text>
-            <Text style={[styles.metaVal, { color: theme.textPrimary }]}>
-              #{relic.slotIndex + 1}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.metaPill,
-              { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderDefault },
-            ]}
-          >
-            <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>
-              Valor de venta
-            </Text>
-            <Text style={[styles.metaVal, { color: theme.warning }]}>
-              +{relic.sellPrice} Hexas
-            </Text>
-          </View>
-        </View>
+        <Text style={[styles.sellLine, { color: theme.textSecondary }]}>
+          Valor de venta:{' '}
+          <Text style={{ color: theme.warning, fontWeight: '800' }}>
+            +{relic.sellPrice} Hexcoin
+          </Text>
+        </Text>
 
         <AppButton
           label="Cerrar"
@@ -135,7 +110,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 330,
+    maxWidth: 310,
     borderRadius: RADIUS.xl,
     borderWidth: BORDER_WIDTH.thick,
     padding: SPACING.s5,
@@ -149,7 +124,7 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.thin,
   },
   rarityText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.9 },
-  emblemWrap: { marginVertical: 4 },
+  emblemWrap: { marginVertical: 2 },
   effectBox: {
     width: '100%',
     borderRadius: RADIUS.lg,
@@ -159,16 +134,5 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   effectTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
-  metaRow: { flexDirection: 'row', width: '100%', gap: SPACING.s2 },
-  metaPill: {
-    flex: 1,
-    borderRadius: RADIUS.md,
-    borderWidth: BORDER_WIDTH.thin,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    gap: 2,
-  },
-  metaLabel: { fontSize: 10, fontWeight: '600' },
-  metaVal: { fontSize: 13, fontWeight: '800' },
+  sellLine: { fontSize: 12, fontWeight: '600' },
 });

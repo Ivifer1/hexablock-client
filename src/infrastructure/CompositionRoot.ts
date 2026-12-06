@@ -147,6 +147,7 @@ import {
   type IPauseNavigationPort,
   type IRoguelikeActionsController,
   type IRoguelikeController,
+  type IRoguelikePackController,
   type IRoguelikeShopController,
   type ISessionActionsPort,
   type ISettingsAccountController,
@@ -343,6 +344,7 @@ export class CompositionRoot {
   public readonly roguelikeController: IRoguelikeController;
   public readonly roguelikeActionsController: IRoguelikeActionsController;
   public readonly roguelikeShopController: IRoguelikeShopController;
+  public readonly roguelikePackController: IRoguelikePackController;
   public readonly mergeGamePlayController: IMergeGamePlayController;
   public readonly sortSessionController: ISortSessionController;
   public readonly sortMoveActions: ISortMoveActionsController;
@@ -701,6 +703,7 @@ export class CompositionRoot {
     this.roguelikeController = relicController;
     this.roguelikeActionsController = relicController;
     this.roguelikeShopController = relicController;
+    this.roguelikePackController = relicController;
     this.mergeGamePlayController = new HexaMergeGameController({
       output: this.mergePlayOutput,
       catalog: this.modeRegistry,

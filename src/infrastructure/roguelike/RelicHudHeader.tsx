@@ -216,7 +216,9 @@ export function RelicHudHeader({
               { backgroundColor: theme.surface, borderColor: theme.borderDefault },
             ]}
           >
-            <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>Hexas</Text>
+            <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>
+              Hexcoin
+            </Text>
             <Text style={[styles.metricVal, { color: theme.warning }]}>{coins}</Text>
           </View>
         </View>

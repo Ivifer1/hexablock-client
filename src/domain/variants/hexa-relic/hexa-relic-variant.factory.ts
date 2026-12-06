@@ -4,8 +4,12 @@ import { PowerUpInventory } from '../../powerups';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
 import { GameStatus } from '../../rules/game-status';
-import { BoardShape } from '../../topology/board-shape';
-import { buildBlindForStage } from './hexa-relic-blinds';
+import {
+  BOARD_SHAPE_COUNT,
+  BOSS_BLUEPRINT_COUNT,
+  buildBlindForStage,
+  buildBoardShapeForLevel,
+} from './hexa-relic-blinds';
 import { RELIC_POWERUP_IDS } from './hexa-relic-powerups';
 import {
   clearBoardForBlind,
@@ -14,7 +18,6 @@ import {
 } from './hexa-relic-rules';
 import { createHexaRelicScoringPolicy } from './hexa-relic-scoring.policy';
 import {
-  BOARD_RADIUS,
   HAND_SIZE,
   type HexaRelicCell,
   type HexaRelicMove,
@@ -51,8 +54,10 @@ export class HexaRelicVariantFactory {
       random,
     });
 
-    const blind = buildBlindForStage(0);
-    const rawBoard = new HexBoard<HexaRelicCell>(BoardShape.hexagonal(BOARD_RADIUS));
+    const levelBossIndex = random.nextInt(0, BOSS_BLUEPRINT_COUNT - 1);
+    const levelShapeIndex = random.nextInt(0, BOARD_SHAPE_COUNT - 1);
+    const blind = buildBlindForStage(0, levelBossIndex);
+    const rawBoard = new HexBoard<HexaRelicCell>(buildBoardShapeForLevel(levelShapeIndex));
     const board = clearBoardForBlind(rawBoard, blind);
 
     const hand: RelicTile[] = [];
@@ -67,11 +72,13 @@ export class HexaRelicVariantFactory {
       status: GameStatus.PLAYING,
       phase: 'PLAYING',
       stageIndex: 0,
+      levelBossIndex,
+      levelShapeIndex,
       blind,
       roundScore: 0,
       handsRemaining: blind.maxHands,
       discardsRemaining: blind.maxDiscards,
-      coins: 5,
+      coins: 3,
       hand: Object.freeze(hand),
       equippedRelicIds: Object.freeze(['tri_geom']),
       patternLevels: INITIAL_PATTERN_LEVELS,

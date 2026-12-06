@@ -68,6 +68,7 @@ export type { IPauseNavigationPort } from './IPauseNavigationPort';
 export type { IProgressRepository } from './IProgressRepository';
 export type { IRoguelikeActionsController } from './IRoguelikeActionsController';
 export type { IRoguelikeController } from './IRoguelikeController';
+export type { IRoguelikePackController } from './IRoguelikePackController';
 export type { IRoguelikeShopController } from './IRoguelikeShopController';
 export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';

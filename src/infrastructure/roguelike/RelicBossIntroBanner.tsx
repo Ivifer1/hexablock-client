@@ -89,12 +89,12 @@ export function RelicBossIntroBanner({
           </View>
 
           <Animated.View style={{ transform: [{ scale: pulse }] }}>
-            <RelicEmblem iconKey="crown" color={theme.danger} size={86} />
+            <RelicEmblem iconKey="crown" color={theme.danger} size={64} />
           </Animated.View>
 
           <Text
             style={[
-              TYPOGRAPHY.title1,
+              TYPOGRAPHY.title2,
               { color: theme.textPrimary, textAlign: 'center' },
             ]}
           >
@@ -152,12 +152,12 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 340,
+    maxWidth: 290,
     borderRadius: RADIUS.xl,
     borderWidth: BORDER_WIDTH.thick,
-    padding: SPACING.s5,
+    padding: SPACING.s4,
     alignItems: 'center',
-    gap: SPACING.s3,
+    gap: SPACING.s2,
   },
   alertBadge: {
     paddingHorizontal: 14,

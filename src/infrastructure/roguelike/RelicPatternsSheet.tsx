@@ -30,14 +30,9 @@ export function RelicPatternsSheet({
       >
         <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
         <View style={styles.header}>
-          <View>
-            <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
-              Patrones Válidos
-            </Text>
-            <Text style={[TYPOGRAPHY.caption, { color: theme.textSecondary }]}>
-              Solo estas figuras puntúan al jugar tu mano
-            </Text>
-          </View>
+          <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
+            Patrones
+          </Text>
           <Pressable
             onPress={onClose}
             style={[
@@ -61,14 +56,9 @@ export function RelicPatternsSheet({
               <View style={[styles.diagram, { backgroundColor: theme.surfaceSubdued }]}>
                 <MiniPatternDiagram patternKey={pat.key} accentColor={accentColor} />
               </View>
-              <View style={styles.info}>
-                <View style={styles.nameRow}>
-                  <Text style={[styles.name, { color: theme.textPrimary }]}>{pat.name}</Text>
-                  <Text style={[styles.lvl, { color: accentColor }]}>Nv.{pat.level}</Text>
-                </View>
-                <Text style={[styles.desc, { color: theme.textSecondary }]}>
-                  {pat.description}
-                </Text>
+              <View style={styles.nameWrap}>
+                <Text style={[styles.name, { color: theme.textPrimary }]}>{pat.name}</Text>
+                <Text style={[styles.lvl, { color: accentColor }]}>Nv.{pat.level}</Text>
               </View>
               <Text style={styles.score}>
                 <Text style={{ color: '#0891B2' }}>{pat.baseChips}</Text>
@@ -91,7 +81,7 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
   sheet: {
-    maxHeight: '82%',
+    maxHeight: '76%',
     borderTopLeftRadius: RADIUS.xl,
     borderTopRightRadius: RADIUS.xl,
     borderTopWidth: BORDER_WIDTH.thin,
@@ -105,33 +95,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   closeBtn: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: RADIUS.full,
     borderWidth: BORDER_WIDTH.thin,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  list: { gap: SPACING.s2, paddingBottom: SPACING.s2 },
+  list: { gap: 6, paddingBottom: SPACING.s2 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
     borderRadius: RADIUS.md,
     borderWidth: BORDER_WIDTH.thin,
   },
   diagram: {
-    width: 48,
-    height: 40,
+    width: 46,
+    height: 36,
     borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  info: { flex: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nameWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { fontSize: 13, fontWeight: '800' },
   lvl: { fontSize: 10, fontWeight: '800' },
-  desc: { fontSize: 11, marginTop: 2 },
   score: { fontSize: 13, fontWeight: '800' },
 });

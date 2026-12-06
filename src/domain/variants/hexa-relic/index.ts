@@ -1,5 +1,5 @@
 export * from './hexa-relic-types';
-export { buildBlindForStage } from './hexa-relic-blinds';
+export { buildBlindForStage, buildBoardShapeForLevel } from './hexa-relic-blinds';
 export { detectBestRelicPattern } from './pattern-detector.service';
 export {
   RELIC_CATALOG,
