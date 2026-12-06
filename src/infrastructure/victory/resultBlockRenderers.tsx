@@ -122,7 +122,7 @@ function ObjectivesResultBlock({
     <View testID="victory-result-objectives" style={styles.objectivesBlock}>
       <View style={styles.objectivesHeader}>
         <View style={styles.objectivesLabelGroup}>
-          <LayersStackIcon color={ctx.accentColor} size={ICON_SIZE.sm} />
+          <LayersStackIcon color={ctx.theme.primary} size={ICON_SIZE.sm} />
           <Text style={styles.objectivesTitle}>{goalsText}</Text>
         </View>
         <Text style={styles.objectivesPercent}>{`${percent}%`}</Text>
@@ -201,7 +201,7 @@ function CustomResultBlock({
           style={styles.customTile}
         >
           <View style={styles.customHeader}>
-            <CheckCircleIcon color={ctx.accentColor} size={ICON_SIZE.xs} />
+            <CheckCircleIcon color={ctx.theme.primary} size={ICON_SIZE.xs} />
             <Text style={styles.customLabel}>
               {ctx.textCatalog.resolve(metric.label, ctx.locale)}
             </Text>
@@ -312,7 +312,7 @@ function createStyles(theme: Theme, accentColor: string) {
       fontSize: TYPOGRAPHY.bodyMedium.fontSize,
       lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
       fontWeight: '700',
-      color: accentColor,
+      color: theme.primary,
     },
     progressTrack: {
       width: '100%',
@@ -324,7 +324,7 @@ function createStyles(theme: Theme, accentColor: string) {
     progressFill: {
       height: '100%',
       borderRadius: RADIUS.full,
-      backgroundColor: accentColor,
+      backgroundColor: theme.primary,
     },
     targetBlock: {
       width: '100%',

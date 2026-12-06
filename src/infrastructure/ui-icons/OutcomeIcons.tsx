@@ -283,10 +283,39 @@ export function CloseMarkIcon({ color, size = ICON_SIZE.xs }: OutcomeIconProps) 
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M6 6l12 12M18 6L6 18"
+        d="M7 7l10 10M17 7L7 17"
         stroke={color}
-        strokeWidth={2.5}
+        strokeWidth={2.6}
         strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function BlockedNoMovesIcon({ color, size = ICON_SIZE.lg }: OutcomeIconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={12} r={8} stroke={color} strokeWidth={2.3} />
+      <Path
+        d="M6.6 6.6l10.8 10.8"
+        stroke={color}
+        strokeWidth={2.3}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function CrownIcon({ color, size = ICON_SIZE.lg }: OutcomeIconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M3 17l2-9 5 4 2-6 2 6 5-4 2 9H3Z"
+        fill={color}
+        fillOpacity={0.22}
+        stroke={color}
+        strokeWidth={2.1}
+        strokeLinejoin="round"
       />
     </Svg>
   );

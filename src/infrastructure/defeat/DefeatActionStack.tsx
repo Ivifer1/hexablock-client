@@ -1,19 +1,25 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ITextCatalog, SupportedLocale } from '../../application/ports';
 import type { DefeatAction } from '../../application/dtos';
-import { COMPONENT_SIZE, RADIUS, SPACING, type Theme } from '../theme';
-import { AppButton, type AppButtonIconContext, type AppButtonVariant } from '../ui';
+import { SPACING, type Theme } from '../theme';
+import {
+  AppButton,
+  type AppButtonIconContext,
+  type AppButtonVariant,
+  type AppButtonVariantStrategy,
+} from '../ui';
 import {
   HomeOutlineIcon,
   LevelsGridIcon,
   ReplayIcon,
 } from '../ui-icons/OutcomeIcons';
+import { elevatedSecondaryButtonVariant } from '../victory/OutcomeShared';
 
 export interface DefeatActionDescriptor {
   readonly labelKey: string;
   readonly testID: string;
-  readonly variant: AppButtonVariant;
+  readonly variant: AppButtonVariant | AppButtonVariantStrategy;
   readonly group: 'MAIN' | 'FOOTER';
   readonly icon?: (ctx: AppButtonIconContext) => ReactNode;
 }
@@ -31,14 +37,14 @@ export const DEFEAT_ACTION_DESCRIPTORS: Readonly<
   GO_TO_LEVELS: {
     labelKey: 'common.levels',
     testID: 'defeat-action-levels',
-    variant: 'ghost',
+    variant: elevatedSecondaryButtonVariant,
     group: 'FOOTER',
     icon: ({ color, size }) => <LevelsGridIcon color={color} size={size} />,
   },
   GO_HOME: {
     labelKey: 'common.home',
     testID: 'defeat-action-home',
-    variant: 'ghost',
+    variant: elevatedSecondaryButtonVariant,
     group: 'FOOTER',
     icon: ({ color, size }) => <HomeOutlineIcon color={color} size={size} />,
   },
@@ -46,6 +52,7 @@ export const DEFEAT_ACTION_DESCRIPTORS: Readonly<
 
 export interface DefeatActionStackProps {
   readonly availableActions: readonly DefeatAction[];
+  readonly isEndless?: boolean;
   readonly onAction: (action: DefeatAction) => void;
   readonly textCatalog: ITextCatalog;
   readonly locale: SupportedLocale;
@@ -56,6 +63,7 @@ export interface DefeatActionStackProps {
 
 export function DefeatActionStack({
   availableActions,
+  isEndless = false,
   onAction,
   textCatalog,
   locale,
@@ -63,7 +71,7 @@ export function DefeatActionStack({
   isDark,
   actionDescriptors,
 }: DefeatActionStackProps) {
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(), []);
   const descriptors = actionDescriptors
     ? { ...DEFEAT_ACTION_DESCRIPTORS, ...actionDescriptors }
     : DEFEAT_ACTION_DESCRIPTORS;
@@ -80,11 +88,13 @@ export function DefeatActionStack({
         {mainActions.map((action) => {
           const descriptor = descriptors[action];
           if (!descriptor) return null;
+          const labelKey =
+            action === 'RETRY' && isEndless ? 'defeat.play_again' : descriptor.labelKey;
           return (
             <AppButton
               key={action}
               testID={descriptor.testID}
-              label={textCatalog.resolve(descriptor.labelKey, locale)}
+              label={textCatalog.resolve(labelKey, locale)}
               onPress={() => onAction(action)}
               theme={theme}
               isDark={isDark}
@@ -99,12 +109,11 @@ export function DefeatActionStack({
 
       {footerActions.length > 0 ? (
         <View style={styles.footerRow}>
-          {footerActions.map((action, index) => {
+          {footerActions.map((action) => {
             const descriptor = descriptors[action];
             if (!descriptor) return null;
             return (
-              <Fragment key={action}>
-                {index > 0 ? <View style={styles.footerSeparatorDot} /> : null}
+              <View key={action} style={styles.footerCell}>
                 <AppButton
                   testID={descriptor.testID}
                   label={textCatalog.resolve(descriptor.labelKey, locale)}
@@ -113,9 +122,10 @@ export function DefeatActionStack({
                   isDark={isDark}
                   variant={descriptor.variant}
                   size="m"
+                  fullWidth
                   leftIcon={descriptor.icon}
                 />
-              </Fragment>
+              </View>
             );
           })}
         </View>
@@ -124,7 +134,7 @@ export function DefeatActionStack({
   );
 }
 
-function createStyles(theme: Theme) {
+function createStyles() {
   return StyleSheet.create({
     container: {
       width: '100%',
@@ -135,17 +145,13 @@ function createStyles(theme: Theme) {
       gap: SPACING.s2,
     },
     footerRow: {
+      width: '100%',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      flexWrap: 'wrap',
-      gap: SPACING.s3,
+      gap: SPACING.s2,
     },
-    footerSeparatorDot: {
-      width: COMPONENT_SIZE.footerSeparatorDot,
-      height: COMPONENT_SIZE.footerSeparatorDot,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.borderStrong,
+    footerCell: {
+      flex: 1,
     },
   });
 }

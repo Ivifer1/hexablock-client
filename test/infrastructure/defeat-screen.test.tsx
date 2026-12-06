@@ -74,10 +74,11 @@ describe('DefeatScreen UI (07 · Derrota)', () => {
     expect(screen.getByText('Partida terminada')).toBeTruthy();
     expect(screen.getByText('Ninguna pieza cabe en el tablero')).toBeTruthy();
     expect(screen.getByText('980')).toBeTruthy();
-    expect(screen.getByText('Récord: 1 240')).toBeTruthy();
+    expect(screen.getByText('Récord: 1.240')).toBeTruthy();
     expect(screen.getByText('6')).toBeTruthy();
     expect(screen.getByText('4m 12s')).toBeTruthy();
-    expect(screen.getByText('¡A sólo 260 pts de tu récord personal!')).toBeTruthy();
+    expect(screen.getByText('Volver a jugar')).toBeTruthy();
+    expect(screen.queryByTestId('defeat-tip-box')).toBeNull();
     expect(screen.queryByTestId('menu-screen-scroll')).toBeNull();
     expect(screen.getByTestId('menu-screen-body')).toBeTruthy();
     expect(screen.queryByTestId('defeat-new-best-badge')).toBeNull();
@@ -102,7 +103,8 @@ describe('DefeatScreen UI (07 · Derrota)', () => {
     expect(screen.getByText('Faltaron 2 pilas por ordenar')).toBeTruthy();
     expect(screen.getByText('410')).toBeTruthy();
     expect(screen.getByText('Récord personal: 520')).toBeTruthy();
-    expect(screen.getByTestId('defeat-tip-box')).toBeTruthy();
+    expect(screen.getByText('Reintentar')).toBeTruthy();
+    expect(screen.queryByTestId('defeat-tip-box')).toBeNull();
     expect(screen.getByTestId('defeat-grid-summary')).toBeTruthy();
     expect(screen.getByTestId('defeat-grid-dot-5')).toBeTruthy();
 
@@ -118,9 +120,10 @@ describe('DefeatScreen UI (07 · Derrota)', () => {
     expect(screen.getByText('No moves left')).toBeTruthy();
     expect(screen.getByText('No direction changes the board')).toBeTruthy();
     expect(screen.getByText('12,600')).toBeTruthy();
-    expect(screen.getByText('Best: 12,600')).toBeTruthy();
+    expect(screen.queryByTestId('defeat-best-row')).toBeNull();
     expect(screen.getByTestId('defeat-new-best-badge')).toBeTruthy();
     expect(screen.getByText('New best!')).toBeTruthy();
+    expect(screen.getByText('Play again')).toBeTruthy();
   });
 
   it('should_navigate_back_on_hardware_back_press', async () => {

@@ -8,7 +8,11 @@ import type {
 } from '../../application/ports';
 import type { PauseViewDTO } from '../../application/dtos';
 import { UI_SOUND_EFFECTS } from '../audio';
-import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
+import {
+  AnimatedFade,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
 import {
   BORDER_WIDTH,
   ICON_SIZE,
@@ -16,15 +20,19 @@ import {
   SPACING,
   TYPOGRAPHY,
   useTheme,
+  withAlpha,
   type Theme,
 } from '../theme';
 import {
   AppButton,
+  EmblemMedal,
   HEADER_ACTION_ICON_SIZE,
   HeaderIconButton,
+  ModalDepthStack,
   type AppButtonVariantStrategy,
 } from '../ui';
 import {
+  HomeMenuIcon,
   PauseBarsIcon,
   PauseSettingsGearIcon,
   PlayTriangleIcon,
@@ -50,15 +58,24 @@ export interface PauseOverlayProps {
 }
 
 const CARD_MAX_WIDTH = 326;
-const BADGE_SIZE = 56;
+const EMBLEM_SIZE = 58;
 
-const DANGER_LINK_VARIANT: AppButtonVariantStrategy = (theme) => ({
+const EXIT_LINK_VARIANT: AppButtonVariantStrategy = (theme) => ({
   backgroundColor: 'transparent',
   borderColor: 'transparent',
   borderWidth: 0,
-  textColor: theme.danger,
-  iconColor: theme.danger,
+  textColor: theme.textSecondary,
+  iconColor: theme.textSecondary,
   fontWeight: '600',
+});
+
+const AUDIO_ACTIVE_TONAL_VARIANT: AppButtonVariantStrategy = (theme, isDark) => ({
+  backgroundColor: withAlpha(theme.primary, isDark ? '24' : '18'),
+  borderColor: withAlpha(theme.primary, isDark ? '59' : '4D'),
+  borderWidth: BORDER_WIDTH.thin,
+  textColor: theme.primary,
+  iconColor: theme.primary,
+  fontWeight: '700',
 });
 
 export function PauseOverlay({
@@ -112,17 +129,18 @@ export function PauseOverlay({
         if (isOpen) controller.handleBack();
       }}
     >
-      <AnimatedFade
-        triggerKey="pause-backdrop"
-        visible={isOpen}
-        onExited={() => setIsRendered(false)}
-        animateOnMount
-        fromOpacity={0}
-        durationMs={MOTION_TIMINGS.screenTransition.durationMs}
-        reduceMotion={reduceMotion}
-        style={styles.backdropWrapper}
-      >
-        <View accessibilityViewIsModal style={styles.backdrop}>
+      <View accessibilityViewIsModal style={styles.modalRoot}>
+        <AnimatedFade
+          triggerKey="pause-backdrop"
+          visible={isOpen}
+          onExited={() => setIsRendered(false)}
+          animateOnMount
+          fromOpacity={0}
+          durationMs={MOTION_TIMINGS.modalBackdrop.durationMs}
+          exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
+          reduceMotion={reduceMotion}
+          style={styles.backdropLayer}
+        >
           <Pressable
             testID="pause-overlay-backdrop"
             accessibilityRole="button"
@@ -136,29 +154,32 @@ export function PauseOverlay({
             }}
             style={StyleSheet.absoluteFill}
           />
-          <AnimatedFade
-            triggerKey={activeView.confirmation ? 'confirm' : 'pause'}
-            visible={isOpen}
-            animateOnMount
-            fromOpacity={0}
-            fromScale={0.96}
-            durationMs={MOTION_TIMINGS.screenTransition.durationMs}
-            reduceMotion={reduceMotion}
-            style={styles.dialogContainer}
-          >
-            {activeView.confirmation ? (
-              <PauseConfirmDialog
-                title={textCatalog.resolve(activeView.confirmation.title, locale)}
-                message={textCatalog.resolve(activeView.confirmation.message, locale)}
-                cancelLabel={textCatalog.resolve(activeView.confirmation.cancelLabel, locale)}
-                confirmLabel={textCatalog.resolve(activeView.confirmation.confirmLabel, locale)}
-                theme={theme}
-                isDark={isDark}
-                onCancel={() => controller.resolveConfirmation(false)}
-                onConfirm={() => controller.resolveConfirmation(true)}
-              />
-            ) : (
-              <View testID="pause-overlay-card" style={styles.card}>
+        </AnimatedFade>
+
+        <ModalDepthStack
+          isOpen={isOpen}
+          childData={activeView.confirmation}
+          childKey={
+            activeView.confirmation
+              ? `confirm-${activeView.confirmation.kind}`
+              : 'confirm'
+          }
+          reduceMotion={reduceMotion}
+          renderChild={(confirmation) => (
+            <PauseConfirmDialog
+              kind={confirmation.kind}
+              title={textCatalog.resolve(confirmation.title, locale)}
+              message={textCatalog.resolve(confirmation.message, locale)}
+              cancelLabel={textCatalog.resolve(confirmation.cancelLabel, locale)}
+              confirmLabel={textCatalog.resolve(confirmation.confirmLabel, locale)}
+              theme={theme}
+              isDark={isDark}
+              onCancel={() => controller.resolveConfirmation(false)}
+              onConfirm={() => controller.resolveConfirmation(true)}
+            />
+          )}
+          renderParent={() => (
+            <View testID="pause-overlay-card" style={styles.card}>
                 {activeView.canOpenSettings ? (
                   <View style={styles.settingsCorner}>
                     <HeaderIconButton
@@ -174,9 +195,13 @@ export function PauseOverlay({
                   </View>
                 ) : null}
 
-                <View style={styles.iconBadge}>
-                  <PauseBarsIcon color={theme.primary} size={ICON_SIZE.lg + 4} />
-                </View>
+                <EmblemMedal
+                  color={theme.primary}
+                  size={EMBLEM_SIZE}
+                  isDark={isDark}
+                  icon={<PauseBarsIcon color={theme.primaryFg} size={ICON_SIZE.lg} />}
+                  style={styles.emblem}
+                />
 
                 <Text accessibilityRole="header" style={styles.title}>
                   {titleText}
@@ -194,7 +219,7 @@ export function PauseOverlay({
                       onPress={() => audioControls.onToggleSfx(!audioControls.sfxEnabled)}
                       theme={theme}
                       isDark={isDark}
-                      variant={audioControls.sfxEnabled ? 'primary' : 'secondary'}
+                      variant={audioControls.sfxEnabled ? AUDIO_ACTIVE_TONAL_VARIANT : 'secondary'}
                       size="m"
                       shape="pill"
                       soundEffect={audioControls.sfxEnabled ? UI_SOUND_EFFECTS.UI_TOGGLE : 'none'}
@@ -219,7 +244,7 @@ export function PauseOverlay({
                       }
                       theme={theme}
                       isDark={isDark}
-                      variant={audioControls.musicEnabled ? 'primary' : 'secondary'}
+                      variant={audioControls.musicEnabled ? AUDIO_ACTIVE_TONAL_VARIANT : 'secondary'}
                       size="m"
                       shape="pill"
                       soundEffect={UI_SOUND_EFFECTS.UI_TOGGLE}
@@ -273,35 +298,37 @@ export function PauseOverlay({
                     onPress={() => controller.requestConfirmation('EXIT')}
                     theme={theme}
                     isDark={isDark}
-                    variant={DANGER_LINK_VARIANT}
+                    variant={EXIT_LINK_VARIANT}
                     size="m"
                     fullWidth
+                    leftIcon={({ color }) => (
+                      <HomeMenuIcon color={color} size={ICON_SIZE.sm} />
+                    )}
                   />
                 </View>
               </View>
-            )}
-          </AnimatedFade>
-        </View>
-      </AnimatedFade>
+          )}
+        />
+      </View>
     </Modal>
   );
 }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
-    backdropWrapper: {
+    modalRoot: {
       flex: 1,
-    },
-    backdrop: {
-      flex: 1,
-      backgroundColor: theme.backdrop,
       alignItems: 'center',
       justifyContent: 'center',
       padding: SPACING.s6,
     },
-    dialogContainer: {
-      width: '100%',
-      alignItems: 'center',
+    backdropLayer: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: theme.backdrop,
     },
     card: {
       position: 'relative',
@@ -321,15 +348,7 @@ function createStyles(theme: Theme) {
       right: SPACING.s3,
       zIndex: 1,
     },
-    iconBadge: {
-      width: BADGE_SIZE,
-      height: BADGE_SIZE,
-      borderRadius: RADIUS.lg,
-      backgroundColor: theme.surfaceSubdued,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: theme.borderDefault,
-      alignItems: 'center',
-      justifyContent: 'center',
+    emblem: {
       marginBottom: SPACING.s3,
     },
     title: {

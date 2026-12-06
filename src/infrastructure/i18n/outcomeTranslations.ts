@@ -97,6 +97,10 @@ export const OUTCOME_TEXT_CATALOG: Readonly<
     es: 'Reintentar',
     en: 'Try again',
   },
+  'defeat.play_again': {
+    es: 'Volver a jugar',
+    en: 'Play again',
+  },
   'defeat.lines_cleared': {
     es: 'Líneas',
     en: 'Lines',

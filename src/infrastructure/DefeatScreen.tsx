@@ -71,12 +71,14 @@ export function DefeatScreen({
         view={view}
         accentColor={accentColor}
         theme={theme}
+        isDark={isDark}
         textCatalog={textCatalog}
         locale={locale}
       />
 
       <DefeatActionStack
         availableActions={view.availableActions}
+        isEndless={view.levelNumber === null || view.levelNumber === undefined}
         onAction={(action) => controller.executeAction(action)}
         textCatalog={textCatalog}
         locale={locale}
