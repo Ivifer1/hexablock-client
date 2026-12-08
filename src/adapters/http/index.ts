@@ -13,6 +13,7 @@ export {
   type HttpVariantLevelSourceConfig,
 } from './HttpVariantLevelSource';
 export { InMemoryLevelIdRegistry } from './InMemoryLevelIdRegistry';
-export { InMemoryTokenStore } from './InMemoryTokenStore';
+export { InMemoryTokenStore, type ITokenStore } from './InMemoryTokenStore';
+export { PersistentTokenStore } from './PersistentTokenStore';
 export { LocalSortLevelSource } from './LocalSortLevelSource';
 export { mapRemoteSortLevel, type RemoteLevelPayload } from './sort-level.mapper';

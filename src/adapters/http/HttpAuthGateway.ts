@@ -6,7 +6,7 @@ import type {
 } from '../../application/ports';
 import type { InMemoryHomeSessionReader } from '../presentation/InMemoryHomeSessionReader';
 import type { HttpClient } from './http-client';
-import type { InMemoryTokenStore } from './InMemoryTokenStore';
+import type { ITokenStore } from './InMemoryTokenStore';
 
 interface RemoteAuthUser {
   readonly id: string;
@@ -22,7 +22,7 @@ interface RemoteAuthResponse {
 
 export interface HttpAuthGatewayConfig {
   readonly httpClient: HttpClient;
-  readonly tokenStore: InMemoryTokenStore;
+  readonly tokenStore: ITokenStore;
   readonly sessionReader?: InMemoryHomeSessionReader;
 }
 
@@ -31,7 +31,7 @@ export interface HttpAuthGatewayConfig {
  */
 export class HttpAuthGateway implements IAuthGatewayPort {
   private readonly httpClient: HttpClient;
-  private readonly tokenStore: InMemoryTokenStore;
+  private readonly tokenStore: ITokenStore;
   private readonly sessionReader?: InMemoryHomeSessionReader;
 
   public constructor(config: HttpAuthGatewayConfig) {
@@ -49,6 +49,9 @@ export class HttpAuthGateway implements IAuthGatewayPort {
   }
 
   public async restoreSession(): Promise<boolean> {
+    if (!this.tokenStore.getToken()) {
+      await this.tokenStore.hydrate?.();
+    }
     if (!this.tokenStore.getToken()) {
       return false;
     }

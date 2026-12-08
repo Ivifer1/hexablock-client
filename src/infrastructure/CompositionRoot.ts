@@ -32,8 +32,10 @@ import {
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
   LocalSortLevelSource,
+  PersistentTokenStore,
   mapRemoteSortLevel,
   type HttpFetch,
+  type ITokenStore,
 } from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
@@ -154,6 +156,7 @@ import {
   type ITextCatalog,
   type IThemeController,
   type IThemePreference,
+  type ITokenStoragePort,
   type IVictoryController,
   type IVictoryNavigationPort,
   type LocaleCode,
@@ -173,6 +176,7 @@ import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
 import type { ModeIconComponent } from './mode-icons';
+import { ExpoTokenStorage } from './storage';
 
 const NOOP_NAVIGATOR: IHomeNavigationPort = {
   navigate: () => undefined,
@@ -250,6 +254,7 @@ export interface CompositionRootOptions {
   readonly isAccountSectionEnabled?: boolean;
   readonly apiBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
+  readonly tokenStorage?: ITokenStoragePort;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -350,6 +355,7 @@ export class CompositionRoot {
   private readonly sessionCompletedLevels = new Map<GameId, number>();
   private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
   private readonly progressRepository?: HttpProgressRepository;
+  private readonly liveAuthGateway?: HttpAuthGateway;
   private readonly pauseState: PauseStateHolder;
 
   public constructor(
@@ -411,7 +417,10 @@ export class CompositionRoot {
         }),
       });
     const defaultSessionReader = new InMemoryHomeSessionReader();
-    const tokenStore = new InMemoryTokenStore();
+    const tokenStorage = options.tokenStorage ?? (isTestRuntime() ? undefined : new ExpoTokenStorage());
+    const tokenStore: ITokenStore = tokenStorage
+      ? new PersistentTokenStore(tokenStorage)
+      : new InMemoryTokenStore();
     const resolvedApiBaseUrl = (
       options.apiBaseUrl ??
       process.env.EXPO_PUBLIC_API_URL ??
@@ -564,13 +573,15 @@ export class CompositionRoot {
     this.authState = new AuthStateHolder();
     this.authMockModeController = new AuthMockModeController(false);
     const defaultMockGateway = new MockAuthGateway(mutableSession);
-    const liveAuthGateway: IAuthGatewayPort = httpClient
+    const httpAuthGateway = httpClient
       ? new HttpAuthGateway({
           httpClient,
           tokenStore,
           sessionReader: mutableSessionReader,
         })
-      : new NoopAuthGateway();
+      : undefined;
+    this.liveAuthGateway = httpAuthGateway;
+    const liveAuthGateway: IAuthGatewayPort = httpAuthGateway ?? new NoopAuthGateway();
     this.authGateway =
       options.authGateway ??
       new ToggleableAuthGateway(
@@ -772,6 +783,20 @@ export class CompositionRoot {
       this.pauseNavigator,
     );
     this.textCatalog = textCatalog;
+  }
+
+  public async restoreSession(): Promise<boolean> {
+    if (!this.liveAuthGateway) {
+      return false;
+    }
+    const restored = await this.liveAuthGateway.restoreSession();
+    if (restored) {
+      this.initializeHome();
+      if (this.settingsOutput.current) {
+        this.settingsPresenter.present(this.settingsState.getSnapshot());
+      }
+    }
+    return restored;
   }
 
   public initializeHome(
