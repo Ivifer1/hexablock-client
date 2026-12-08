@@ -80,6 +80,7 @@ export type { ISortGamePlayOutputPort } from './output/ISortGamePlayOutputPort';
 export type { ITextCatalog, LocaleCode, SupportedLocale } from './ITextCatalog';
 export type { IThemeController } from './IThemeController';
 export type { IThemePreference, ThemeMode } from './IThemePreference';
+export type { ITokenStoragePort } from './ITokenStoragePort';
 export type { IUseCase } from './IUseCase';
 export type { IVariantLevelSource } from './IVariantLevelSource';
 export type { IVictoryController } from './IVictoryController';

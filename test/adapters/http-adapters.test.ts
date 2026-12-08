@@ -4,8 +4,10 @@ import {
   HttpLevelCatalogProvider,
   HttpProgressRepository,
   InMemoryTokenStore,
+  PersistentTokenStore,
   type HttpFetch,
 } from '../../src/adapters/http';
+import type { ITokenStoragePort } from '../../src/application/ports';
 import { GameProgress } from '../../src/domain/progress';
 import {
   DefaultLevelCatalogProvider,
@@ -137,6 +139,94 @@ describe('HttpAuthGateway', () => {
     expect(await gateway.restoreSession()).toBe(false);
     expect(tokenStore.getToken()).toBeNull();
     expect(sessionReader.getSnapshot()).toEqual({ isAuthenticated: false, displayName: null });
+  });
+
+  it('should_hydrate_persisted_token_on_restore_and_clear_storage_on_401', async () => {
+    let savedToken: string | null = 'persisted-jwt';
+    const storage: ITokenStoragePort = {
+      loadToken: jest.fn(async () => savedToken),
+      saveToken: jest.fn(async (token: string) => {
+        savedToken = token;
+      }),
+      clearToken: jest.fn(async () => {
+        savedToken = null;
+      }),
+    };
+    const fetchFn: jest.MockedFunction<HttpFetch> = jest
+      .fn()
+      .mockResolvedValueOnce(mockJsonResponse(200, { id: 'u1', username: 'leo', role: 'player' }))
+      .mockResolvedValueOnce(mockJsonResponse(401, { statusCode: 401 }));
+    const tokenStore = new PersistentTokenStore(storage);
+    const sessionReader = new InMemoryHomeSessionReader();
+    const gateway = new HttpAuthGateway({
+      httpClient: new HttpClient({
+        baseUrl: 'http://localhost:3000',
+        getToken: () => tokenStore.getToken(),
+        fetchFn,
+      }),
+      tokenStore,
+      sessionReader,
+    });
+
+    expect(await gateway.restoreSession()).toBe(true);
+    expect(sessionReader.getSnapshot()).toEqual({ isAuthenticated: true, displayName: 'leo' });
+    expect(storage.loadToken).toHaveBeenCalledTimes(1);
+
+    expect(await gateway.restoreSession()).toBe(false);
+    expect(tokenStore.getToken()).toBeNull();
+    expect(savedToken).toBeNull();
+    expect(storage.clearToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_preserve_persisted_token_when_restore_fails_due_to_network_error', async () => {
+    let savedToken: string | null = 'offline-jwt';
+    const storage: ITokenStoragePort = {
+      loadToken: jest.fn(async () => savedToken),
+      saveToken: jest.fn(async (token: string) => {
+        savedToken = token;
+      }),
+      clearToken: jest.fn(async () => {
+        savedToken = null;
+      }),
+    };
+    const fetchFn: jest.MockedFunction<HttpFetch> = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'));
+    const tokenStore = new PersistentTokenStore(storage);
+    const gateway = new HttpAuthGateway({
+      httpClient: new HttpClient({
+        baseUrl: 'http://localhost:3000',
+        getToken: () => tokenStore.getToken(),
+        fetchFn,
+      }),
+      tokenStore,
+    });
+
+    expect(await gateway.restoreSession()).toBe(false);
+    expect(savedToken).toBe('offline-jwt');
+    expect(storage.clearToken).not.toHaveBeenCalled();
+  });
+
+  it('should_not_overwrite_newer_local_mutation_when_hydrate_resolves_late', async () => {
+    let resolveLoad: ((value: string | null) => void) | undefined;
+    const storage: ITokenStoragePort = {
+      loadToken: jest.fn(
+        () =>
+          new Promise<string | null>((resolve) => {
+            resolveLoad = resolve;
+          }),
+      ),
+      saveToken: jest.fn(async () => undefined),
+      clearToken: jest.fn(async () => undefined),
+    };
+    const tokenStore = new PersistentTokenStore(storage);
+
+    const hydratePromise = tokenStore.hydrate();
+    tokenStore.clear();
+    resolveLoad?.('stale-jwt');
+    await hydratePromise;
+
+    expect(tokenStore.getToken()).toBeNull();
   });
 });
 

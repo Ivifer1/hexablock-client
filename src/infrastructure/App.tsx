@@ -474,6 +474,7 @@ export default function App() {
       }
     });
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
+    void compositionRoot.restoreSession();
     return () => {
       clearTimeout(bootTimer);
       unsubscribeHome();
