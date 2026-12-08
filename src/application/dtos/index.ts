@@ -22,6 +22,12 @@ export type {
 } from './game-controls.dto';
 export type { GameHudDTO, GameId, LevelNumber } from './game-hud.dto';
 export type {
+  FitCellViewDTO,
+  FitPieceViewDTO,
+  FitPlayViewDTO,
+  FitStarThresholdViewDTO,
+} from './fit-gameplay.dto';
+export type {
   CellPreviewState,
   GamePlayCellDTO,
   GamePlayViewDTO,

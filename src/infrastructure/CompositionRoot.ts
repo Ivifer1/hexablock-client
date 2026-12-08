@@ -4,6 +4,7 @@ import {
   AudioCatalog,
   AudioManager,
   CompositeGameEventSoundPolicy,
+  FitEventSoundPolicy,
   GameAudioEventListener,
   GameEventSoundMapPolicy,
   MergeEventSoundPolicy,
@@ -31,7 +32,9 @@ import {
   HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
+  LocalFitLevelSource,
   LocalSortLevelSource,
+  mapRemoteFitLevel,
   mapRemoteSortLevel,
   type HttpFetch,
 } from '../adapters/http';
@@ -39,6 +42,7 @@ import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   AuthOutputStore,
   DefeatOutputStore,
+  FitPlayOutputStore,
   GameControlsOutputStore,
   GameHudOutputStore,
   GamePlayOutputStore,
@@ -63,6 +67,7 @@ import {
   DefaultOutcomeMetricsPolicy,
   DefeatController,
   DefeatPresenter,
+  HexaFitGameController,
   HexaLinesGameController,
   HexaMergeGameController,
   HexaSortGameController,
@@ -121,6 +126,9 @@ import {
   type IAuthValidationPolicy,
   type IDefeatController,
   type IDefeatNavigationPort,
+  type IFitHistoryController,
+  type IFitMoveActionsController,
+  type IFitSessionController,
   type IGameAudioEventListener,
   type IGameEventSoundPolicy,
   type IGameModeRegistry,
@@ -163,6 +171,7 @@ import { LINES_EVENT_TYPES } from '../domain/variants/hexa-lines';
 import type {
   AuthEntryOrigin,
   AuthScreenMode,
+  FitPlayViewDTO,
   GameId,
   LevelSelectionItemDTO,
   ScreenLoadState,
@@ -289,6 +298,7 @@ export class CompositionRoot {
   public readonly gamePlayOutput: GamePlayOutputStore;
   public readonly mergePlayOutput: MergePlayOutputStore;
   public readonly sortPlayOutput: SortPlayOutputStore;
+  public readonly fitPlayOutput: FitPlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -338,6 +348,9 @@ export class CompositionRoot {
   public readonly mergeGamePlayController: IMergeGamePlayController;
   public readonly sortSessionController: ISortSessionController;
   public readonly sortMoveActions: ISortMoveActionsController;
+  public readonly fitSessionController: IFitSessionController;
+  public readonly fitMoveActions: IFitMoveActionsController;
+  public readonly fitHistoryController: IFitHistoryController;
   public readonly pauseNavigator: IPauseNavigationPort;
   public readonly pausePresenter: IPausePresenter;
   public readonly pauseController: IPauseController;
@@ -396,6 +409,7 @@ export class CompositionRoot {
     this.gamePlayOutput = new GamePlayOutputStore();
     this.mergePlayOutput = new MergePlayOutputStore();
     this.sortPlayOutput = new SortPlayOutputStore();
+    this.fitPlayOutput = new FitPlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
@@ -491,11 +505,21 @@ export class CompositionRoot {
       megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
       clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
     });
+    const fitSoundPolicy = new FitEventSoundPolicy({
+      placeSoundId: STANDARD_SOUND_EFFECTS.PIECE_PLACE,
+      rotateSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
+      removeSoundId: UI_SOUND_EFFECTS.UI_TOGGLE,
+      seamFitSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      halfMilestoneSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      nearCompleteSoundId: UI_SOUND_EFFECTS.COMBO_SUPER,
+      completeSoundId: STANDARD_SOUND_EFFECTS.VICTORY,
+    });
     const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
       tieredLinesClearSoundPolicy,
       defaultLinesSoundPolicy,
       mergeSoundPolicy,
       sortSoundPolicy,
+      fitSoundPolicy,
       ...(options.gameEventSoundPolicies ?? []),
     ]);
     this.gameAudioListener = new GameAudioEventListener({
@@ -757,6 +781,55 @@ export class CompositionRoot {
     });
     this.sortSessionController = sortController;
     this.sortMoveActions = sortController;
+    const localFitLevelSource = new LocalFitLevelSource();
+    const fitRemoteGameId = remoteGameIdMap.fit ?? 'hexa-fit';
+    const fitLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'fit',
+          remoteGameId: fitRemoteGameId,
+          mapRemoteLevel: mapRemoteFitLevel,
+          fallback: localFitLevelSource,
+          levelIdRegistry,
+        })
+      : localFitLevelSource;
+    const fitController = new HexaFitGameController({
+      output: this.fitPlayOutput,
+      catalog: this.modeRegistry,
+      levelSource: fitLevelSource,
+      progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onLevelCompleted: (summary) => {
+        const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
+        if (summary.score > prev) {
+          this.sessionBestScores.set(summary.gameId, summary.score);
+        }
+        const prevCompleted = this.sessionCompletedLevels.get(summary.gameId) ?? 0;
+        if (summary.levelNumber > prevCompleted) {
+          this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
+        }
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(
+          summary.gameId,
+          [
+            {
+              gameId: summary.gameId,
+              score: summary.score,
+              moves: summary.moves,
+              linesCleared: summary.stars,
+              maxStreak: 0,
+              finishedAtIso: summary.finishedAtIso,
+            },
+            ...list,
+          ].slice(0, 20),
+        );
+      },
+    });
+    this.fitSessionController = fitController;
+    this.fitMoveActions = fitController;
+    this.fitHistoryController = fitController;
     this.pauseState = new PauseStateHolder({
       isOpen: false,
       gameId: descriptors[0]?.id ?? 'lines',
@@ -900,6 +973,34 @@ export class CompositionRoot {
 
   public initializeSortLevel(levelNumber: number): void {
     this.sortSessionController.startLevel(levelNumber);
+  }
+
+  public initializeFitLevel(levelNumber: number): void {
+    this.fitSessionController.startLevel(levelNumber);
+  }
+
+  public presentFitVictory(view: FitPlayViewDTO, elapsedSeconds = 0): void {
+    const hasNextLevel = view.levelNumber < view.totalLevels;
+    const bestScore = this.sessionBestScores.get(view.gameId) ?? 0;
+    this.victoryPresenter.present({
+      gameId: view.gameId,
+      levelNumber: view.levelNumber,
+      title: { key: 'victory.title_level' },
+      score: view.score,
+      result: {
+        kind: 'LEVEL_STARS',
+        stars: view.starsEarned ?? 1,
+        maxStars: 3,
+        moves: view.moveCount,
+        elapsedSeconds,
+      },
+      isNewBest: view.score > 0 && view.score >= bestScore,
+      hasNextLevel,
+      canKeepPlaying: false,
+      availableActions: hasNextLevel
+        ? ['NEXT_LEVEL', 'REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME']
+        : ['REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME'],
+    });
   }
 
   public presentSortVictory(view: SortPlayViewDTO): void {

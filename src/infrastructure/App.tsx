@@ -14,6 +14,7 @@ import type {
   AuthEntryOrigin,
   AuthViewDTO,
   DefeatViewDTO,
+  FitPlayViewDTO,
   GameId,
   GamePlayViewDTO,
   HomeViewDTO,
@@ -31,6 +32,7 @@ import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
+import { HexaFitPlayScreen } from './HexaFitPlayScreen';
 import { HexaMergePlayScreen } from './HexaMergePlayScreen';
 import { HexaSortPlayScreen } from './HexaSortPlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
@@ -59,6 +61,7 @@ type ActiveScreen =
   | 'GAME'
   | 'MERGE_GAME'
   | 'SORT_GAME'
+  | 'FIT_GAME'
   | 'POINTS';
 
 interface TempMatchContext {
@@ -69,8 +72,8 @@ interface TempMatchContext {
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
-  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'TEMP_MATCH';
-  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'TEMP_MATCH';
+  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'FIT_GAME' | 'TEMP_MATCH';
+  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'FIT_GAME' | 'TEMP_MATCH';
   onOpenSettings: (origin?: SettingsEntryOrigin) => void;
   onReturnFromSettings: () => void;
   onOpenAuth: (origin: AuthEntryOrigin) => void;
@@ -86,6 +89,9 @@ const navigationHandlers: {
   onOpenSortLevel: (levelNumber: LevelNumber) => void;
   onRestartSortLevel: () => void;
   onNextSortLevel: () => void;
+  onOpenFitLevel: (levelNumber: LevelNumber) => void;
+  onRestartFitLevel: () => void;
+  onNextFitLevel: () => void;
   onRestartGame: () => void;
   onRestartMergeGame: () => void;
   onOpenPoints: () => void;
@@ -105,6 +111,9 @@ const navigationHandlers: {
   onOpenSortLevel: () => undefined,
   onRestartSortLevel: () => undefined,
   onNextSortLevel: () => undefined,
+  onOpenFitLevel: () => undefined,
+  onRestartFitLevel: () => undefined,
+  onNextFitLevel: () => undefined,
   onRestartGame: () => undefined,
   onRestartMergeGame: () => undefined,
   onOpenPoints: () => undefined,
@@ -166,6 +175,10 @@ const levelSelectionNavigator: ILevelSelectionNavigationPort = {
       navigationHandlers.onOpenSortLevel(levelNumber);
       return;
     }
+    if (gameId === 'fit') {
+      navigationHandlers.onOpenFitLevel(levelNumber);
+      return;
+    }
     navigationHandlers.onOpenTempMatch(gameId, levelNumber, 'LEVELS');
   },
   goBack: () => {
@@ -179,11 +192,19 @@ const victoryNavigator: IVictoryNavigationPort = {
       navigationHandlers.onNextSortLevel();
       return;
     }
+    if (gameId === 'fit') {
+      navigationHandlers.onNextFitLevel();
+      return;
+    }
     navigationHandlers.onAdvanceTempLevel(gameId);
   },
   replayLevel: (gameId) => {
     if (gameId === 'sort') {
       navigationHandlers.onRestartSortLevel();
+      return;
+    }
+    if (gameId === 'fit') {
+      navigationHandlers.onRestartFitLevel();
       return;
     }
     navigationHandlers.onReplayTempMatch(gameId);
@@ -238,6 +259,10 @@ const pauseNavigator: IPauseNavigationPort = {
     }
     if (navigationHandlers.pauseOrigin === 'SORT_GAME') {
       navigationHandlers.onRestartSortLevel();
+      return;
+    }
+    if (navigationHandlers.pauseOrigin === 'FIT_GAME') {
+      navigationHandlers.onRestartFitLevel();
       return;
     }
     navigationHandlers.onReplayTempMatch(gameId);
@@ -306,6 +331,9 @@ export default function App() {
   );
   const [sortPlayView, setSortPlayView] = useState<SortPlayViewDTO | null>(
     () => compositionRoot.sortPlayOutput.current ?? null,
+  );
+  const [fitPlayView, setFitPlayView] = useState<FitPlayViewDTO | null>(
+    () => compositionRoot.fitPlayOutput.current ?? null,
   );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
@@ -398,6 +426,25 @@ export default function App() {
       compositionRoot.sortSessionController.nextLevel();
       setActiveScreen('SORT_GAME');
     };
+    navigationHandlers.onOpenFitLevel = (levelNumber) => {
+      navigationHandlers.pauseOrigin = 'FIT_GAME';
+      navigationHandlers.defeatOrigin = 'FIT_GAME';
+      compositionRoot.initializeFitLevel(levelNumber);
+      compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
+      setActiveScreen('FIT_GAME');
+    };
+    navigationHandlers.onRestartFitLevel = () => {
+      navigationHandlers.pauseOrigin = 'FIT_GAME';
+      navigationHandlers.defeatOrigin = 'FIT_GAME';
+      compositionRoot.fitSessionController.restartLevel();
+      setActiveScreen('FIT_GAME');
+    };
+    navigationHandlers.onNextFitLevel = () => {
+      navigationHandlers.pauseOrigin = 'FIT_GAME';
+      navigationHandlers.defeatOrigin = 'FIT_GAME';
+      compositionRoot.fitSessionController.nextLevel();
+      setActiveScreen('FIT_GAME');
+    };
     navigationHandlers.onRestartGame = () => {
       void compositionRoot.gamePlayController.restart();
       setActiveScreen('GAME');
@@ -414,6 +461,7 @@ export default function App() {
       setGamePlayView(null);
       setMergePlayView(null);
       setSortPlayView(null);
+      setFitPlayView(null);
       setTempMatch(null);
       compositionRoot.initializeHome();
       setActiveScreen('HOME');
@@ -456,6 +504,13 @@ export default function App() {
         setActiveScreen('DEFEAT');
       }
     });
+    const unsubscribeFitGame = compositionRoot.fitPlayOutput.subscribe((nextView) => {
+      setFitPlayView(nextView);
+      if (nextView.isWon) {
+        compositionRoot.presentFitVictory(nextView);
+        setActiveScreen('VICTORY');
+      }
+    });
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
     return () => {
       clearTimeout(bootTimer);
@@ -468,6 +523,7 @@ export default function App() {
       unsubscribeGame();
       unsubscribeMergeGame();
       unsubscribeSortGame();
+      unsubscribeFitGame();
       unsubscribePause();
     };
   }, []);
@@ -512,6 +568,45 @@ export default function App() {
             onPause={() => {
               navigationHandlers.pauseOrigin = 'MERGE_GAME';
               compositionRoot.pauseController.open(mergePlayView.gameId, null);
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
+      );
+    }
+
+    if (activeScreen === 'FIT_GAME' && fitPlayView) {
+      return (
+        <>
+          <HexaFitPlayScreen
+            view={fitPlayView}
+            sessionController={compositionRoot.fitSessionController}
+            moveActions={compositionRoot.fitMoveActions}
+            historyController={compositionRoot.fitHistoryController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'FIT_GAME';
+              compositionRoot.pauseController.open(
+                fitPlayView.gameId,
+                fitPlayView.levelNumber,
+                'EXIT',
+              );
+            }}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'FIT_GAME';
+              compositionRoot.pauseController.open(
+                fitPlayView.gameId,
+                fitPlayView.levelNumber,
+              );
             }}
           />
           <PauseOverlay

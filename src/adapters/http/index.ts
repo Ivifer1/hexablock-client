@@ -14,5 +14,7 @@ export {
 } from './HttpVariantLevelSource';
 export { InMemoryLevelIdRegistry } from './InMemoryLevelIdRegistry';
 export { InMemoryTokenStore } from './InMemoryTokenStore';
+export { LocalFitLevelSource } from './LocalFitLevelSource';
 export { LocalSortLevelSource } from './LocalSortLevelSource';
+export { mapRemoteFitLevel, type RemoteFitLevelPayload } from './fit-level.mapper';
 export { mapRemoteSortLevel, type RemoteLevelPayload } from './sort-level.mapper';
