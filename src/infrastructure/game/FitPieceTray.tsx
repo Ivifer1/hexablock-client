@@ -511,7 +511,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
-    elevation: 2,
     userSelect: 'none',
   } as Record<string, unknown>,
   rotateText: {

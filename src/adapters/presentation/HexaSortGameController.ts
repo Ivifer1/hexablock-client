@@ -96,6 +96,29 @@ interface SortTurnTrace {
 const SORT_GAME_ID: GameId = 'sort';
 const DEFAULT_ANIMATION_STEP_DELAY_MS = 165;
 
+function hasSortLevelConfigChanged(
+  local: HexaSortLevelConfig,
+  remote: HexaSortLevelConfig,
+): boolean {
+  const localSignature = [
+    local.levelNumber,
+    local.clearedStacks,
+    local.seed,
+    local.clearThreshold ?? '',
+    local.boardCells?.length ?? 0,
+    local.colors.length,
+  ].join(':');
+  const remoteSignature = [
+    remote.levelNumber,
+    remote.clearedStacks,
+    remote.seed,
+    remote.clearThreshold ?? '',
+    remote.boardCells?.length ?? 0,
+    remote.colors.length,
+  ].join(':');
+  return localSignature !== remoteSignature;
+}
+
 /**
  * HexaSortGameController (Presentation/Application Adapter)
  *
@@ -201,30 +224,46 @@ export class HexaSortGameController
     }
 
     if (this.loadLevelsUseCase) {
+      const localLevel = findHexaSortLevel(levelNumber);
+      this.initializeSession(localLevel, this.totalLevels);
       void this.loadLevelsUseCase
         .execute({ gameId: SORT_GAME_ID, levelNumber })
         .then(
-          (result) => {
-            if (generation !== this.sessionGeneration) {
-              return;
-            }
-            this.initializeSession(
-              result.level ?? findHexaSortLevel(levelNumber),
-              result.totalLevels,
-            );
-          },
+          (result) => this.applyRemoteLevelResult(generation, localLevel, result),
           () => {
-            if (generation !== this.sessionGeneration) {
-              return;
-            }
-            this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
+            // Local level is already booted synchronously; keep playing offline.
           },
         );
       return;
     }
   }
 
-  private initializeSession(level: HexaSortLevelConfig, totalLevels: number): void {
+  private applyRemoteLevelResult(
+    generation: number,
+    localLevel: HexaSortLevelConfig,
+    result: LoadVariantLevelsResponse<HexaSortLevelConfig>,
+  ): void {
+    if (generation !== this.sessionGeneration) {
+      return;
+    }
+    const remoteLevel = result.level ?? localLevel;
+    const nextTotal = Math.max(1, result.totalLevels);
+    const hasNotMoved = (this.engine?.getState().moveCount ?? 0) === 0;
+    if (hasNotMoved && hasSortLevelConfigChanged(localLevel, remoteLevel)) {
+      this.initializeSession(remoteLevel, nextTotal, true);
+      return;
+    }
+    if (nextTotal !== this.totalLevels) {
+      this.totalLevels = nextTotal;
+      this.publishView();
+    }
+  }
+
+  private initializeSession(
+    level: HexaSortLevelConfig,
+    totalLevels: number,
+    silent = false,
+  ): void {
     this.currentLevelNumber = level.levelNumber;
     this.totalLevels = Math.max(1, totalLevels);
     this.isPaused = false;
@@ -272,7 +311,9 @@ export class HexaSortGameController
     this.undoRedoUseCase = new UndoRedoUseCase(engine);
     this.engine = engine;
 
-    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
+    if (!silent) {
+      this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
+    }
     void this.hydrateBestScore();
     this.publishView();
   }
@@ -475,7 +516,7 @@ export class HexaSortGameController
   }
 
   public nextLevel(): void {
-    const next = Math.min(HEXA_SORT_LEVELS.length, this.currentLevelNumber + 1);
+    const next = Math.min(this.totalLevels, this.currentLevelNumber + 1);
     this.startLevel(next);
   }
 

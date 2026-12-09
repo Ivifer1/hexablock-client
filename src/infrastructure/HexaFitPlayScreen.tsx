@@ -304,6 +304,9 @@ export function HexaFitPlayScreen({
     dragGhost,
     previewController,
     measureBoard,
+    resolveCoord,
+    previewAtCoord,
+    clearPreview,
     startDrag,
     moveDrag,
     endDrag,
@@ -453,8 +456,13 @@ export function HexaFitPlayScreen({
             lastX: pageX,
             lastY: pageY,
           };
-          setDraggingPiece(selected);
-          startDrag(selected, pageX, pageY, { previewImmediately: true });
+          measureBoard();
+          const coord = resolveCoord(selected, pageX, pageY);
+          if (coord) {
+            previewAtCoord(selected, coord.q, coord.r);
+          } else {
+            clearPreview();
+          }
         }
       },
       onMove: (pageX: number, pageY: number) => {
@@ -462,11 +470,18 @@ export function HexaFitPlayScreen({
         if (!active) return;
         active.lastX = pageX;
         active.lastY = pageY;
+        if (active.mode === 'selected') {
+          const coord = resolveCoord(active.piece, pageX, pageY);
+          if (coord) {
+            previewAtCoord(active.piece, coord.q, coord.r);
+          } else {
+            clearPreview();
+          }
+          return;
+        }
         const piece =
-          active.mode === 'placed'
-            ? (trayPiecesRef.current.find((item) => item.id === active.pieceId) ??
-              active.fallbackPiece)
-            : active.piece;
+          trayPiecesRef.current.find((item) => item.id === active.pieceId) ??
+          active.fallbackPiece;
         moveDrag(piece, pageX, pageY);
       },
       onEnd: (pageX: number, pageY: number) => {
@@ -496,13 +511,24 @@ export function HexaFitPlayScreen({
           return;
         }
 
-        const axial = endDrag(active.piece, dropX, dropY);
+        const axial = resolveCoord(active.piece, dropX, dropY);
+        clearPreview();
         if (axial) {
           void moveActions.placePiece(active.piece.id, axial.q, axial.r);
         }
       },
     });
-  }, [boardDragController, startDrag, moveDrag, endDrag, moveActions]);
+  }, [
+    boardDragController,
+    clearPreview,
+    endDrag,
+    measureBoard,
+    moveActions,
+    moveDrag,
+    previewAtCoord,
+    resolveCoord,
+    startDrag,
+  ]);
 
   const levelName = locale === 'es' ? view.levelNameEs : view.levelNameEn;
   const levelHeaderLabel = `${t('fit.level_label', { n: view.levelNumber })} · ${levelName}`;
@@ -644,6 +670,7 @@ export function HexaFitPlayScreen({
             theme={theme}
             isDark={isDark}
             previewController={previewController}
+            suppressedExitPieceId={draggingPiece?.id ?? null}
             onCellPress={handleCellPress}
             onCellPressIn={handleCellPressIn}
           />

@@ -329,6 +329,7 @@ export function HexaSortPlayScreen({
             activeTransfer={view.activeTransfer}
             activeClear={view.activeClear}
             moveCount={view.moveCount}
+            levelNumber={view.levelNumber}
             isDark={isDark}
             theme={theme}
             previewController={previewController}

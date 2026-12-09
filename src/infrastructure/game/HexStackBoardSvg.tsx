@@ -56,6 +56,7 @@ interface HexStackBoardSvgProps {
   readonly activeTransfer?: SortTransferAnimationDTO | null;
   readonly activeClear?: SortClearAnimationDTO | null;
   readonly moveCount: number;
+  readonly levelNumber?: number;
   readonly isDark: boolean;
   readonly theme?: Theme;
   readonly previewController?: BoardPreviewController;
@@ -354,6 +355,7 @@ export function HexStackBoardSvg({
   activeTransfer = null,
   activeClear = null,
   moveCount,
+  levelNumber,
   isDark,
   theme = LIGHT_THEME,
   previewController,
@@ -363,6 +365,7 @@ export function HexStackBoardSvg({
   const [containerSize, setContainerSize] = useState<number>(SORT_BOARD_VIEW_SIZE);
   const [dismissedFlashMove, setDismissedFlashMove] = useState<number>(-1);
   const [trackedMoveCount, setTrackedMoveCount] = useState<number>(moveCount);
+  const [trackedLevelNumber, setTrackedLevelNumber] = useState<number | undefined>(levelNumber);
   const [prevOccupiedStacks, setPrevOccupiedStacks] = useState<readonly SortCellViewDTO[]>(() =>
     cells.filter((c) => c.tiles.length > 0),
   );
@@ -371,12 +374,20 @@ export function HexStackBoardSvg({
   const hasCleared = cells.some((c) => c.justCleared);
   const flashActive = hasCleared && dismissedFlashMove !== moveCount;
 
-  if (moveCount !== trackedMoveCount) {
-    if (moveCount === 0 && trackedMoveCount > 0 && prevOccupiedStacks.length > 0) {
+  if (moveCount !== trackedMoveCount || levelNumber !== trackedLevelNumber) {
+    const isSameLevelRestart =
+      levelNumber === trackedLevelNumber &&
+      moveCount === 0 &&
+      trackedMoveCount > 0 &&
+      prevOccupiedStacks.length > 0;
+    if (isSameLevelRestart) {
       setVanishingStacks(prevOccupiedStacks);
       setVanishEpoch((prev) => prev + 1);
+    } else if (levelNumber !== trackedLevelNumber && vanishingStacks.length > 0) {
+      setVanishingStacks([]);
     }
     setTrackedMoveCount(moveCount);
+    setTrackedLevelNumber(levelNumber);
     setPrevOccupiedStacks(cells.filter((c) => c.tiles.length > 0));
   }
 

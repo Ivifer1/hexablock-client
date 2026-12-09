@@ -242,21 +242,23 @@ export const LIGHT_THEME = {
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
-    elevation: 1,
+    // Keep Android elevation at 0 so opacity-animated ancestors (MenuScreenShell,
+    // ModalDepthStack, AnimatedFade) never render rectangular shadow-box artifacts.
+    elevation: 0,
   },
   shadowMedium: {
     shadowColor: '#1E2229',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
-    elevation: 4,
+    elevation: 0,
   },
   shadowGlowPrimary: {
     shadowColor: '#0891B2',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.20,
     shadowRadius: 10,
-    elevation: 3,
+    elevation: 0,
   },
   /** Soft-UI emboss for interactive surfaces on cream backgrounds. */
   shadowSoftUp: {
@@ -305,21 +307,21 @@ export const DARK_THEME = {
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.16,
     shadowRadius: 3,
-    elevation: 1,
+    elevation: 0,
   },
   shadowMedium: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.28,
     shadowRadius: 12,
-    elevation: 4,
+    elevation: 0,
   },
   shadowGlowPrimary: {
     shadowColor: '#0891B2',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.30,
     shadowRadius: 12,
-    elevation: 3,
+    elevation: 0,
   },
   shadowSoftUp: {
     shadowColor: '#3A4158',

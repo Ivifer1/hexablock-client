@@ -253,9 +253,11 @@ function ReanimatedFade({
       if (targetExitTranslateY !== 0) {
         translateYValue.value = withTiming(targetExitTranslateY, exitConfig);
       }
+      // Add a 1-frame buffer so the UI-thread exit finishes reaching opacity 0
+      // before onExited unmounts the modal/overlay.
       const timer = setTimeout(() => {
         onExitedRef.current?.();
-      }, resolvedExitDurationMs);
+      }, resolvedExitDurationMs + 16);
       return () => {
         clearTimeout(timer);
       };

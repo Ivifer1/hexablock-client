@@ -231,13 +231,14 @@ export function HexaMergePlayScreen({
     };
   }, [activeTransition]);
 
+  const highlightedBoard = useMemo(
+    () => highlightHighestMergeTile(view.board, view.highestTile),
+    [view.board, view.highestTile],
+  );
+
   const displayBoard = useMemo(
-    () =>
-      highlightHighestMergeTile(
-        maskAnimatedBoardCells(view.board, activeTransition),
-        view.highestTile,
-      ),
-    [view.board, view.highestTile, activeTransition],
+    () => maskAnimatedBoardCells(highlightedBoard, activeTransition),
+    [highlightedBoard, activeTransition],
   );
 
   const handleBackPress = useCallback(() => {
@@ -492,7 +493,7 @@ export function HexaMergePlayScreen({
             })() : null}
             {activeTransition ? (
               <MergeBoardMotionOverlay
-                board={view.board}
+                board={highlightedBoard}
                 transition={activeTransition}
                 width={boardSize?.width ?? 320}
                 height={boardSize?.height ?? 320}

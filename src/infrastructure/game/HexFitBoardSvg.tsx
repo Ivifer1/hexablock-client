@@ -20,7 +20,7 @@ export const FIT_BOARD_VIEW_SIZE = 360;
 const FIT_BOARD_PADDING = 22;
 const MAX_FIT_HEX_SIZE = 36;
 const MIN_FIT_HEX_SIZE = 15;
-const CELL_ENTER_DURATION_MS = 155;
+const CELL_ENTER_DURATION_MS = 280;
 const CELL_EXIT_DURATION_MS = 210;
 const CELL_EXIT_LIFT_DISTANCE = 10;
 
@@ -224,6 +224,7 @@ interface HexFitBoardSvgProps {
   readonly theme?: Theme;
   readonly isDark?: boolean;
   readonly previewController?: BoardPreviewController;
+  readonly suppressedExitPieceId?: string | null;
   readonly onCellPress?: (cell: FitCellViewDTO) => void;
   readonly onCellPressIn?: (cell: FitCellViewDTO) => void;
 }
@@ -233,6 +234,7 @@ export function HexFitBoardSvg({
   theme = LIGHT_THEME,
   isDark = false,
   previewController,
+  suppressedExitPieceId = null,
   onCellPress,
   onCellPressIn,
 }: HexFitBoardSvgProps) {
@@ -349,7 +351,9 @@ export function HexFitBoardSvg({
 
       {exitingCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
-          {exitingCells.map((cell) => {
+          {exitingCells
+            .filter((cell) => !suppressedExitPieceId || cell.pieceId !== suppressedExitPieceId)
+            .map((cell) => {
             const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
             const left = (layout.offsetX + x) * scale - halfPopBox;
             const top = (layout.offsetY + y) * scale - halfPopBox;
