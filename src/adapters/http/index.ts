@@ -13,7 +13,8 @@ export {
   type HttpVariantLevelSourceConfig,
 } from './HttpVariantLevelSource';
 export { InMemoryLevelIdRegistry } from './InMemoryLevelIdRegistry';
-export { InMemoryTokenStore } from './InMemoryTokenStore';
+export { InMemoryTokenStore, type ITokenStore } from './InMemoryTokenStore';
+export { PersistentTokenStore } from './PersistentTokenStore';
 export { LocalFitLevelSource } from './LocalFitLevelSource';
 export { LocalSortLevelSource } from './LocalSortLevelSource';
 export { mapRemoteFitLevel, type RemoteFitLevelPayload } from './fit-level.mapper';

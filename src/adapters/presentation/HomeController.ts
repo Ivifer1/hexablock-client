@@ -14,6 +14,7 @@ export type { HomeDestination };
 const DEFAULT_ENTRY_DESTINATION_MAP: Readonly<Record<GameEntryKind, HomeDestination>> = {
   DIRECT: 'DIRECT',
   LEVELS: 'LEVELS',
+  ROGUELIKE: 'ROGUELIKE',
 };
 
 export class HomeController implements IHomeController {

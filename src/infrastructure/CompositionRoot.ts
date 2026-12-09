@@ -35,8 +35,10 @@ import {
   LocalFitLevelSource,
   LocalSortLevelSource,
   mapRemoteFitLevel,
+  PersistentTokenStore,
   mapRemoteSortLevel,
   type HttpFetch,
+  type ITokenStore,
 } from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
@@ -50,6 +52,7 @@ import {
   LevelSelectionOutputStore,
   MergePlayOutputStore,
   PauseOutputStore,
+  RoguelikeOutputStore,
   SettingsOutputStore,
   SortPlayOutputStore,
   VictoryOutputStore,
@@ -69,6 +72,7 @@ import {
   DefeatPresenter,
   HexaFitGameController,
   HexaLinesGameController,
+  HexaRelicGameController,
   HexaMergeGameController,
   HexaSortGameController,
   HomeController,
@@ -152,6 +156,10 @@ import {
   type IOutcomeMetricsPolicyRegistry,
   type IPauseController,
   type IPauseNavigationPort,
+  type IRoguelikeActionsController,
+  type IRoguelikeController,
+  type IRoguelikePackController,
+  type IRoguelikeShopController,
   type ISessionActionsPort,
   type ISettingsAccountController,
   type ISettingsNavigationPort,
@@ -162,6 +170,7 @@ import {
   type ITextCatalog,
   type IThemeController,
   type IThemePreference,
+  type ITokenStoragePort,
   type IVictoryController,
   type IVictoryNavigationPort,
   type LocaleCode,
@@ -182,6 +191,7 @@ import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
 import type { ModeIconComponent } from './mode-icons';
+import { ExpoTokenStorage } from './storage';
 
 const NOOP_NAVIGATOR: IHomeNavigationPort = {
   navigate: () => undefined,
@@ -259,6 +269,7 @@ export interface CompositionRootOptions {
   readonly isAccountSectionEnabled?: boolean;
   readonly apiBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
+  readonly tokenStorage?: ITokenStoragePort;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -296,6 +307,7 @@ export class CompositionRoot {
   public readonly hudOutput: GameHudOutputStore;
   public readonly controlsOutput: GameControlsOutputStore;
   public readonly gamePlayOutput: GamePlayOutputStore;
+  public readonly roguelikeOutput: RoguelikeOutputStore;
   public readonly mergePlayOutput: MergePlayOutputStore;
   public readonly sortPlayOutput: SortPlayOutputStore;
   public readonly fitPlayOutput: FitPlayOutputStore;
@@ -345,6 +357,10 @@ export class CompositionRoot {
   public readonly defeatController: IDefeatController;
   public readonly gamePlayController: IGamePlayController;
   public readonly gamePieceActions: IGamePieceActionsController;
+  public readonly roguelikeController: IRoguelikeController;
+  public readonly roguelikeActionsController: IRoguelikeActionsController;
+  public readonly roguelikeShopController: IRoguelikeShopController;
+  public readonly roguelikePackController: IRoguelikePackController;
   public readonly mergeGamePlayController: IMergeGamePlayController;
   public readonly sortSessionController: ISortSessionController;
   public readonly sortMoveActions: ISortMoveActionsController;
@@ -363,6 +379,7 @@ export class CompositionRoot {
   private readonly sessionCompletedLevels = new Map<GameId, number>();
   private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
   private readonly progressRepository?: HttpProgressRepository;
+  private readonly liveAuthGateway?: HttpAuthGateway;
   private readonly pauseState: PauseStateHolder;
 
   public constructor(
@@ -407,6 +424,7 @@ export class CompositionRoot {
     this.hudOutput = new GameHudOutputStore();
     this.controlsOutput = new GameControlsOutputStore();
     this.gamePlayOutput = new GamePlayOutputStore();
+    this.roguelikeOutput = new RoguelikeOutputStore();
     this.mergePlayOutput = new MergePlayOutputStore();
     this.sortPlayOutput = new SortPlayOutputStore();
     this.fitPlayOutput = new FitPlayOutputStore();
@@ -425,7 +443,10 @@ export class CompositionRoot {
         }),
       });
     const defaultSessionReader = new InMemoryHomeSessionReader();
-    const tokenStore = new InMemoryTokenStore();
+    const tokenStorage = options.tokenStorage ?? (isTestRuntime() ? undefined : new ExpoTokenStorage());
+    const tokenStore: ITokenStore = tokenStorage
+      ? new PersistentTokenStore(tokenStorage)
+      : new InMemoryTokenStore();
     const resolvedApiBaseUrl = (
       options.apiBaseUrl ??
       process.env.EXPO_PUBLIC_API_URL ??
@@ -588,13 +609,15 @@ export class CompositionRoot {
     this.authState = new AuthStateHolder();
     this.authMockModeController = new AuthMockModeController(false);
     const defaultMockGateway = new MockAuthGateway(mutableSession);
-    const liveAuthGateway: IAuthGatewayPort = httpClient
+    const httpAuthGateway = httpClient
       ? new HttpAuthGateway({
           httpClient,
           tokenStore,
           sessionReader: mutableSessionReader,
         })
-      : new NoopAuthGateway();
+      : undefined;
+    this.liveAuthGateway = httpAuthGateway;
+    const liveAuthGateway: IAuthGatewayPort = httpAuthGateway ?? new NoopAuthGateway();
     this.authGateway =
       options.authGateway ??
       new ToggleableAuthGateway(
@@ -715,6 +738,22 @@ export class CompositionRoot {
     });
     this.gamePlayController = linesController;
     this.gamePieceActions = linesController;
+    const relicController = new HexaRelicGameController({
+      output: this.roguelikeOutput,
+      catalog: this.modeRegistry,
+      progressRepository,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onBestScoreUpdated: (gameId, bestScore) => {
+        const prev = this.sessionBestScores.get(gameId) ?? 0;
+        if (bestScore > prev) {
+          this.sessionBestScores.set(gameId, bestScore);
+        }
+      },
+    });
+    this.roguelikeController = relicController;
+    this.roguelikeActionsController = relicController;
+    this.roguelikeShopController = relicController;
+    this.roguelikePackController = relicController;
     this.mergeGamePlayController = new HexaMergeGameController({
       output: this.mergePlayOutput,
       catalog: this.modeRegistry,
@@ -847,6 +886,20 @@ export class CompositionRoot {
     this.textCatalog = textCatalog;
   }
 
+  public async restoreSession(): Promise<boolean> {
+    if (!this.liveAuthGateway) {
+      return false;
+    }
+    const restored = await this.liveAuthGateway.restoreSession();
+    if (restored) {
+      this.initializeHome();
+      if (this.settingsOutput.current) {
+        this.settingsPresenter.present(this.settingsState.getSnapshot());
+      }
+    }
+    return restored;
+  }
+
   public initializeHome(
     state: ScreenLoadState = 'NORMAL',
     isPointsAvailable = true,
@@ -934,6 +987,10 @@ export class CompositionRoot {
 
   public initializeGame(gameId: GameId): void {
     void this.gamePlayController.start(gameId);
+  }
+
+  public initializeRoguelike(gameId: GameId): void {
+    this.roguelikeController.startRun(gameId);
   }
 
   public initializeMergeGame(gameId: GameId): void {

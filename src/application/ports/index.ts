@@ -66,6 +66,10 @@ export type {
 export type { IPauseController } from './IPauseController';
 export type { IPauseNavigationPort } from './IPauseNavigationPort';
 export type { IProgressRepository } from './IProgressRepository';
+export type { IRoguelikeActionsController } from './IRoguelikeActionsController';
+export type { IRoguelikeController } from './IRoguelikeController';
+export type { IRoguelikePackController } from './IRoguelikePackController';
+export type { IRoguelikeShopController } from './IRoguelikeShopController';
 export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';
 export type { ISettingsNavigationPort } from './ISettingsNavigationPort';
@@ -80,6 +84,7 @@ export type { ISortGamePlayOutputPort } from './output/ISortGamePlayOutputPort';
 export type { ITextCatalog, LocaleCode, SupportedLocale } from './ITextCatalog';
 export type { IThemeController } from './IThemeController';
 export type { IThemePreference, ThemeMode } from './IThemePreference';
+export type { ITokenStoragePort } from './ITokenStoragePort';
 export type { IUseCase } from './IUseCase';
 export type { IVariantLevelSource } from './IVariantLevelSource';
 export type { IVictoryController } from './IVictoryController';

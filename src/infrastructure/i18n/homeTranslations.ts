@@ -15,6 +15,7 @@ export const HOME_TEXT_CATALOG: Readonly<
   },
   'home.entry_direct': { es: 'Partida directa', en: 'Direct play' },
   'home.entry_levels': { es: 'Por niveles', en: 'Level mode' },
+  'home.entry_roguelike': { es: 'Modo Bonus · Roguelike', en: 'Bonus · Roguelike' },
   'game.lines.name': { es: 'Hexa Lines', en: 'Hexa Lines' },
   'game.lines.short_name': { es: 'Lines', en: 'Lines' },
   'game.lines.desc': {
@@ -38,6 +39,12 @@ export const HOME_TEXT_CATALOG: Readonly<
   'game.merge.desc': {
     es: 'Desliza y fusiona fichas hasta llegar a la meta.',
     en: 'Slide and merge tiles to reach the target.',
+  },
+  'game.relic.name': { es: 'Hexa Relic', en: 'Hexa Relic' },
+  'game.relic.short_name': { es: 'Relic', en: 'Relic' },
+  'game.relic.desc': {
+    es: 'Arma figuras y reliquias para superar rondas.',
+    en: 'Build patterns and relics to beat rounds.',
   },
   'common.sign_in': { es: 'Iniciar sesión', en: 'Sign in' },
   'common.best_none': { es: 'Sin récord aún', en: 'No best score yet' },

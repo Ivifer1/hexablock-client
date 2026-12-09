@@ -85,3 +85,19 @@ export type {
   VictoryResultSummary,
   VictoryViewDTO,
 } from './victory.dto';
+export type {
+  RoguelikeCascadeStepDTO,
+  RoguelikeCellDTO,
+  RoguelikeHandTileDTO,
+  RoguelikeLastHandDTO,
+  RoguelikeOpenedPackDTO,
+  RoguelikeOpenedPackOptionDTO,
+  RoguelikePatternInfoDTO,
+  RoguelikePowerUpDTO,
+  RoguelikeRelicDTO,
+  RoguelikeShopPackDTO,
+  RoguelikeShopRelicDTO,
+  RoguelikeShopViewDTO,
+  RoguelikeStageNodeDTO,
+  RoguelikeViewDTO,
+} from './roguelike.dto';

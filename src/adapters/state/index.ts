@@ -13,3 +13,4 @@ export { SortPlayOutputStore } from './SortPlayOutputStore';
 export { LevelSelectionOutputStore } from './LevelSelectionOutputStore';
 export { VictoryOutputStore } from './VictoryOutputStore';
 export { DefeatOutputStore } from './DefeatOutputStore';
+export { RoguelikeOutputStore } from './RoguelikeOutputStore';
