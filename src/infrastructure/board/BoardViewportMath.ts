@@ -166,3 +166,78 @@ export function buildRoundedHexPath(
 ): string {
   return buildRoundedPolygonPath(buildPointyHexVertices(cx, cy, radius), cornerRadiusRatio);
 }
+
+const SQRT3 = Math.sqrt(3);
+
+export const POINTY_HEX_GEOMETRY_ID = 'hex-pointy';
+export const STANDARD_HEX_INSET_RATIO = 0.94;
+
+export function pointyHexAxialToCenter(q: number, r: number, cellSize: number): Point2D {
+  return {
+    x: cellSize * (SQRT3 * q + (SQRT3 / 2) * r),
+    y: cellSize * (1.5 * r),
+  };
+}
+
+export function computePointyHexBounds(
+  coords: readonly { readonly q: number; readonly r: number }[],
+  cellSize: number,
+): BoardBounds {
+  if (coords.length === 0) {
+    return { minX: 0, minY: 0, width: 0, height: 0 };
+  }
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const coord of coords) {
+    const center = pointyHexAxialToCenter(coord.q, coord.r, cellSize);
+    const vertices = buildPointyHexVertices(center.x, center.y, cellSize);
+    for (const v of vertices) {
+      if (v.x < minX) minX = v.x;
+      if (v.x > maxX) maxX = v.x;
+      if (v.y < minY) minY = v.y;
+      if (v.y > maxY) maxY = v.y;
+    }
+  }
+
+  return {
+    minX,
+    minY,
+    width: maxX - minX,
+    height: maxY - minY,
+  };
+}
+
+export function pointyHexPointToAxial(
+  point: Point2D,
+  cellSize: number,
+  validCoords: readonly { readonly q: number; readonly r: number }[],
+): { readonly q: number; readonly r: number } | null {
+  if (validCoords.length === 0 || cellSize <= 0) {
+    return null;
+  }
+  const fq = ((SQRT3 / 3) * point.x - (1 / 3) * point.y) / cellSize;
+  const fr = ((2 / 3) * point.y) / cellSize;
+  const fs = -fq - fr;
+
+  let rq = Math.round(fq);
+  let rr = Math.round(fr);
+  const rs = Math.round(fs);
+
+  const dq = Math.abs(rq - fq);
+  const dr = Math.abs(rr - fr);
+  const ds = Math.abs(rs - fs);
+
+  if (dq > dr && dq > ds) {
+    rq = -rr - rs;
+  } else if (dr > ds) {
+    rr = -rq - rs;
+  }
+
+  const q = rq === 0 ? 0 : rq;
+  const r = rr === 0 ? 0 : rr;
+  const matched = validCoords.find((c) => c.q === q && c.r === r);
+  return matched ? { q: matched.q, r: matched.r } : null;
+}

@@ -2,11 +2,22 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import type { GamePlayCellDTO } from '../../application/dtos';
+import type {
+  BoardCellViewDTO,
+  BoardViewDTO,
+} from '../../application/dtos/board-view.dto';
+import {
+  POINTY_HEX_GEOMETRY_ID,
+  STANDARD_HEX_INSET_RATIO,
+  buildPointyHexVertices,
+  pointyHexAxialToCenter,
+} from '../board/BoardViewportMath';
+import { GameBoardView } from '../board/GameBoardView';
+import type { CellVisualSurface } from '../board/PolygonCellShapeRenderer';
 import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
   CELL_COLOR_PALETTE,
-  HexEmptyCellSvg,
   HexFilledTileSvg,
   HexPreviewTileSvg,
   axialToPixel,
@@ -36,6 +47,12 @@ const CELL_POP_SVG_SIZE = 48;
 const CELL_POP_DURATION_MS = 135;
 const LINE_CLEAR_DURATION_MS = 380;
 const RESTART_VANISH_DURATION_MS = 260;
+const LINES_BOARD_BOUNDS = {
+  minX: -HEX_BOARD_VIEW_SIZE / 2,
+  minY: -HEX_BOARD_VIEW_SIZE / 2,
+  width: HEX_BOARD_VIEW_SIZE,
+  height: HEX_BOARD_VIEW_SIZE,
+} as const;
 
 interface VanishingLinesCell {
   readonly cell: GamePlayCellDTO;
@@ -227,10 +244,65 @@ export function HexBoardSvg({
   const popBoxSize = CELL_POP_SVG_SIZE * scale;
   const halfPopBox = popBoxSize / 2;
 
+  const cellByKey = useMemo(() => {
+    const map = new Map<string, GamePlayCellDTO>();
+    for (const cell of cells) {
+      map.set(cell.key, cell);
+    }
+    return map;
+  }, [cells]);
+
+  const boardView: BoardViewDTO<CellVisualSurface> = useMemo(() => {
+    const cellRadius = HEX_BOARD_HEX_SIZE * STANDARD_HEX_INSET_RATIO;
+    const viewCells: BoardCellViewDTO<CellVisualSurface>[] = cells.map((cell) => {
+      const centerPt = pointyHexAxialToCenter(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+      const vertices = buildPointyHexVertices(centerPt.x, centerPt.y, cellRadius);
+      const isOccupied = Boolean(cell.color) && !poppingKeys.has(cell.key);
+
+      if (!isOccupied) {
+        return {
+          coordKey: cell.key,
+          center: centerPt,
+          radius: cellRadius,
+          vertices,
+          cellState: 'empty',
+          occupied: false,
+          highlight: 'none',
+          interactive: true,
+          visual: undefined,
+        };
+      }
+
+      const fill = cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color!, theme);
+      return {
+        coordKey: cell.key,
+        center: centerPt,
+        radius: cellRadius,
+        vertices,
+        cellState: 'occupied',
+        occupied: true,
+        highlight: 'none',
+        interactive: true,
+        visual: {
+          fill,
+          stroke: resolvePieceBorderColor(fill, isDark),
+          strokeWidth: 1.8,
+        },
+      };
+    });
+
+    return {
+      geometryId: POINTY_HEX_GEOMETRY_ID,
+      bounds: LINES_BOARD_BOUNDS,
+      cells: viewCells,
+      cellCount: viewCells.length,
+      occupiedCount: viewCells.filter((c) => c.occupied).length,
+    };
+  }, [cellColors, cells, isDark, poppingKeys, theme]);
+
   return (
     <View
       style={styles.container}
-      accessibilityLabel="game-board"
       onLayout={(evt) => {
         const nextWidth = evt.nativeEvent.layout.width;
         if (nextWidth > 0) {
@@ -238,46 +310,21 @@ export function HexBoardSvg({
         }
       }}
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
-        style={styles.svg}
-      >
-        {cells.map((cell) => {
-          const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
-          const cx = center + x;
-          const cy = center + y;
-
-          if (!cell.color || poppingKeys.has(cell.key)) {
-            return (
-              <HexEmptyCellSvg
-                key={cell.key}
-                cx={cx}
-                cy={cy}
-                radius={drawRadius}
-                theme={theme}
-                isDark={isDark}
-                onPress={() => onCellPress(cell.q, cell.r)}
-              />
-            );
+      <GameBoardView
+        testID="lines-board-view"
+        board={boardView}
+        width={boardSize}
+        height={boardSize}
+        paddingRatio={0}
+        theme={theme}
+        accessibilityLabel="game-board"
+        onCellPress={(coordKey) => {
+          const target = cellByKey.get(coordKey);
+          if (target) {
+            onCellPress(target.q, target.r);
           }
-
-          return (
-            <HexFilledTileSvg
-              key={cell.key}
-              cx={cx}
-              cy={cy}
-              radius={drawRadius}
-              colorKey={cell.color}
-              fillOverride={cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color, theme)}
-              theme={theme}
-              isDark={isDark}
-              onPress={() => onCellPress(cell.q, cell.r)}
-            />
-          );
-        })}
-      </Svg>
+        }}
+      />
 
       {poppingCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>

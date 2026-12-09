@@ -7,6 +7,21 @@ import type {
   SortPlacementAnimationDTO,
   SortTransferAnimationDTO,
 } from '../../application/dtos';
+import type {
+  BoardCellViewDTO,
+  BoardViewDTO,
+} from '../../application/dtos/board-view.dto';
+import {
+  POINTY_HEX_GEOMETRY_ID,
+  STANDARD_HEX_INSET_RATIO,
+  buildPointyHexVertices,
+  pointyHexAxialToCenter,
+} from '../board/BoardViewportMath';
+import { GameBoardView } from '../board/GameBoardView';
+import {
+  StackedTileContentRenderer,
+  type StackedTileVisual,
+} from '../board/renderers/StackedTileContentRenderer';
 import {
   AnimatedArcFlight,
   AnimatedClearPop,
@@ -16,11 +31,13 @@ import {
 } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
-  HexEmptyCellSvg,
   HexPreviewTileSvg,
   HexTileStackSvg,
+  LINES_CLEAR_GOLD_FILL,
+  LINES_CLEAR_GOLD_STROKE,
   axialToPixel,
   pixelToAxial,
+  resolvePieceColor,
 } from './HexTileSvg';
 
 export const SORT_BOARD_VIEW_SIZE = 360;
@@ -39,6 +56,16 @@ const CLEAR_LIFT_DISTANCE = 26;
 const RESTART_VANISH_MS = 260;
 const FLIGHT_SVG_SIZE = 92;
 const CLEAR_SVG_SIZE = 120;
+const SORT_BOARD_BOUNDS = {
+  minX: -SORT_BOARD_VIEW_SIZE / 2,
+  minY: -SORT_BOARD_VIEW_SIZE / 2 - BOARD_CENTER_Y_OFFSET,
+  width: SORT_BOARD_VIEW_SIZE,
+  height: SORT_BOARD_VIEW_SIZE,
+} as const;
+const SORT_STACK_CONTENT_RENDERER = new StackedTileContentRenderer({
+  maxVisibleLayers: MAX_VISIBLE_LAYERS,
+  layerOffsetRatio: STACK_LAYER_STEP_Y / (SORT_BOARD_HEX_SIZE * 0.94),
+});
 
 export function sortAxialToPixel(q: number, r: number): { x: number; y: number } {
   return axialToPixel(q, r, SORT_BOARD_HEX_SIZE);
@@ -345,10 +372,79 @@ export function HexStackBoardSvg({
     [previewCells],
   );
 
+  const backStackKeySet = useMemo(
+    () => new Set(backStacks.map((cell) => cell.key)),
+    [backStacks],
+  );
+
+  const cellByKey = useMemo(() => {
+    const map = new Map<string, SortCellViewDTO>();
+    for (const cell of sortedCells) {
+      map.set(cell.key, cell);
+    }
+    return map;
+  }, [sortedCells]);
+
+  const boardView: BoardViewDTO<StackedTileVisual> = useMemo(() => {
+    const cellRadius = SORT_BOARD_HEX_SIZE * STANDARD_HEX_INSET_RATIO;
+    const viewCells: BoardCellViewDTO<StackedTileVisual>[] = sortedCells.map((cell) => {
+      const centerPt = pointyHexAxialToCenter(cell.q, cell.r, SORT_BOARD_HEX_SIZE);
+      const vertices = buildPointyHexVertices(centerPt.x, centerPt.y, cellRadius);
+      const hasBackStack = backStackKeySet.has(cell.key) && cell.tiles.length > 0;
+
+      if (!hasBackStack) {
+        return {
+          coordKey: cell.key,
+          center: centerPt,
+          radius: cellRadius,
+          vertices,
+          cellState: 'empty',
+          occupied: false,
+          highlight: 'none',
+          interactive: true,
+          visual: undefined,
+        };
+      }
+
+      const isFlashing = flashActive && cell.justCleared;
+      const visibleTiles = cell.tiles.slice(-MAX_VISIBLE_LAYERS);
+      const layers = visibleTiles.map((colorKey) =>
+        isFlashing ? LINES_CLEAR_GOLD_FILL : resolvePieceColor(colorKey, theme),
+      );
+      const topColor = layers[layers.length - 1] ?? theme.primary;
+
+      return {
+        coordKey: cell.key,
+        center: centerPt,
+        radius: cellRadius,
+        vertices,
+        cellState: 'empty',
+        occupied: true,
+        highlight: 'none',
+        interactive: true,
+        visual: {
+          count: cell.tiles.length,
+          layers,
+          topFill: topColor,
+          badgeLabel: String(countTopRun(cell.tiles)),
+          badgeTextColor: topColor,
+          layerStrokeColor: isFlashing ? LINES_CLEAR_GOLD_STROKE : undefined,
+        },
+      };
+    });
+
+    return {
+      geometryId: POINTY_HEX_GEOMETRY_ID,
+      bounds: SORT_BOARD_BOUNDS,
+      cells: viewCells,
+      cellCount: viewCells.length,
+      occupiedCount: viewCells.filter((c) => c.occupied).length,
+    };
+  }, [backStackKeySet, flashActive, sortedCells, theme]);
+
   return (
     <View
       style={styles.container}
-      accessibilityLabel="sort-game-board"
       onLayout={(evt) => {
         const nextWidth = evt.nativeEvent.layout.width;
         if (nextWidth > 0) {
@@ -356,50 +452,23 @@ export function HexStackBoardSvg({
         }
       }}
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${SORT_BOARD_VIEW_SIZE} ${SORT_BOARD_VIEW_SIZE}`}
-        style={styles.svg}
-      >
-        {/* Layer 1: Base empty hexagonal cells using shared HexEmptyCellSvg */}
-        {sortedCells.map((cell) => {
-          const { x, y } = sortAxialToPixel(cell.q, cell.r);
-          return (
-            <HexEmptyCellSvg
-              key={`base-${cell.key}`}
-              cx={centerX + x}
-              cy={centerY + y}
-              radius={DRAW_RADIUS}
-              theme={theme}
-              isDark={isDark}
-              onPress={() => onCellPress(cell.q, cell.r)}
-            />
-          );
-        })}
-
-        {/* Layer 2: Stacks behind or level with any active placement */}
-        {backStacks.map((cell) => {
-          const { x, y } = sortAxialToPixel(cell.q, cell.r);
-          const isFlashing = flashActive && cell.justCleared;
-          return (
-            <HexTileStackSvg
-              key={`stack-${cell.key}`}
-              cx={centerX + x}
-              baseCy={centerY + y}
-              radius={DRAW_RADIUS}
-              tiles={cell.tiles}
-              layerStepY={STACK_LAYER_STEP_Y}
-              maxVisibleLayers={MAX_VISIBLE_LAYERS}
-              badgeText={String(countTopRun(cell.tiles))}
-              theme={theme}
-              isDark={isDark}
-              isFlashing={isFlashing}
-              onPress={() => onCellPress(cell.q, cell.r)}
-            />
-          );
-        })}
-      </Svg>
+      {/* Layer 1 & 2: Shared GameBoardView + PolygonCellShapeRenderer + StackedTileContentRenderer */}
+      <GameBoardView
+        testID="sort-board-view"
+        board={boardView}
+        width={containerSize}
+        height={containerSize}
+        paddingRatio={0}
+        theme={theme}
+        contentRenderer={SORT_STACK_CONTENT_RENDERER}
+        accessibilityLabel="sort-game-board"
+        onCellPress={(coordKey) => {
+          const target = cellByKey.get(coordKey);
+          if (target) {
+            onCellPress(target.q, target.r);
+          }
+        }}
+      />
 
       {/* Layer 3: Hover/drag placement preview using shared HexPreviewTileSvg */}
       {previewCells.length > 0 ? (
