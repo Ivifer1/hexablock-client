@@ -20,7 +20,10 @@ import {
   STANDARD_DRAG_GHOST_HALF_SIZE,
   STANDARD_DRAG_GHOST_OPACITY,
   STANDARD_DRAG_GHOST_SIZE,
+  measureBoardNode,
   useBoardTouchPreview,
+  type BoardBounds,
+  type MeasurableBoardNode,
 } from './game/dragInteraction';
 import { GameScreenLayout } from './game/GameScreenLayout';
 import {
@@ -53,13 +56,6 @@ interface GamePlayScreenProps {
   readonly onBack?: () => void;
   readonly onPause?: () => void;
   readonly onElapsedSecondsChange?: (seconds: number) => void;
-}
-
-interface BoardBounds {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
 }
 
 function formatElapsedTime(totalSeconds: number): string {
@@ -266,17 +262,8 @@ export function GamePlayScreen({
   const dragGhost = useDragGhostController();
 
   const measureBoard = useCallback(() => {
-    const node = boardRef.current as
-      | (ComponentRef<typeof View> & {
-          measureInWindow?: (
-            cb: (x: number, y: number, width: number, height: number) => void,
-          ) => void;
-        })
-      | null;
-    node?.measureInWindow?.((x: number, y: number, width: number, height: number) => {
-      if (width > 0 && height > 0) {
-        boardBoundsRef.current = { x, y, width, height };
-      }
+    measureBoardNode(boardRef.current as MeasurableBoardNode | null, (bounds) => {
+      boardBoundsRef.current = bounds;
     });
   }, []);
 

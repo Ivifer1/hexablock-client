@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import {
   AppState,
   BackHandler,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -31,6 +30,10 @@ import {
   STANDARD_DRAG_GHOST_HALF_SIZE,
   STANDARD_DRAG_GHOST_OPACITY,
   STANDARD_DRAG_GHOST_SIZE,
+  measureBoardNode,
+  useBoardTouchPreview,
+  type BoardBounds,
+  type MeasurableBoardNode,
 } from '../game/dragInteraction';
 import { GameScreenLayout } from '../game/GameScreenLayout';
 import {
@@ -81,13 +84,6 @@ export interface RoguelikeGameScreenProps {
   readonly onBack?: () => void;
   readonly onPause?: () => void;
   readonly onDefeatReady?: () => void;
-}
-
-interface BoardBounds {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
 }
 
 interface PendingScoreSnapshot {
@@ -239,29 +235,8 @@ export function RoguelikeGameScreen({
   }, [actionsController, isScoreOverlayOpen, sfx, view.canDiscard]);
 
   const measureBoard = useCallback(() => {
-    const node = boardRef.current as
-      | (ComponentRef<typeof View> & {
-          getBoundingClientRect?: () => { left: number; top: number; width: number; height: number };
-          measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
-        })
-      | null;
-    if (!node) return;
-    if (Platform.OS === 'web' && typeof node.getBoundingClientRect === 'function') {
-      const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        boardBoundsRef.current = {
-          x: rect.left,
-          y: rect.top,
-          width: rect.width,
-          height: rect.height,
-        };
-      }
-      return;
-    }
-    node.measureInWindow?.((x, y, width, height) => {
-      if (width > 0 && height > 0) {
-        boardBoundsRef.current = { x, y, width, height };
-      }
+    measureBoardNode(boardRef.current as MeasurableBoardNode | null, (bounds) => {
+      boardBoundsRef.current = bounds;
     });
   }, []);
 
@@ -349,6 +324,38 @@ export function RoguelikeGameScreen({
     },
     [controller, resolveAxialFromPage, sfx],
   );
+
+  const handleBoardCellPress = useCallback(
+    (q: number, r: number) => {
+      if (isScoreOverlayOpen) return;
+      const targetCell = view.cells.find((c) => c.q === q && c.r === r);
+      if (!targetCell) return;
+      if (targetCell.frozen) {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
+      } else if (targetCell.color) {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.UNDO);
+      } else {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
+      }
+      controller.pressBoardCell(q, r);
+    },
+    [controller, isScoreOverlayOpen, sfx, view.cells],
+  );
+
+  const boardTouchResponder = useBoardTouchPreview({
+    enabled: !isScoreOverlayOpen && view.phase === 'PLAYING' && !view.isDefeated,
+    onMeasureBoard: measureBoard,
+    resolveCoord: resolveAxialFromPage,
+    onPreview: useCallback((q: number, r: number) => setHoverKey(`${q},${r}`), []),
+    onClearPreview: useCallback(() => setHoverKey(null), []),
+    onCommit: useCallback(
+      (q: number, r: number) => {
+        setHoverKey(null);
+        handleBoardCellPress(q, r);
+      },
+      [handleBoardCellPress],
+    ),
+  });
 
   const showBossIntro =
     view.isBoss &&
@@ -507,7 +514,12 @@ export function RoguelikeGameScreen({
         </View>
       }
       board={
-        <View ref={boardRef} onLayout={measureBoard} style={styles.boardBox}>
+        <View
+          ref={boardRef}
+          onLayout={measureBoard}
+          style={styles.boardBox}
+          {...boardTouchResponder.panHandlers}
+        >
           <RelicBoardView
             cells={view.cells}
             hoverKey={isScoreOverlayOpen ? null : hoverKey}
@@ -515,18 +527,7 @@ export function RoguelikeGameScreen({
             disabledColor={view.disabledColor}
             theme={theme}
             isDark={isDark}
-            onCellPress={(q, r) => {
-              if (isScoreOverlayOpen) return;
-              const targetCell = view.cells.find((c) => c.q === q && c.r === r);
-              if (targetCell?.frozen) {
-                sfx.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
-              } else if (targetCell?.color) {
-                sfx.playSfx(STANDARD_SOUND_EFFECTS.UNDO);
-              } else {
-                sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
-              }
-              controller.pressBoardCell(q, r);
-            }}
+            onCellPress={handleBoardCellPress}
           />
         </View>
       }
