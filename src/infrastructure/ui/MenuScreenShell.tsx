@@ -1,9 +1,33 @@
-import { useMemo, type ReactNode } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SvgXml } from 'react-native-svg';
 import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from '../motion';
 import { SPACING, type Theme } from '../theme';
 import { MenuBackground } from './MenuBackground';
+
+const DEFAULT_FLOATING_BOTTOM_MENU_HEIGHT = 104;
+const BOTTOM_FADE_OVERHANG = 36;
+
+function buildBottomFadeSvg(color: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="menuBottomFade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0" />
+        <stop offset="38%" stop-color="${color}" stop-opacity="0.78" />
+        <stop offset="68%" stop-color="${color}" stop-opacity="0.96" />
+        <stop offset="100%" stop-color="${color}" stop-opacity="1" />
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="10" height="100" fill="url(#menuBottomFade)" />
+  </svg>`;
+}
 
 export interface MenuScreenShellProps {
   readonly theme: Theme;
@@ -43,6 +67,23 @@ export function MenuScreenShell({
 }: MenuScreenShellProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const reduceMotion = useReducedMotion();
+  const floatBottomMenu = scrollable && Boolean(bottomMenu);
+  const [bottomMenuHeight, setBottomMenuHeight] = useState(
+    DEFAULT_FLOATING_BOTTOM_MENU_HEIGHT,
+  );
+  const bottomFadeSvg = useMemo(
+    () => (floatBottomMenu ? buildBottomFadeSvg(theme.bg) : ''),
+    [floatBottomMenu, theme.bg],
+  );
+  const effectiveScrollPaddingBottom =
+    (bodyPaddingBottom ?? SPACING.s6) + (floatBottomMenu ? bottomMenuHeight : 0);
+
+  const handleFloatingBottomMenuLayout = (event: LayoutChangeEvent) => {
+    const nextHeight = Math.round(event.nativeEvent.layout.height);
+    if (nextHeight > 0 && nextHeight !== bottomMenuHeight) {
+      setBottomMenuHeight(nextHeight);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.page}>
@@ -84,7 +125,7 @@ export function MenuScreenShell({
                 {
                   paddingHorizontal: horizontalPadding,
                   paddingTop: bodyPaddingTop ?? SPACING.s4,
-                  paddingBottom: bodyPaddingBottom ?? SPACING.s6,
+                  paddingBottom: effectiveScrollPaddingBottom,
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -113,7 +154,32 @@ export function MenuScreenShell({
           )}
         </AnimatedFade>
 
-        {bottomMenu}
+        {floatBottomMenu ? (
+          <View
+            testID="menu-screen-floating-bottom-menu"
+            style={styles.floatingBottomMenu}
+            pointerEvents="box-none"
+            onLayout={handleFloatingBottomMenuLayout}
+          >
+            <View
+              style={[
+                styles.bottomFadeScrim,
+                { height: bottomMenuHeight + BOTTOM_FADE_OVERHANG },
+              ]}
+              pointerEvents="none"
+            >
+              <SvgXml
+                testID="menu-screen-bottom-fade"
+                xml={bottomFadeSvg}
+                width="100%"
+                height="100%"
+              />
+            </View>
+            {bottomMenu}
+          </View>
+        ) : (
+          bottomMenu
+        )}
       </View>
 
       {overlay}
@@ -175,6 +241,18 @@ function createStyles(theme: Theme) {
       maxWidth: 480,
       alignSelf: 'center',
       gap: SPACING.s3,
+    },
+    floatingBottomMenu: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+    },
+    bottomFadeScrim: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
     },
   });
 }
