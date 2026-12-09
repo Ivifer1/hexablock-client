@@ -75,6 +75,7 @@ export const BRAND_COLOR = {
 
 export const MODE_PALETTE = {
   cyan: '#0891B2',
+  blue: '#2563EB',
   emerald: '#059669',
   violet: '#7C3AED',
   amber: '#D97706',
@@ -229,6 +230,7 @@ export const LIGHT_THEME = {
   backdrop: 'rgba(21, 24, 33, 0.55)',
   modeAccents: {
     cyan: '#0891B2',
+    blue: '#2563EB',
     emerald: '#059669',
     violet: '#7C3AED',
     amber: '#D97706',
@@ -291,6 +293,7 @@ export const DARK_THEME = {
   backdrop: 'rgba(10, 12, 18, 0.65)',
   modeAccents: {
     cyan: '#22D3EE',
+    blue: '#3B82F6',
     emerald: '#34D399',
     violet: '#A78BFA',
     amber: '#F59E0B',

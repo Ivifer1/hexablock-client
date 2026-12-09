@@ -17,6 +17,7 @@ export {
   AnimatedDropIn,
   AnimatedTilePop,
   AnimatedTileSlide,
+  OrbitalCarousel,
   reanimatedMotionAdapter,
   useDragGhostController,
   type AnimatedArcFlightProps,
@@ -24,6 +25,8 @@ export {
   type AnimatedDragGhostProps,
   type AnimatedDropInProps,
   type DragGhostController,
+  type OrbitalCarouselProps,
+  type OrbitalCarouselRenderItemProps,
 } from './ReanimatedMotionAdapter';
 export { MOTION_SPRINGS, MOTION_TIMINGS } from './presets';
 export { useReducedMotion } from './useReducedMotion';

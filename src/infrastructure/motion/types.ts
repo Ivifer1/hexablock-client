@@ -46,6 +46,7 @@ export interface AnimatedFadeProps {
   readonly onExited?: () => void;
   readonly fromOpacity?: number;
   readonly fromScale?: number;
+  readonly fromTranslateX?: number;
   readonly fromTranslateY?: number;
   readonly retriggerFromOpacity?: number;
   readonly spring?: MotionSpringConfig;
@@ -63,6 +64,8 @@ export interface AnimatedFadeProps {
 export interface SwipeableSurfaceProps {
   readonly onSwipeLeft?: () => void;
   readonly onSwipeRight?: () => void;
+  readonly onDragChange?: (translationX: number) => void;
+  readonly onDragEnd?: (translationX: number, direction: 'left' | 'right' | null) => void;
   readonly enabled?: boolean;
   readonly thresholdPx?: number;
   readonly style?: StyleProp<ViewStyle>;

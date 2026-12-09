@@ -269,25 +269,22 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     expect(hasScrollViewNode(toJSON())).toBe(false);
   });
 
-  it('should_render_integrated_mode_labels_on_mode_tiles_when_home_loads', async () => {
+  it('should_render_lateral_peeks_without_side_labels_and_mini_icon_constellation_when_home_loads', async () => {
     // Arrange & Act
-    const { getByTestId } = await renderHome();
-    const extractText = (node: ReturnType<typeof getByTestId>): string => {
-      const children = node.props.children;
-      if (typeof children === 'string') return children;
-      if (Array.isArray(children)) {
-        return children.map((child) => (typeof child === 'string' ? child : extractText(child))).join('');
-      }
-      return children && typeof children === 'object' && 'props' in children
-        ? extractText(children as ReturnType<typeof getByTestId>)
-        : '';
-    };
+    const { getByTestId, queryByTestId } = await renderHome();
 
-    // Assert
-    expect(extractText(getByTestId('mode-tile-label-lines'))).toBe('Lines');
-    expect(extractText(getByTestId('mode-tile-label-merge'))).toBe('Merge');
-    expect(extractText(getByTestId('mode-tile-label-sort'))).toBe('Sort');
-    expect(extractText(getByTestId('mode-tile-label-fit'))).toBe('Fit');
+    // Assert: lateral peeks are interactive without side text labels
+    expect(getByTestId('home-prev-mode-button')).toBeTruthy();
+    expect(getByTestId('home-next-mode-button')).toBeTruthy();
+    expect(queryByTestId('home-prev-peek-label')).toBeNull();
+    expect(queryByTestId('home-next-peek-label')).toBeNull();
+
+    // Assert: mini-icon constellation renders all 5 modes with default (Lines) selected
+    expect(getByTestId('mode-tile-lines').props.accessibilityState).toEqual({ selected: true });
+    expect(getByTestId('mode-tile-merge')).toBeTruthy();
+    expect(getByTestId('mode-tile-sort')).toBeTruthy();
+    expect(getByTestId('mode-tile-fit')).toBeTruthy();
+    expect(getByTestId('mode-tile-relic')).toBeTruthy();
   });
 
   it('should_cycle_modes_when_previous_and_next_arrows_are_pressed', async () => {
@@ -343,7 +340,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
   it('should_switch_all_visible_texts_when_locale_changes_between_spanish_and_english', async () => {
     // Arrange
     const { getByLabelText, getByText, rerenderLatest } = await renderHome({ locale: 'es' });
-    expect(getByText('Cuatro juegos. Una aventura mental.')).toBeTruthy();
+    expect(getByText('Cinco juegos. Una aventura mental.')).toBeTruthy();
     expect(getByText('Partida directa')).toBeTruthy();
     expect(getByText('Jugar')).toBeTruthy();
 
@@ -352,7 +349,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
     // Assert
     await waitFor(() => {
-      expect(getByText('Four games. One mental adventure.')).toBeTruthy();
+      expect(getByText('Five games. One mental adventure.')).toBeTruthy();
       expect(getByText('Direct play')).toBeTruthy();
       expect(getByText('Play')).toBeTruthy();
       expect(getByLabelText('Play Hexa Lines')).toBeTruthy();
