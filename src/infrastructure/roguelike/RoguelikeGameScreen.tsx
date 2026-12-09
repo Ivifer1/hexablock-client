@@ -38,6 +38,7 @@ import {
 import { GameScreenLayout } from '../game/GameScreenLayout';
 import {
   CELL_COLOR_PALETTE,
+  pixelToAxial,
   resolvePieceBorderColor,
 } from '../game/HexBoardSvg';
 import {
@@ -57,8 +58,10 @@ import {
 } from '../theme';
 import { AppButton } from '../ui';
 import {
+  RELIC_BOARD_HEX_SIZE,
+  RELIC_BOARD_VIEW_HEIGHT,
+  RELIC_BOARD_VIEW_WIDTH,
   RelicBoardView,
-  relicScreenPointToAxial,
 } from './RelicBoardView';
 import { RelicBossIntroBanner } from './RelicBossIntroBanner';
 import { RelicDetailModal } from './RelicDetailModal';
@@ -247,15 +250,14 @@ export function RoguelikeGameScreen({
         liftedPageY >= b.y &&
         liftedPageY <= b.y + b.height;
       if (!inside) return null;
-      return relicScreenPointToAxial(
-        pageX - b.x,
-        liftedPageY - b.y,
-        b.width,
-        b.height,
-        view.cells,
-      );
+      const svgX =
+        ((pageX - b.x) / b.width) * RELIC_BOARD_VIEW_WIDTH - RELIC_BOARD_VIEW_WIDTH / 2;
+      const svgY =
+        ((liftedPageY - b.y) / b.height) * RELIC_BOARD_VIEW_HEIGHT -
+        RELIC_BOARD_VIEW_HEIGHT / 2;
+      return pixelToAxial(svgX, svgY, RELIC_BOARD_HEX_SIZE);
     },
-    [view.cells],
+    [],
   );
 
   const handleSelectTile = useCallback(

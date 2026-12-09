@@ -2,38 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 import type { FitCellViewDTO } from '../../application/dtos';
-import type {
-  BoardCellViewDTO,
-  BoardViewDTO,
-} from '../../application/dtos/board-view.dto';
-import {
-  POINTY_HEX_GEOMETRY_ID,
-  STANDARD_HEX_INSET_RATIO,
-  boardPointToScreenPoint,
-  buildPointyHexVertices,
-  computeBoardViewport,
-  computePointyHexBounds,
-  pointyHexAxialToCenter,
-  pointyHexPointToAxial,
-  screenPointToBoardPoint,
-} from '../board/BoardViewportMath';
-import { GameBoardView } from '../board/GameBoardView';
-import { EMPTY_CELL_CONTENT_RENDERER } from '../board/renderers/EmptyCellContentRenderer';
-import type { CellVisualSurface } from '../board/PolygonCellShapeRenderer';
 import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
+  HexEmptyCellSvg,
   HexFilledTileSvg,
   HexPreviewTileSvg,
   axialToPixel,
   pixelToAxial,
-  resolvePieceBorderColor,
-  resolvePieceColor,
 } from './HexTileSvg';
 
 export const FIT_BOARD_VIEW_SIZE = 360;
-const FIT_BOARD_PADDING_RATIO = 0.06;
-const FIT_UNIT_HEX_SIZE = 24;
+const FIT_BOARD_PADDING = 22;
+const MAX_FIT_HEX_SIZE = 36;
+const MIN_FIT_HEX_SIZE = 15;
 const CELL_POP_DURATION_MS = 135;
 const RESTART_VANISH_DURATION_MS = 260;
 
@@ -48,21 +30,38 @@ export function computeFitBoardLayout(
   viewSize = FIT_BOARD_VIEW_SIZE,
 ): FitBoardLayout {
   if (cells.length === 0) {
-    return { hexSize: FIT_UNIT_HEX_SIZE, offsetX: viewSize / 2, offsetY: viewSize / 2 };
+    return { hexSize: 24, offsetX: viewSize / 2, offsetY: viewSize / 2 };
   }
 
-  const bounds = computePointyHexBounds(cells, FIT_UNIT_HEX_SIZE);
-  const viewport = computeBoardViewport(
-    bounds,
-    viewSize,
-    viewSize,
-    FIT_BOARD_PADDING_RATIO,
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const cell of cells) {
+    const { x, y } = axialToPixel(cell.q, cell.r, 1);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+
+  const unitWidth = maxX - minX + Math.sqrt(3);
+  const unitHeight = maxY - minY + 2;
+  const available = viewSize - FIT_BOARD_PADDING * 2;
+  const rawHexSize = Math.min(
+    available / Math.max(1, unitWidth),
+    available / Math.max(1, unitHeight),
   );
+  const hexSize = Math.max(MIN_FIT_HEX_SIZE, Math.min(MAX_FIT_HEX_SIZE, rawHexSize));
+
+  const centerUnitX = (minX + maxX) / 2;
+  const centerUnitY = (minY + maxY) / 2;
 
   return {
-    hexSize: FIT_UNIT_HEX_SIZE * viewport.scale,
-    offsetX: viewport.offsetX,
-    offsetY: viewport.offsetY,
+    hexSize,
+    offsetX: viewSize / 2 - centerUnitX * hexSize,
+    offsetY: viewSize / 2 - centerUnitY * hexSize,
   };
 }
 
@@ -138,81 +137,12 @@ export function HexFitBoardSvg({
     return () => clearTimeout(timer);
   }, [vanishingCells]);
 
-  const boardView: BoardViewDTO<CellVisualSurface> = useMemo(() => {
-    const bounds = computePointyHexBounds(cells, FIT_UNIT_HEX_SIZE);
-    const cellRadius = FIT_UNIT_HEX_SIZE * STANDARD_HEX_INSET_RATIO;
-
-    const viewCells: BoardCellViewDTO<CellVisualSurface>[] = cells.map((cell) => {
-      const center = pointyHexAxialToCenter(cell.q, cell.r, FIT_UNIT_HEX_SIZE);
-      const vertices = buildPointyHexVertices(center.x, center.y, cellRadius);
-
-      if (cell.color && !poppingKeys.has(cell.key)) {
-        const fill = resolvePieceColor(cell.color, theme);
-        return {
-          coordKey: cell.key,
-          center,
-          radius: cellRadius,
-          vertices,
-          cellState: 'occupied',
-          occupied: true,
-          highlight: 'none',
-          interactive: Boolean(onCellPress),
-          visual: {
-            fill,
-            stroke: resolvePieceBorderColor(fill, isDark),
-            strokeWidth: 1.8,
-          },
-        };
-      }
-
-      return {
-        coordKey: cell.key,
-        center,
-        radius: cellRadius,
-        vertices,
-        cellState: 'empty',
-        occupied: false,
-        highlight: 'none',
-        interactive: Boolean(onCellPress),
-        visual: undefined,
-      };
-    });
-
-    return {
-      geometryId: POINTY_HEX_GEOMETRY_ID,
-      bounds,
-      cells: viewCells,
-      cellCount: viewCells.length,
-      occupiedCount: viewCells.filter((c) => c.occupied).length,
-    };
-  }, [cells, isDark, onCellPress, poppingKeys, theme]);
-
-  const viewport = useMemo(
-    () =>
-      computeBoardViewport(
-        boardView.bounds,
-        boardSize,
-        boardSize,
-        FIT_BOARD_PADDING_RATIO,
-      ),
-    [boardSize, boardView.bounds],
-  );
-
-  const cellByKey = useMemo(() => {
-    const map = new Map<string, FitCellViewDTO>();
-    for (const cell of cells) {
-      map.set(cell.key, cell);
-    }
-    return map;
-  }, [cells]);
-
   const layout = useMemo(() => computeFitBoardLayout(cells), [cells]);
-  const drawRadius = layout.hexSize * STANDARD_HEX_INSET_RATIO;
+  const drawRadius = layout.hexSize * 0.91;
   const scale = boardSize / FIT_BOARD_VIEW_SIZE;
   const popSvgSize = Math.ceil(drawRadius * 2.4);
   const popBoxSize = popSvgSize * scale;
   const halfPopBox = popBoxSize / 2;
-  const hitSize = FIT_UNIT_HEX_SIZE * viewport.scale * 1.5;
 
   const previewCells = useMemo(
     () => cells.filter((c) => c.preview !== 'NONE'),
@@ -227,6 +157,7 @@ export function HexFitBoardSvg({
     <View
       style={styles.container}
       testID="fit-board-svg"
+      accessibilityLabel="game-board"
       onLayout={(evt) => {
         const nextWidth = evt.nativeEvent.layout.width;
         if (nextWidth > 0) {
@@ -234,24 +165,43 @@ export function HexFitBoardSvg({
         }
       }}
     >
-      <GameBoardView
-        testID="fit-board-view"
-        board={boardView}
-        width={boardSize}
-        height={boardSize}
-        paddingRatio={FIT_BOARD_PADDING_RATIO}
-        theme={theme}
-        contentRenderer={EMPTY_CELL_CONTENT_RENDERER}
-        accessibilityLabel="game-board"
-        onCellPress={
-          onCellPress
-            ? (coordKey) => {
-                const matched = cellByKey.get(coordKey);
-                if (matched) onCellPress(matched);
-              }
-            : undefined
-        }
-      />
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${FIT_BOARD_VIEW_SIZE} ${FIT_BOARD_VIEW_SIZE}`}
+        style={styles.svg}
+      >
+        {cells.map((cell) => {
+          const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
+          const cx = layout.offsetX + x;
+          const cy = layout.offsetY + y;
+
+          if (!cell.color || poppingKeys.has(cell.key)) {
+            return (
+              <HexEmptyCellSvg
+                key={cell.key}
+                cx={cx}
+                cy={cy}
+                radius={drawRadius}
+                theme={theme}
+                isDark={isDark}
+              />
+            );
+          }
+
+          return (
+            <HexFilledTileSvg
+              key={cell.key}
+              cx={cx}
+              cy={cy}
+              radius={drawRadius}
+              colorKey={cell.color}
+              theme={theme}
+              isDark={isDark}
+            />
+          );
+        })}
+      </Svg>
 
       {poppingCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
@@ -357,10 +307,11 @@ export function HexFitBoardSvg({
 
       {onCellPress ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {boardView.cells.map((viewCell) => {
-            const cell = cellByKey.get(viewCell.coordKey);
-            if (!cell) return null;
-            const screenPt = boardPointToScreenPoint(viewCell.center, viewport);
+          {cells.map((cell) => {
+            const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
+            const cx = (layout.offsetX + x) * scale;
+            const cy = (layout.offsetY + y) * scale;
+            const hitSize = layout.hexSize * 1.5 * scale;
             return (
               <Pressable
                 key={`hit-${cell.key}`}
@@ -375,8 +326,8 @@ export function HexFitBoardSvg({
                   {
                     width: hitSize,
                     height: hitSize,
-                    left: screenPt.x - hitSize / 2,
-                    top: screenPt.y - hitSize / 2,
+                    left: cx - hitSize / 2,
+                    top: cy - hitSize / 2,
                   },
                 ]}
               />
@@ -386,22 +337,6 @@ export function HexFitBoardSvg({
       ) : null}
     </View>
   );
-}
-
-export function fitScreenPointToAxial(
-  localX: number,
-  localY: number,
-  width: number,
-  height: number,
-  cells: readonly FitCellViewDTO[],
-): { readonly q: number; readonly r: number } | null {
-  if (cells.length === 0 || width <= 0 || height <= 0) {
-    return null;
-  }
-  const bounds = computePointyHexBounds(cells, FIT_UNIT_HEX_SIZE);
-  const viewport = computeBoardViewport(bounds, width, height, FIT_BOARD_PADDING_RATIO);
-  const boardPoint = screenPointToBoardPoint({ x: localX, y: localY }, viewport);
-  return pointyHexPointToAxial(boardPoint, FIT_UNIT_HEX_SIZE, cells);
 }
 
 const styles = StyleSheet.create({

@@ -15,10 +15,6 @@ export interface StackedTileVisual {
   /** Primary top layer color when `layers` is not explicitly provided. */
   readonly topFill?: string;
   readonly badgeTextColor?: string;
-  /** Optional explicit badge text (e.g. top-run count in Hexa Sort). Defaults to `String(count)`. */
-  readonly badgeLabel?: string;
-  /** Optional per-layer stroke color override. */
-  readonly layerStrokeColor?: string;
 }
 
 export interface StackedTileContentRendererOptions {
@@ -103,10 +99,9 @@ export class StackedTileContentRenderer implements ICellContentRenderer<StackedT
     const topDeltaY = -(visibleCount - 1) * layerStepY;
     const badgeCenterY = cell.center.y + topDeltaY;
     const badgeRadius = Math.max(7, cell.radius * this.badgeRadiusRatio);
-    const label = cell.visual.badgeLabel ?? String(cell.visual.count);
+    const label = String(cell.visual.count);
     const fontSize = label.length >= 2 ? badgeRadius * 0.95 : badgeRadius * 1.15;
     const badgeTextColor = cell.visual.badgeTextColor ?? colors[0] ?? accentColor;
-    const layerStroke = cell.visual.layerStrokeColor ?? LAYER_STROKE_COLOR;
 
     return (
       <G testID={`board-cell-stack-${cell.coordKey}`}>
@@ -120,7 +115,7 @@ export class StackedTileContentRenderer implements ICellContentRenderer<StackedT
               testID={`board-cell-stack-layer-${cell.coordKey}-${index}`}
               d={d}
               fill={fill}
-              stroke={layerStroke}
+              stroke={LAYER_STROKE_COLOR}
               strokeWidth={LAYER_STROKE_WIDTH}
               strokeLinejoin="round"
             />
