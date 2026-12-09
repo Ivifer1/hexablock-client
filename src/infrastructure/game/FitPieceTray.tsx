@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import {
   PanResponder,
   Pressable,
@@ -9,11 +10,19 @@ import {
 import Svg from 'react-native-svg';
 import type { FitPieceViewDTO } from '../../application/dtos';
 import {
+  AnimatedFade,
+  AnimatedPulse,
+  AnimatedScale,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
+import {
   BORDER_WIDTH,
+  LETTER_SPACING,
   LIGHT_THEME,
   RADIUS,
   SPACING,
-  TINT_RATIO,
   TYPOGRAPHY,
   blendHex,
   type Theme,
@@ -22,6 +31,11 @@ import { HexFilledTileSvg, axialToPixel } from './HexTileSvg';
 
 const MINI_PIECE_VIEW_SIZE = 74;
 const MINI_PIECE_PADDING = 10;
+const TRAY_SLOT_HEIGHT = 104;
+const TRAY_SLOT_WIDTH = 96;
+const TRAY_DEAL_STAGGER_MS = 40;
+const DRAG_ACTIVATION_DISTANCE = 8;
+const ROTATE_HIT_SLOP = { top: 14, right: 14, bottom: 16, left: 16 } as const;
 
 export function MiniFitPieceSvg({
   piece,
@@ -63,7 +77,7 @@ export function MiniFitPieceSvg({
             key={`${piece.id}-${index}`}
             cx={offsetX + x}
             cy={offsetY + y}
-            radius={hexSize * 0.92}
+            radius={hexSize * 0.91}
             colorKey={piece.color}
             theme={theme}
             isDark={isDark}
@@ -74,12 +88,100 @@ export function MiniFitPieceSvg({
   );
 }
 
+interface FitDragCallbacks {
+  readonly piece: FitPieceViewDTO;
+  readonly onSelect: (pieceId: string) => void;
+  readonly onRotate: (pieceId: string) => void;
+  readonly onDragStart: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
+  readonly onDragMove: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
+  readonly onDragEnd: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
+}
+
+function createStableFitDragController(initial: FitDragCallbacks) {
+  let callbacks = initial;
+  let hasDragged = false;
+  let wasSelectedOnGrant = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  const finishDrag = (fallbackX: number, fallbackY: number) => {
+    if (!hasDragged) return;
+    hasDragged = false;
+    const dropX = fallbackX || lastX;
+    const dropY = fallbackY || lastY;
+    callbacks.onDragEnd(callbacks.piece, dropX, dropY);
+  };
+
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_evt, gestureState) =>
+      Math.hypot(gestureState.dx, gestureState.dy) >= DRAG_ACTIVATION_DISTANCE,
+    onPanResponderTerminationRequest: () => !hasDragged,
+    onPanResponderGrant: (evt) => {
+      hasDragged = false;
+      wasSelectedOnGrant = callbacks.piece.isSelected;
+      lastX = evt.nativeEvent.pageX;
+      lastY = evt.nativeEvent.pageY;
+      if (!wasSelectedOnGrant) {
+        callbacks.onSelect(callbacks.piece.id);
+      }
+    },
+    onPanResponderMove: (evt, gestureState) => {
+      const x = gestureState.moveX || evt.nativeEvent.pageX;
+      const y = gestureState.moveY || evt.nativeEvent.pageY;
+      lastX = x;
+      lastY = y;
+
+      if (!hasDragged) {
+        if (Math.hypot(gestureState.dx, gestureState.dy) < DRAG_ACTIVATION_DISTANCE) {
+          return;
+        }
+        hasDragged = true;
+        callbacks.onDragStart(callbacks.piece, x, y);
+      }
+
+      callbacks.onDragMove(callbacks.piece, x, y);
+    },
+    onPanResponderRelease: (evt, gestureState) => {
+      if (!hasDragged) {
+        if (wasSelectedOnGrant) {
+          callbacks.onRotate(callbacks.piece.id);
+        }
+        wasSelectedOnGrant = false;
+        return;
+      }
+      wasSelectedOnGrant = false;
+      finishDrag(
+        gestureState.moveX || evt.nativeEvent.pageX,
+        gestureState.moveY || evt.nativeEvent.pageY,
+      );
+    },
+    onPanResponderTerminate: (evt, gestureState) => {
+      wasSelectedOnGrant = false;
+      finishDrag(
+        gestureState.moveX || evt.nativeEvent.pageX,
+        gestureState.moveY || evt.nativeEvent.pageY,
+      );
+    },
+  });
+
+  return {
+    panHandlers: panResponder.panHandlers,
+    setCallbacks(next: FitDragCallbacks) {
+      callbacks = next;
+    },
+  };
+}
+
 interface FitPieceCardProps {
   readonly piece: FitPieceViewDTO;
+  readonly index: number;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly accentColor: string;
+  readonly isDragging: boolean;
   readonly onSelect: (pieceId: string) => void;
+  readonly onRotate: (pieceId: string) => void;
   readonly onDragStart: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
   readonly onDragMove: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
   readonly onDragEnd: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
@@ -87,72 +189,117 @@ interface FitPieceCardProps {
 
 function FitPieceCard({
   piece,
+  index,
   theme,
   isDark,
   accentColor,
+  isDragging,
   onSelect,
+  onRotate,
   onDragStart,
   onDragMove,
   onDragEnd,
 }: FitPieceCardProps) {
-  const panResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_evt, gesture) =>
-      Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6,
-    onPanResponderGrant: (evt) => {
-      onDragStart(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-    onPanResponderMove: (evt) => {
-      onDragMove(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-    onPanResponderRelease: (evt) => {
-      onDragEnd(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-    onPanResponderTerminate: (evt) => {
-      onDragEnd(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-  });
+  const reduceMotion = useReducedMotion();
+  const orientationKey = piece.cells.map((c) => `${c.q},${c.r}`).join('|');
 
-  const bgColor = piece.isSelected
-    ? blendHex(theme.surface, accentColor, isDark ? TINT_RATIO.medium : TINT_RATIO.subtle)
-    : theme.surface;
+  const [dragController] = useState(() =>
+    createStableFitDragController({
+      piece,
+      onSelect,
+      onRotate,
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    }),
+  );
+
+  useEffect(() => {
+    dragController.setCallbacks({
+      piece,
+      onSelect,
+      onRotate,
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    });
+  }, [dragController, piece, onSelect, onRotate, onDragStart, onDragMove, onDragEnd]);
+
+  const slotBorderWidth = piece.isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin;
 
   return (
-    <View {...panResponder.panHandlers}>
-      <Pressable
+    <AnimatedScale
+      scale={isDragging ? 0.94 : piece.isSelected ? 1.02 : 1}
+      spring={MOTION_SPRINGS.snappy}
+      reduceMotion={reduceMotion}
+      style={styles.slotWrapper}
+    >
+      <View
         testID={`fit-tray-piece-${piece.id}`}
-        onPress={() => onSelect(piece.id)}
-        accessibilityRole="button"
-        accessibilityLabel={`Piece ${piece.id}`}
+        renderToHardwareTextureAndroid
+        collapsable={false}
         style={[
-          styles.pieceCard,
+          styles.slot,
+          theme.shadowLow,
           {
-            backgroundColor: bgColor,
+            backgroundColor: theme.surface,
             borderColor: piece.isSelected ? accentColor : theme.borderDefault,
-            borderWidth: piece.isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin,
+            borderWidth: slotBorderWidth,
+            opacity: isDragging ? 0.3 : 1,
           },
         ]}
       >
-        <MiniFitPieceSvg piece={piece} isDark={isDark} theme={theme} />
-      </Pressable>
-    </View>
+        <AnimatedFade
+          key={piece.id}
+          triggerKey={piece.id}
+          animateOnMount
+          fromOpacity={0}
+          fromScale={0.78}
+          durationMs={MOTION_TIMINGS.cardFade.durationMs + index * TRAY_DEAL_STAGGER_MS}
+          reduceMotion={reduceMotion}
+          style={styles.slotContent}
+        >
+          <View style={styles.dragArea} {...dragController.panHandlers}>
+            <AnimatedPulse
+              key={piece.id}
+              triggerKey={orientationKey}
+              fromScale={0.86}
+              spring={MOTION_SPRINGS.snappy}
+              reduceMotion={reduceMotion}
+            >
+              <MiniFitPieceSvg piece={piece} isDark={isDark} theme={theme} />
+            </AnimatedPulse>
+          </View>
+          <Pressable
+            testID={`fit-rotate-piece-${piece.id}`}
+            onPress={() => onRotate(piece.id)}
+            hitSlop={ROTATE_HIT_SLOP}
+            style={styles.rotateBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`rotate-piece-${piece.id}`}
+          >
+            <Text selectable={false} style={[styles.rotateText, { color: theme.textPrimary }]}>
+              ↻
+            </Text>
+          </Pressable>
+        </AnimatedFade>
+      </View>
+    </AnimatedScale>
   );
 }
 
 interface FitPieceTrayProps {
   readonly pieces: readonly FitPieceViewDTO[];
-  readonly selectedPieceId: string | null;
+  readonly draggingPieceId?: string | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  readonly rotateLabel: string;
   readonly undoLabel: string;
   readonly redoLabel: string;
-  readonly trayTitle: string;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly accentColor: string;
   readonly onSelectPiece: (pieceId: string) => void;
-  readonly onRotateSelected: () => void;
+  readonly onRotatePiece: (pieceId: string) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onDragStart: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
@@ -162,99 +309,79 @@ interface FitPieceTrayProps {
 
 export function FitPieceTray({
   pieces,
-  selectedPieceId,
+  draggingPieceId = null,
   canUndo,
   canRedo,
-  rotateLabel,
   undoLabel,
   redoLabel,
-  trayTitle,
   theme,
   isDark,
   accentColor,
   onSelectPiece,
-  onRotateSelected,
+  onRotatePiece,
   onUndo,
   onRedo,
   onDragStart,
   onDragMove,
   onDragEnd,
 }: FitPieceTrayProps) {
+  const pillStyles = useMemo(() => createPillStyles(theme, accentColor), [theme, accentColor]);
+
   return (
     <View style={styles.wrapper} testID="fit-piece-tray">
-      <View style={styles.headerRow}>
-        <Text style={[styles.trayTitle, { color: theme.textSecondary }]}>{trayTitle}</Text>
-        <View style={styles.actionsRow}>
-          <Pressable
-            testID="fit-rotate-button"
-            disabled={!selectedPieceId}
-            onPress={onRotateSelected}
-            style={[
-              styles.actionButton,
-              {
-                backgroundColor: selectedPieceId ? accentColor : theme.surface,
-                borderColor: selectedPieceId ? accentColor : theme.borderDefault,
-                opacity: selectedPieceId ? 1 : 0.45,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.actionLabel,
-                { color: selectedPieceId ? '#FFFFFF' : theme.textSecondary },
-              ]}
-            >
-              ↻ {rotateLabel}
-            </Text>
-          </Pressable>
+      <View style={pillStyles.actionsRow}>
+        <Pressable
+          testID="fit-undo-button"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canUndo }}
+          disabled={!canUndo}
+          onPress={onUndo}
+          style={({ pressed }) => [
+            pillStyles.secondaryPill,
+            !canUndo && pillStyles.pillDisabled,
+            pressed && canUndo && pillStyles.secondaryPillPressed,
+          ]}
+        >
+          <Text style={[pillStyles.secondaryPillText, !canUndo && pillStyles.pillTextDisabled]}>
+            {`↩ ${undoLabel}`}
+          </Text>
+        </Pressable>
 
-          <Pressable
-            testID="fit-undo-button"
-            disabled={!canUndo}
-            onPress={onUndo}
-            style={[
-              styles.actionButton,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.borderDefault,
-                opacity: canUndo ? 1 : 0.45,
-              },
-            ]}
-          >
-            <Text style={[styles.actionLabel, { color: theme.textPrimary }]}>↶ {undoLabel}</Text>
-          </Pressable>
-
-          <Pressable
-            testID="fit-redo-button"
-            disabled={!canRedo}
-            onPress={onRedo}
-            style={[
-              styles.actionButton,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.borderDefault,
-                opacity: canRedo ? 1 : 0.45,
-              },
-            ]}
-          >
-            <Text style={[styles.actionLabel, { color: theme.textPrimary }]}>↷ {redoLabel}</Text>
-          </Pressable>
-        </View>
+        <Pressable
+          testID="fit-redo-button"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canRedo }}
+          disabled={!canRedo}
+          onPress={onRedo}
+          style={({ pressed }) => [
+            pillStyles.secondaryPill,
+            !canRedo && pillStyles.pillDisabled,
+            pressed && canRedo && pillStyles.secondaryPillPressed,
+          ]}
+        >
+          <Text style={[pillStyles.secondaryPillText, !canRedo && pillStyles.pillTextDisabled]}>
+            {`↪ ${redoLabel}`}
+          </Text>
+        </Pressable>
       </View>
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.piecesRow}
+        style={styles.scrollView}
       >
-        {pieces.map((piece) => (
+        {pieces.map((piece, idx) => (
           <FitPieceCard
             key={piece.id}
             piece={piece}
+            index={idx}
             theme={theme}
             isDark={isDark}
             accentColor={accentColor}
+            isDragging={draggingPieceId === piece.id}
             onSelect={onSelectPiece}
+            onRotate={onRotatePiece}
             onDragStart={onDragStart}
             onDragMove={onDragMove}
             onDragEnd={onDragEnd}
@@ -265,49 +392,107 @@ export function FitPieceTray({
   );
 }
 
+function createPillStyles(theme: Theme, accentColor: string) {
+  return StyleSheet.create({
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: SPACING.s3,
+    },
+    secondaryPill: {
+      height: 36,
+      paddingHorizontal: SPACING.s4,
+      borderRadius: RADIUS.full,
+      backgroundColor: theme.surface,
+      borderWidth: BORDER_WIDTH.thin,
+      borderColor: blendHex(theme.borderDefault, accentColor, 0.35),
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    secondaryPillPressed: {
+      opacity: 0.78,
+    },
+    secondaryPillText: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontWeight: '700',
+      color: theme.textPrimary,
+      letterSpacing: LETTER_SPACING.wide,
+    },
+    pillDisabled: {
+      opacity: 0.4,
+      borderColor: theme.borderDefault,
+    },
+    pillTextDisabled: {
+      color: theme.textSecondary,
+    },
+  });
+}
+
 const styles = StyleSheet.create({
   wrapper: {
     width: '100%',
-    gap: SPACING.s2,
-  },
-  headerRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.s2,
+    gap: SPACING.s3,
   },
-  trayTitle: {
-    fontSize: TYPOGRAPHY.caption.fontSize,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.s1,
-  },
-  actionButton: {
-    paddingHorizontal: SPACING.s2,
-    paddingVertical: SPACING.s1,
-    borderRadius: RADIUS.md,
-    borderWidth: BORDER_WIDTH.thin,
-  },
-  actionLabel: {
-    fontSize: TYPOGRAPHY.caption.fontSize,
-    fontWeight: '700',
+  scrollView: {
+    width: '100%',
   },
   piecesRow: {
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.s2,
+    justifyContent: 'center',
+    gap: SPACING.s3,
+    paddingHorizontal: SPACING.s1,
     paddingVertical: SPACING.s1,
   },
-  pieceCard: {
-    width: MINI_PIECE_VIEW_SIZE + 8,
-    height: MINI_PIECE_VIEW_SIZE + 8,
+  slotWrapper: {
+    width: TRAY_SLOT_WIDTH,
+    height: TRAY_SLOT_HEIGHT,
+  },
+  slot: {
+    width: TRAY_SLOT_WIDTH,
+    height: TRAY_SLOT_HEIGHT,
     borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
+  slotContent: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  dragArea: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    userSelect: 'none',
+    touchAction: 'none',
+    cursor: 'grab',
+  } as Record<string, unknown>,
+  rotateBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+    elevation: 2,
+    userSelect: 'none',
+  } as Record<string, unknown>,
+  rotateText: {
+    fontSize: 20,
+    lineHeight: 22,
+    fontWeight: '700',
+    userSelect: 'none',
+  } as Record<string, unknown>,
 });

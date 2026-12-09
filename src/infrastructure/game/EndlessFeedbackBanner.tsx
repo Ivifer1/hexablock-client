@@ -32,6 +32,7 @@ export interface EndlessFeedbackBannerProps {
   readonly showNewBestBadge?: boolean;
   readonly newBestTriggerKey?: number;
   readonly milestoneValue?: number | null;
+  readonly customHeadline?: string | null;
   readonly comboTestID?: string;
   readonly milestoneTestID?: string;
 }
@@ -165,6 +166,7 @@ export function EndlessFeedbackBanner({
   showNewBestBadge = false,
   newBestTriggerKey = 0,
   milestoneValue = null,
+  customHeadline = null,
   comboTestID = 'endless-combo-banner',
   milestoneTestID = 'merge-milestone-banner',
 }: EndlessFeedbackBannerProps) {
@@ -176,7 +178,7 @@ export function EndlessFeedbackBanner({
       ? 'milestone'
       : showNewBestBadge
         ? 'record'
-        : comboMultiplier > 0 && pointsEarned > 0
+        : comboMultiplier > 0 && (pointsEarned > 0 || Boolean(customHeadline))
           ? 'combo'
           : 'idle';
 
@@ -196,7 +198,7 @@ export function EndlessFeedbackBanner({
       : activeMode === 'record'
         ? `record-${newBestTriggerKey}-${triggerKey}`
         : activeMode === 'combo'
-          ? `combo-${triggerKey}-${comboMultiplier}-${pointsEarned}`
+          ? `combo-${triggerKey}-${comboMultiplier}-${pointsEarned}-${customHeadline ?? ''}`
           : '';
 
   useEffect(() => {
@@ -398,11 +400,13 @@ export function EndlessFeedbackBanner({
             },
           ]}
         >
-          {tierSpec.headline}
+          {customHeadline || tierSpec.headline}
         </Text>
-        <Text selectable={false} style={[styles.kineticPoints, { color: theme.textSecondary }]}>
-          {`+${pointsEarned}`}
-        </Text>
+        {pointsEarned > 0 ? (
+          <Text selectable={false} style={[styles.kineticPoints, { color: theme.textSecondary }]}>
+            {`+${pointsEarned}`}
+          </Text>
+        ) : null}
       </Animated.View>
     </View>
   );
