@@ -7,6 +7,7 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -151,6 +152,7 @@ function ReanimatedFade({
   onExited,
   fromOpacity = DEFAULT_FADE_FROM_OPACITY,
   fromScale = 1,
+  fromTranslateX = 0,
   fromTranslateY = 0,
   retriggerFromOpacity,
   spring,
@@ -167,6 +169,7 @@ function ReanimatedFade({
   const shouldStartHidden = !visible || (animateOnMount && !reduceMotion);
   const opacityValue = useSharedValue(shouldStartHidden ? fromOpacity : 1);
   const scaleValue = useSharedValue(shouldStartHidden ? fromScale : 1);
+  const translateXValue = useSharedValue(shouldStartHidden ? fromTranslateX : 0);
   const translateYValue = useSharedValue(shouldStartHidden ? fromTranslateY : 0);
   const prevKeyRef = useRef(triggerKey);
   const prevVisibleRef = useRef(visible);
@@ -193,30 +196,44 @@ function ReanimatedFade({
 
     const animateIn = (startOpacity: number, resetStart: boolean) => {
       if (resetStart) {
-        opacityValue.value = startOpacity;
+        opacityValue.set(
+          withSequence(withTiming(startOpacity, { duration: 0 }), withTiming(1, enterConfig)),
+        );
+      } else {
+        opacityValue.set(withTiming(1, enterConfig));
       }
-      opacityValue.value = withTiming(1, enterConfig);
 
       if (fromScale !== 1) {
-        if (resetStart) {
-          scaleValue.value = fromScale;
-        }
-        scaleValue.value = spring
-          ? withSpring(1, spring)
-          : withTiming(1, enterConfig);
+        const targetScale = spring ? withSpring(1, spring) : withTiming(1, enterConfig);
+        scaleValue.set(
+          resetStart
+            ? withSequence(withTiming(fromScale, { duration: 0 }), targetScale)
+            : targetScale,
+        );
       } else {
-        scaleValue.value = 1;
+        scaleValue.set(1);
+      }
+
+      if (fromTranslateX !== 0) {
+        const targetX = spring ? withSpring(0, spring) : withTiming(0, enterConfig);
+        translateXValue.set(
+          resetStart
+            ? withSequence(withTiming(fromTranslateX, { duration: 0 }), targetX)
+            : targetX,
+        );
+      } else {
+        translateXValue.set(0);
       }
 
       if (fromTranslateY !== 0) {
-        if (resetStart) {
-          translateYValue.value = fromTranslateY;
-        }
-        translateYValue.value = spring
-          ? withSpring(0, spring)
-          : withTiming(0, enterConfig);
+        const targetY = spring ? withSpring(0, spring) : withTiming(0, enterConfig);
+        translateYValue.set(
+          resetStart
+            ? withSequence(withTiming(fromTranslateY, { duration: 0 }), targetY)
+            : targetY,
+        );
       } else {
-        translateYValue.value = 0;
+        translateYValue.set(0);
       }
     };
 
@@ -262,6 +279,7 @@ function ReanimatedFade({
     if (reduceMotion) {
       opacityValue.value = 1;
       scaleValue.value = 1;
+      translateXValue.value = 0;
       translateYValue.value = 0;
       return;
     }
@@ -275,6 +293,7 @@ function ReanimatedFade({
     visible,
     fromOpacity,
     fromScale,
+    fromTranslateX,
     fromTranslateY,
     retriggerFromOpacity,
     spring,
@@ -286,12 +305,14 @@ function ReanimatedFade({
     reduceMotion,
     opacityValue,
     scaleValue,
+    translateXValue,
     translateYValue,
   ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacityValue.value,
     transform: [
+      { translateX: translateXValue.value },
       { translateY: translateYValue.value },
       { scale: scaleValue.value },
     ],
@@ -310,6 +331,8 @@ function ReanimatedFade({
 function ReanimatedSwipeable({
   onSwipeLeft,
   onSwipeRight,
+  onDragChange,
+  onDragEnd,
   enabled = true,
   thresholdPx = DEFAULT_SWIPE_THRESHOLD_PX,
   style,
@@ -320,12 +343,22 @@ function ReanimatedSwipeable({
     enabled,
     activeOffsetX: [-PAN_ACTIVATION_OFFSET_PX, PAN_ACTIVATION_OFFSET_PX],
     runOnJS: true,
+    onUpdate: (event) => {
+      onDragChange?.(event.translationX);
+    },
     onDeactivate: (event) => {
-      if (event.canceled) return;
+      if (event.canceled) {
+        onDragEnd?.(0, null);
+        return;
+      }
       if (event.translationX <= -thresholdPx) {
+        onDragEnd?.(event.translationX, 'left');
         onSwipeLeft?.();
       } else if (event.translationX >= thresholdPx) {
+        onDragEnd?.(event.translationX, 'right');
         onSwipeRight?.();
+      } else {
+        onDragEnd?.(event.translationX, null);
       }
     },
   });
@@ -753,6 +786,223 @@ export function AnimatedDropIn({
   );
 }
 
+export interface OrbitalCarouselRenderItemProps {
+  readonly index: number;
+  readonly isCenter: boolean;
+}
+
+export interface OrbitalCarouselProps {
+  readonly count: number;
+  readonly selectedIndex: number;
+  readonly itemSize: number;
+  readonly orbitRadius: number;
+  readonly stepPx?: number;
+  readonly reduceMotion?: boolean;
+  readonly onSelectIndex?: (index: number) => void;
+  readonly renderItem: (props: OrbitalCarouselRenderItemProps) => ReactNode;
+  readonly keyExtractor: (index: number) => string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}
+
+const ORBITAL_WHEEL_SPRING = {
+  damping: 20,
+  stiffness: 175,
+  mass: 0.78,
+} as const;
+
+const ORBITAL_VELOCITY_PROJECTION = 0.08;
+const ORBITAL_MAX_VELOCITY_STEPS = 1.25;
+
+function normalizeWheelIndex(value: number, count: number): number {
+  if (count <= 0) return 0;
+  return ((value % count) + count) % count;
+}
+
+function shortestWheelDelta(fromIndex: number, toIndex: number, count: number): number {
+  if (count <= 0) return 0;
+  let diff = (toIndex - fromIndex) % count;
+  if (diff > count / 2) diff -= count;
+  if (diff <= -count / 2) diff += count;
+  return diff;
+}
+
+interface OrbitalSlotProps {
+  readonly index: number;
+  readonly count: number;
+  readonly itemSize: number;
+  readonly orbitRadius: number;
+  readonly wheelPos: SharedValue<number>;
+  readonly isInteractive: boolean;
+  readonly children: ReactNode;
+}
+
+function OrbitalSlot({
+  index,
+  count,
+  itemSize,
+  orbitRadius,
+  wheelPos,
+  isInteractive,
+  children,
+}: OrbitalSlotProps) {
+  const animatedStyle = useAnimatedStyle(() => {
+    if (count <= 1) {
+      return {
+        zIndex: 100,
+        elevation: 12,
+        opacity: 1,
+        transform: [{ translateX: 0 }, { scale: 1 }],
+      };
+    }
+
+    let rel = (((index - wheelPos.value) % count) + count) % count;
+    if (rel > count / 2) rel -= count;
+
+    const angle = (rel / count) * Math.PI * 2;
+    const depth = (Math.cos(angle) + 1) / 2; // C∞ smooth: 1 at front, 0 at back
+
+    const translateX = Math.sin(angle) * orbitRadius;
+    const scale = 0.12 + 0.88 * Math.pow(depth, 3.05);
+    const opacity = depth < 0.14 ? 0 : Math.pow(depth, 2.55);
+    const zIndex = Math.round(depth * 100);
+    const elevation = Math.round(depth * 12);
+
+    return {
+      zIndex,
+      elevation,
+      opacity,
+      transform: [{ translateX }, { scale }],
+    };
+  }, [index, count, orbitRadius]);
+
+  return (
+    <Animated.View
+      pointerEvents={isInteractive ? 'auto' : 'none'}
+      style={[styles.orbitalSlot, { width: itemSize, height: itemSize }, animatedStyle]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * Continuous UI-thread 3D orbital carousel supporting unbounded multi-item finger scrubbing,
+ * velocity momentum, and automatic depth crossing (incoming sweeps in front while outgoing recedes behind).
+ */
+export function OrbitalCarousel({
+  count,
+  selectedIndex,
+  itemSize,
+  orbitRadius,
+  stepPx = 115,
+  reduceMotion = false,
+  onSelectIndex,
+  renderItem,
+  keyExtractor,
+  style,
+  testID,
+}: OrbitalCarouselProps) {
+  const wheelPos = useSharedValue(selectedIndex);
+  const dragStartPos = useSharedValue(selectedIndex);
+  const dragStartTranslationX = useSharedValue(0);
+  const lastReportedNormRef = useRef(selectedIndex);
+  const isDraggingRef = useRef(false);
+  const onSelectIndexRef = useRef(onSelectIndex);
+
+  useEffect(() => {
+    onSelectIndexRef.current = onSelectIndex;
+  }, [onSelectIndex]);
+
+  const reportIndex = useCallback(
+    (rawIndex: number) => {
+      if (count <= 1) return;
+      const norm = normalizeWheelIndex(rawIndex, count);
+      if (norm !== lastReportedNormRef.current) {
+        lastReportedNormRef.current = norm;
+        onSelectIndexRef.current?.(norm);
+      }
+    },
+    [count],
+  );
+
+  useEffect(() => {
+    // Skip redundant springs when `selectedIndex` matches what our own gesture just committed.
+    if (selectedIndex === lastReportedNormRef.current) return;
+    lastReportedNormRef.current = selectedIndex;
+    if (isDraggingRef.current || count <= 1) return;
+
+    const currentRounded = Math.round(wheelPos.value);
+    const currentNorm = normalizeWheelIndex(currentRounded, count);
+    const delta = shortestWheelDelta(currentNorm, selectedIndex, count);
+    if (delta === 0) return;
+
+    const target = currentRounded + delta;
+    wheelPos.set(reduceMotion ? target : withSpring(target, ORBITAL_WHEEL_SPRING));
+  }, [selectedIndex, count, reduceMotion, wheelPos]);
+
+  const panGesture = usePanGesture({
+    enabled: count > 1,
+    activeOffsetX: [-PAN_ACTIVATION_OFFSET_PX, PAN_ACTIVATION_OFFSET_PX],
+    runOnJS: true,
+    onActivate: (event) => {
+      isDraggingRef.current = true;
+      cancelAnimation(wheelPos);
+      dragStartPos.set(wheelPos.value);
+      dragStartTranslationX.set(event.translationX);
+    },
+    onUpdate: (event) => {
+      const deltaX = event.translationX - dragStartTranslationX.value;
+      const nextPos = dragStartPos.value - deltaX / stepPx;
+      wheelPos.set(nextPos);
+    },
+    onDeactivate: (event) => {
+      isDraggingRef.current = false;
+      const velocitySteps = event.canceled
+        ? 0
+        : Math.max(
+            -ORBITAL_MAX_VELOCITY_STEPS,
+            Math.min(
+              ORBITAL_MAX_VELOCITY_STEPS,
+              (-event.velocityX * ORBITAL_VELOCITY_PROJECTION) / stepPx,
+            ),
+          );
+      const target = Math.round(wheelPos.value + velocitySteps);
+      wheelPos.set(reduceMotion ? target : withSpring(target, ORBITAL_WHEEL_SPRING));
+      reportIndex(target);
+    },
+    onFinalize: () => {
+      isDraggingRef.current = false;
+    },
+  });
+
+  const indices = Array.from({ length: count }, (_, i) => i);
+
+  return (
+    <GestureDetector gesture={panGesture}>
+      <View testID={testID} style={[styles.orbitalStage, style]}>
+        {indices.map((idx) => {
+          const rel = shortestWheelDelta(selectedIndex, idx, count);
+          const isInteractive = rel === 0 || rel === -1 || rel === 1;
+          return (
+            <OrbitalSlot
+              key={keyExtractor(idx)}
+              index={idx}
+              count={count}
+              itemSize={itemSize}
+              orbitRadius={orbitRadius}
+              wheelPos={wheelPos}
+              isInteractive={isInteractive}
+            >
+              {renderItem({ index: idx, isCenter: idx === selectedIndex })}
+            </OrbitalSlot>
+          );
+        })}
+      </View>
+    </GestureDetector>
+  );
+}
+
 /**
  * Concrete motion adapter backed by react-native-reanimated and react-native-gesture-handler.
  * Isolated to this module so all other files remain decoupled from third-party animation APIs.
@@ -768,5 +1018,16 @@ export const reanimatedMotionAdapter: IMotionAdapter = {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  orbitalStage: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  orbitalSlot: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -9,7 +9,14 @@ import {
   MOTION_SPRINGS,
   useReducedMotion,
 } from '../motion';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  withAlpha,
+  type Theme,
+} from '../theme';
 import {
   CheckCircleIcon,
   GlobeIcon,
@@ -23,11 +30,6 @@ export interface SettingsLanguageCardProps {
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly onSelectLocale: (code: LocaleCode) => void;
-}
-
-function withAlpha(hex: string, alphaHex: string): string {
-  if (/^#[0-9A-Fa-f]{6}$/.test(hex)) return `${hex}${alphaHex}`;
-  return hex;
 }
 
 export function SettingsLanguageCard({
@@ -133,7 +135,6 @@ function createStyles(theme: Theme, isDark: boolean) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       gap: SPACING.s3,
-      ...theme.shadowLow,
     },
     headerRow: {
       flexDirection: 'row',
@@ -162,7 +163,10 @@ function createStyles(theme: Theme, isDark: boolean) {
     },
     optionSelected: {
       backgroundColor: withAlpha(theme.primary, isDark ? '26' : '14'),
-      borderColor: withAlpha(theme.primary, isDark ? '88' : '45'),
+      borderWidth: BORDER_WIDTH.thick,
+      borderColor: isDark ? theme.primaryHover : theme.primary,
+      paddingHorizontal: SPACING.s4 - 1,
+      paddingVertical: SPACING.s2 + 1,
     },
     optionIdle: {
       backgroundColor: theme.surfaceSubdued,

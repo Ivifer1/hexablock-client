@@ -47,12 +47,11 @@ function createStyles(theme: Theme, accentColor: string) {
   return StyleSheet.create({
     card: {
       backgroundColor: theme.surface,
-      borderRadius: RADIUS.lg,
+      borderRadius: RADIUS.xl,
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       padding: SPACING.s4,
       gap: SPACING.s3,
-      ...theme.shadowLow,
     },
     topRow: {
       flexDirection: 'row',

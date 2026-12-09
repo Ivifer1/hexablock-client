@@ -1,10 +1,17 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { STANDARD_SOUND_EFFECTS, type IAssetResolver } from '../../application/ports';
 import { useSoundEffects } from '../audio';
 import type { ModeIconComponent } from '../mode-icons';
 import { AnimatedScale, MOTION_SPRINGS } from '../motion';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, blendHex, type Theme } from '../theme';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  blendHex,
+  resolveAccentColor,
+  type Theme,
+} from '../theme';
 import { renderModeIcon, type ExtendedHomeModeDTO } from './shared';
 
 export interface ModeSelectorTileProps {
@@ -27,23 +34,22 @@ export function ModeSelectorTile({
   isSelected,
   tileHeight,
   iconSize,
-  fontScale,
   theme,
   isDark,
   reduceMotion,
   modeIconResolver,
   modeName,
-  shortLabel,
   onSelectMode,
 }: ModeSelectorTileProps) {
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(), []);
   const sfx = useSoundEffects();
-  const activeBg = blendHex(theme.surface, theme.primary, isDark ? 0.14 : 0.08);
-  const activeBorder = isDark ? theme.primaryHover : theme.primary;
+  const accent = resolveAccentColor(mode.accentColor, theme);
+  const circleSize = Math.max(SPACING.touchTargetMin, tileHeight);
+  const activeBg = blendHex(theme.surface, accent, isDark ? 0.2 : 0.12);
 
   return (
     <AnimatedScale
-      scale={isSelected ? 1.04 : 1}
+      scale={isSelected ? 1.12 : 0.96}
       spring={MOTION_SPRINGS.tileSelection}
       reduceMotion={reduceMotion}
       style={styles.tileWrapper}
@@ -60,12 +66,15 @@ export function ModeSelectorTile({
           onSelectMode(mode);
         }}
         style={({ pressed }) => [
-          styles.tile,
+          styles.circle,
           {
-            height: tileHeight,
+            width: circleSize,
+            height: circleSize,
+            borderRadius: RADIUS.full,
             backgroundColor: isSelected ? activeBg : theme.surface,
-            borderColor: isSelected ? activeBorder : theme.borderDefault,
+            borderColor: isSelected ? accent : theme.borderDefault,
             borderWidth: isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin,
+            opacity: isSelected ? 1 : 0.78,
           },
           isSelected ? theme.shadowGlowPrimary : theme.shadowLow,
           pressed && styles.pressed,
@@ -73,55 +82,29 @@ export function ModeSelectorTile({
       >
         {renderModeIcon(
           mode,
-          isSelected ? theme.primary : theme.textSecondary,
-          iconSize,
+          isSelected ? accent : theme.textSecondary,
+          isSelected ? Math.round(iconSize * 1.1) : iconSize,
           isSelected,
           modeIconResolver,
         )}
-        <Text
-          testID={`mode-tile-label-${mode.id}`}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-          style={[
-            styles.label,
-            {
-              fontSize: Math.round(12 * fontScale),
-              lineHeight: Math.round(16 * fontScale),
-              color: isSelected ? theme.textPrimary : theme.textSecondary,
-              fontWeight: isSelected ? '700' : '600',
-            },
-          ]}
-        >
-          {shortLabel}
-        </Text>
       </Pressable>
     </AnimatedScale>
   );
 }
 
-function createStyles(theme: Theme) {
+function createStyles() {
   return StyleSheet.create({
     tileWrapper: {
-      flex: 1,
-      minWidth: SPACING.touchTargetMin,
-    },
-    tile: {
-      width: '100%',
-      minWidth: SPACING.touchTargetMin,
-      borderRadius: RADIUS.lg,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: SPACING.s1,
-      paddingVertical: SPACING.s2,
-      gap: 4,
+    },
+    circle: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
     },
     pressed: {
       opacity: 0.9,
-    },
-    label: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      textAlign: 'center',
     },
   });
 }

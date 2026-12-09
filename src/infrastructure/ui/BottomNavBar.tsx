@@ -141,8 +141,8 @@ export function BottomNavBar<TKey extends string = string>({
                         Platform.OS === 'web'
                           ? {
                               filter: isSelected
-                                ? `drop-shadow(0px 4px 14px ${withAlpha(theme.primary, isDark ? '73' : '4D')})`
-                                : 'drop-shadow(0px 2px 6px rgba(0, 0, 0, 0.25))',
+                                ? `drop-shadow(0px 3px 10px ${withAlpha(theme.primary, isDark ? '4D' : '33')})`
+                                : 'drop-shadow(0px 1px 3px rgba(0, 0, 0, 0.14))',
                             }
                           : isSelected
                             ? theme.shadowGlowPrimary
@@ -264,7 +264,7 @@ function createStyles(theme: Theme, isDark: boolean) {
       borderColor: theme.borderDefault,
       backgroundColor: theme.surface,
       overflow: 'visible',
-      ...theme.shadowMedium,
+      ...theme.shadowLow,
     },
     sideSlot: {
       flex: 1,

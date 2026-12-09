@@ -413,12 +413,13 @@ export default function App() {
             navigationHandlers.pauseOrigin = 'ROGUELIKE';
             navigationHandlers.defeatOrigin = 'ROGUELIKE';
             compositionRoot.initializeRoguelike(gameId);
+            compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
             setActiveScreen('ROGUELIKE');
           },
-          restart: (gameId) => {
+          restart: () => {
             navigationHandlers.pauseOrigin = 'ROGUELIKE';
             navigationHandlers.defeatOrigin = 'ROGUELIKE';
-            compositionRoot.initializeRoguelike(gameId);
+            compositionRoot.roguelikeController.restartRun();
             setActiveScreen('ROGUELIKE');
           },
         },
@@ -538,14 +539,39 @@ export default function App() {
 
     if (activeScreen === 'ROGUELIKE' && roguelikeView) {
       return (
-        <RoguelikeGameScreen
-          view={roguelikeView}
-          controller={compositionRoot.roguelikeController}
-          actionsController={compositionRoot.roguelikeActionsController}
-          shopController={compositionRoot.roguelikeShopController}
-          packController={compositionRoot.roguelikePackController}
-          themeController={compositionRoot.themeController}
-        />
+        <>
+          <RoguelikeGameScreen
+            view={roguelikeView}
+            controller={compositionRoot.roguelikeController}
+            actionsController={compositionRoot.roguelikeActionsController}
+            shopController={compositionRoot.roguelikeShopController}
+            packController={compositionRoot.roguelikePackController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'ROGUELIKE';
+              compositionRoot.pauseController.open(roguelikeView.gameId, null, 'EXIT');
+            }}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'ROGUELIKE';
+              compositionRoot.pauseController.open(roguelikeView.gameId, null);
+            }}
+            onDefeatReady={() => {
+              navigationHandlers.defeatOrigin = 'ROGUELIKE';
+              compositionRoot.presentRoguelikeDefeat(roguelikeView);
+              setActiveScreen('DEFEAT');
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
       );
     }
 

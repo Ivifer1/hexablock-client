@@ -248,11 +248,10 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     modeCard: {
       backgroundColor: theme.surface,
-      borderRadius: RADIUS.lg,
+      borderRadius: RADIUS.xl,
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       overflow: 'hidden',
-      ...theme.shadowLow,
     },
     modeHeader: {
       padding: SPACING.s4,
@@ -321,7 +320,9 @@ function createStyles(theme: Theme) {
     },
     historyRow: {
       backgroundColor: theme.surfaceSubdued,
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.lg,
+      borderWidth: BORDER_WIDTH.thin,
+      borderColor: theme.borderDefault,
       paddingHorizontal: SPACING.s3,
       paddingVertical: SPACING.s3,
       flexDirection: 'row',

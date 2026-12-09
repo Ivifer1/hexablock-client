@@ -4,8 +4,8 @@ import type { IAssetResolver, ITextCatalog, SupportedLocale } from '../../applic
 import type { I18nKeyDTO } from '../../application/dtos';
 import type { HomeLayoutMetrics } from '../homeLayout';
 import type { ModeIconComponent } from '../mode-icons';
-import { AnimatedFade, MOTION_TIMINGS } from '../motion';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { AnimatedFade } from '../motion';
+import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, resolveAccentColor, type Theme } from '../theme';
 import {
   formatHomeProgress,
   type HomeProgressFormatterMap,
@@ -17,6 +17,7 @@ export interface HomeModeCardProps {
   readonly shortLabel: string;
   readonly errorMessage: I18nKeyDTO | null;
   readonly transitionKey: string;
+  readonly transitionDirection?: 1 | -1;
   readonly reduceMotion: boolean;
   readonly layout: HomeLayoutMetrics;
   readonly theme: Theme;
@@ -32,6 +33,7 @@ export function HomeModeCard({
   shortLabel,
   errorMessage,
   transitionKey,
+  transitionDirection = 1,
   reduceMotion,
   layout,
   theme,
@@ -42,6 +44,7 @@ export function HomeModeCard({
   progressFormatters,
 }: HomeModeCardProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const accent = resolveAccentColor(mode.accentColor, theme);
   const entryKindLabel = textCatalog.resolve(mode.entryKindLabel, locale);
   const progressLabel = formatHomeProgress(
     mode.progress,
@@ -54,8 +57,12 @@ export function HomeModeCard({
 
   return (
     <AnimatedFade
+      key={transitionKey}
       triggerKey={transitionKey}
-      durationMs={MOTION_TIMINGS.cardFade.durationMs}
+      animateOnMount
+      fromOpacity={0.2}
+      fromTranslateX={transitionDirection * 14}
+      durationMs={170}
       reduceMotion={reduceMotion}
       style={styles.container}
     >
@@ -70,8 +77,8 @@ export function HomeModeCard({
       >
         {renderModeIcon(
           mode,
-          theme.primary,
-          Math.round(20 * layout.fontScale),
+          accent,
+          Math.round(24 * layout.fontScale),
           true,
           modeIconResolver,
         )}
@@ -79,8 +86,8 @@ export function HomeModeCard({
           style={[
             styles.modePillText,
             {
-              fontSize: Math.round(16 * layout.fontScale),
-              lineHeight: Math.round(20 * layout.fontScale),
+              fontSize: Math.round(22 * layout.fontScale),
+              lineHeight: Math.round(26 * layout.fontScale),
             },
           ]}
           numberOfLines={1}
@@ -130,14 +137,15 @@ export function HomeModeCard({
               styles.progressBadge,
               {
                 minHeight: layout.progressBadgeMinHeight,
-                backgroundColor: withAlpha(theme.primary, isDark ? '2B' : '1A'),
+                backgroundColor: withAlpha(accent, isDark ? '2B' : '1A'),
+                borderColor: withAlpha(accent, isDark ? '66' : '4D'),
               },
             ]}
           >
             <Text
               style={[
                 styles.progressBadgeText,
-                { color: isDark ? theme.primaryHover : theme.primary, fontSize: 11 * layout.fontScale },
+                { color: accent, fontSize: 11 * layout.fontScale },
               ]}
               numberOfLines={1}
             >
@@ -172,8 +180,8 @@ function createStyles(theme: Theme) {
     },
     modePillText: {
       color: theme.textPrimary,
-      fontWeight: '700',
-      letterSpacing: -0.2,
+      fontWeight: '800',
+      letterSpacing: -0.3,
     },
     description: {
       marginTop: SPACING.s1,
@@ -201,6 +209,7 @@ function createStyles(theme: Theme) {
     },
     progressBadge: {
       borderRadius: RADIUS.full,
+      borderWidth: BORDER_WIDTH.thin,
       paddingHorizontal: SPACING.s3,
       paddingVertical: 2,
       justifyContent: 'center',

@@ -61,7 +61,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     card: {
       backgroundColor: theme.surface,
-      borderRadius: RADIUS.lg,
+      borderRadius: RADIUS.xl,
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       paddingHorizontal: SPACING.s5,
@@ -69,7 +69,6 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.s4,
-      ...theme.shadowLow,
     },
     message: {
       fontSize: TYPOGRAPHY.bodyLg.fontSize,
