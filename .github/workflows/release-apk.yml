@@ -1,11 +1,18 @@
 name: Release APK
 
 # On every push to main: read the version from package.json. If tag v<version>
-# does not exist yet, build the APK and create the GitHub Release with it.
+# does not exist yet, build, sign and verify the APK and create the GitHub Release.
+# Use workflow_dispatch with force_rebuild=true to rebuild and replace an existing release APK.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: 'Rebuild and replace the APK even if the release tag already exists'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -18,46 +25,145 @@ jobs:
       - uses: actions/checkout@v4
       - name: Read version and check tag
         id: ver
+        env:
+          FORCE_REBUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rebuild }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+            EXISTS=true
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            EXISTS=false
+          fi
+          echo "exists=$EXISTS" >> "$GITHUB_OUTPUT"
+          if [ "$EXISTS" = "false" ] || [ "$FORCE_REBUILD" = "true" ]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Skip (release already exists)
-        if: steps.ver.outputs.exists == 'true'
+        if: steps.ver.outputs.should_build == 'false'
         run: echo "Release ${{ steps.ver.outputs.tag }} already exists, nothing to do."
+      - name: Validate version metadata
+        if: steps.ver.outputs.should_build == 'true'
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          APP_VERSION=$(node -p "require('./app.json').expo.version")
+          VERSION_CODE=$(node -p "require('./app.json').expo.android.versionCode")
+          if [ "$PKG_VERSION" != "$APP_VERSION" ]; then
+            echo "::error::Version mismatch: package.json ($PKG_VERSION) != app.json ($APP_VERSION)"
+            exit 1
+          fi
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::app.json expo.android.versionCode must be a positive integer (got: $VERSION_CODE)"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.should_build == 'true'
         with:
           node-version: 24
           cache: npm
       - uses: actions/setup-java@v4
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.should_build == 'true'
         with:
           distribution: temurin
           java-version: 17
       - uses: android-actions/setup-android@v3
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.should_build == 'true'
         with:
           packages: 'platform-tools'
-      - if: steps.ver.outputs.exists == 'false'
+      - if: steps.ver.outputs.should_build == 'true'
         run: npm ci
       - name: Generate native Android project
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.should_build == 'true'
         run: npx expo prebuild --platform android --no-install
       - name: Assemble release APK
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.should_build == 'true'
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
-      - name: Create GitHub Release with APK
-        if: steps.ver.outputs.exists == 'false'
+      - name: Sign and verify release APK
+        if: steps.ver.outputs.should_build == 'true'
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+
+          KEYSTORE="${{ runner.temp }}/release.keystore"
+          trap 'rm -f "$KEYSTORE"' EXIT
+
+          SET_COUNT=0
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then SET_COUNT=$((SET_COUNT + 1)); fi
+          if [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then SET_COUNT=$((SET_COUNT + 1)); fi
+          if [ -n "$ANDROID_KEY_ALIAS" ]; then SET_COUNT=$((SET_COUNT + 1)); fi
+          if [ -n "$ANDROID_KEY_PASSWORD" ]; then SET_COUNT=$((SET_COUNT + 1)); fi
+
+          if [ "$SET_COUNT" -eq 4 ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"
+            export KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            export KEY_PASS="$ANDROID_KEY_PASSWORD"
+            ALIAS="$ANDROID_KEY_ALIAS"
+          elif [ "$SET_COUNT" -gt 0 ]; then
+            echo "::error::Partial Android signing secrets detected ($SET_COUNT/4). Configure all of: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+            exit 1
+          else
+            echo "::warning::Android release signing secrets are not configured. Generating an ephemeral RSA-2048 SHA-256 release keystore; configure the 4 ANDROID_* secrets so future releases can update in place."
+            KS_PASS=$(openssl rand -hex 24)
+            export KS_PASS
+            export KEY_PASS="$KS_PASS"
+            ALIAS="hexablock"
+            keytool -genkeypair -keystore "$KEYSTORE" \
+              -storepass:env KS_PASS -keypass:env KEY_PASS \
+              -alias "$ALIAS" -keyalg RSA -keysize 2048 -sigalg SHA256withRSA \
+              -validity 10000 -dname "CN=HexaBlock Suite, O=HexaBlock, C=CO"
+          fi
+
+          OUT_APK="HexaBlock-${TAG}.apk"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass env:KS_PASS \
+            --key-pass env:KEY_PASS \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUT_APK" \
+            android/app/build/outputs/apk/release/app-release.apk
+
+          VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$OUT_APK")
+          echo "$VERIFY_OUT"
+          if ! grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUT"; then
+            echo "::error::APK v2 signature verification missing"
+            exit 1
+          fi
+          if ! grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUT"; then
+            echo "::error::APK v3 signature verification missing"
+            exit 1
+          fi
+          if grep -q "CN=Android Debug" <<< "$VERIFY_OUT"; then
+            echo "::error::Release APK must not be signed with the Android Debug keystore"
+            exit 1
+          fi
+      - name: Publish GitHub Release with APK
+        if: steps.ver.outputs.should_build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
-          TAG="${{ steps.ver.outputs.tag }}"
-          cp android/app/build/outputs/apk/release/app-release.apk "HexaBlock-${TAG}.apk"
-          gh release create "$TAG" "HexaBlock-${TAG}.apk" \
-            --target "${{ github.sha }}" --title "$TAG" --generate-notes
+          OUT_APK="HexaBlock-${TAG}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$OUT_APK" --clobber
+          else
+            gh release create "$TAG" "$OUT_APK" \
+              --target "${{ github.sha }}" --title "$TAG" --generate-notes
+          fi
