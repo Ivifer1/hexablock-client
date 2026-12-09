@@ -85,13 +85,13 @@ export function computeHomeLayoutMetrics(
   const descriptionFontSize = Math.round(Math.max(13, 14 * fontScale));
   const descriptionLineHeight = Math.round(Math.max(17, 20 * fontScale));
   const descriptionHeight = descriptionLineHeight * 2;
-  const metadataRowHeight = Math.ceil(22 * fontScale);
+  const metadataRowHeight = Math.ceil(26 * fontScale);
 
   const modeTileHeight =
     narrow || compact ? 50 : wide ? 64 : viewportWidth < 380 ? 54 : 58;
   const modeTileIconSize = narrow || compact ? 26 : wide ? 34 : 30;
   const tileGap = narrow ? 6 : wide ? SPACING.s4 : viewportWidth < 380 ? 8 : 10;
-  const sectionGap = compact ? SPACING.s2 : SPACING.s4;
+  const sectionGap = compact ? SPACING.s4 : SPACING.s5;
   const playButtonMinHeight = scaleButtonSize('l', fontScale).minHeight;
 
   const availableWidth = Math.max(160, viewportWidth - horizontalPadding * 2);

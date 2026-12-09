@@ -19,6 +19,9 @@ const mockCreateElement = createElement;
 
 jest.mock('react-native-svg', () => ({
   __esModule: true,
+  default: ({ children, testID }: { readonly children?: unknown; readonly testID?: string }) =>
+    mockCreateElement(mockRNView, { testID: testID ?? 'svg-root' }, children as never),
+  Path: () => mockCreateElement(mockRNView, {}),
   SvgXml: ({ xml, testID }: { readonly xml: string; readonly testID?: string }) =>
     mockCreateElement(mockRNView, {
       testID: testID ?? 'svg-xml',
@@ -160,12 +163,14 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     });
   });
 
-  it('should_render_entry_kind_badge_and_update_preview_when_mode_is_tapped', async () => {
+  it('should_render_progress_indicator_and_update_preview_when_mode_is_tapped', async () => {
     // Arrange
-    const { getByLabelText, getByText, getByTestId, rerenderLatest } = await renderHome();
+    const { getByLabelText, getByText, getByTestId, queryByTestId, rerenderLatest } =
+      await renderHome();
 
     // Assert initial
-    expect(getByText('Partida directa')).toBeTruthy();
+    expect(getByText('Sin récord aún')).toBeTruthy();
+    expect(queryByTestId('home-entry-kind-badge')).toBeNull();
     const initialPreviewLabel = getByTestId('home-center-preview').props.accessibilityLabel;
 
     // Act
@@ -174,8 +179,11 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
     // Assert updated
     await waitFor(() => {
-      expect(getByText('Por niveles')).toBeTruthy();
-      expect(getByText('Niveles: 0 de 15')).toBeTruthy();
+      expect(getByText('0/15')).toBeTruthy();
+      expect(getByText('niveles')).toBeTruthy();
+      expect(getByTestId('home-progress-indicator').props.accessibilityLabel).toBe(
+        'Por niveles, Niveles: 0 de 15',
+      );
       const updatedPreviewLabel = getByTestId('home-center-preview').props.accessibilityLabel;
       expect(updatedPreviewLabel).not.toBe(initialPreviewLabel);
     });
@@ -193,14 +201,14 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     });
   });
 
-  it('should_render_error_message_once_without_progress_badge_when_progress_read_fails', async () => {
+  it('should_render_error_message_once_without_progress_indicator_when_progress_read_fails', async () => {
     // Arrange & Act
     const { getAllByText, queryByTestId } = await renderHome({ state: 'ERROR' });
 
     // Assert
     await waitFor(() => {
       expect(getAllByText('No se pudo cargar tu progreso')).toHaveLength(1);
-      expect(queryByTestId('home-progress-badge')).toBeNull();
+      expect(queryByTestId('home-progress-indicator')).toBeNull();
     });
   });
 
@@ -291,7 +299,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     // Arrange
     const { getByTestId, getByLabelText, getByText, rerenderLatest } = await renderHome();
     const initialPreview = getByTestId('home-center-preview').props.accessibilityLabel;
-    expect(getByText('Partida directa')).toBeTruthy();
+    expect(getByText('Sin récord aún')).toBeTruthy();
 
     // Act: advance to Merge
     await fireEvent.press(getByTestId('home-next-mode-button'));
@@ -311,10 +319,11 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     await fireEvent.press(getByTestId('home-prev-mode-button'));
     await rerenderLatest();
 
-    // Assert Fit selected with levels metadata
+    // Assert Fit selected with levels progress bar metadata
     await waitFor(() => {
       expect(getByLabelText('Jugar Hexa Fit')).toBeTruthy();
-      expect(getByText('Por niveles')).toBeTruthy();
+      expect(getByText('0/15')).toBeTruthy();
+      expect(getByText('niveles')).toBeTruthy();
     });
   });
 
@@ -341,7 +350,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     // Arrange
     const { getByLabelText, getByText, rerenderLatest } = await renderHome({ locale: 'es' });
     expect(getByText('Cinco juegos. Una aventura mental.')).toBeTruthy();
-    expect(getByText('Partida directa')).toBeTruthy();
+    expect(getByText('Sin récord aún')).toBeTruthy();
     expect(getByText('Jugar')).toBeTruthy();
 
     // Act
@@ -350,7 +359,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     // Assert
     await waitFor(() => {
       expect(getByText('Five games. One mental adventure.')).toBeTruthy();
-      expect(getByText('Direct play')).toBeTruthy();
+      expect(getByText('No best score yet')).toBeTruthy();
       expect(getByText('Play')).toBeTruthy();
       expect(getByLabelText('Play Hexa Lines')).toBeTruthy();
       expect(getByText('Sign in')).toBeTruthy();
