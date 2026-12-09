@@ -135,7 +135,14 @@ export class HexaRelicGameController
   }
 
   public exitToHome(): void {
-    this.syncBestScore();
+    if (this.engine) {
+      const score = this.engine.getState().score;
+      this.syncBestScore();
+      if (score > 0 && score < this.bestScore) {
+        void this.persistBestScore(score);
+      }
+    }
+    this.engine = undefined;
     this.onExitHome();
   }
 

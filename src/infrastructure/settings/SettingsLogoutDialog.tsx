@@ -130,7 +130,7 @@ export function SettingsLogoutDialog({
                   theme={theme}
                   isDark={isDark}
                   variant="secondary"
-                  size="l"
+                  size="m"
                   fullWidth
                 />
               </View>
@@ -143,7 +143,7 @@ export function SettingsLogoutDialog({
                   theme={theme}
                   isDark={isDark}
                   variant="danger"
-                  size="l"
+                  size="m"
                   fullWidth
                 />
               </View>

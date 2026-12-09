@@ -27,6 +27,7 @@ export const SETTINGS_TEXT_CATALOG: Readonly<
   'settings.language': { es: 'Idioma', en: 'Language' },
   'settings.account': { es: 'Cuenta', en: 'Account' },
   'settings.logout': { es: 'Cerrar sesión', en: 'Sign out' },
+  'settings.logout_stay': { es: 'Quedarse', en: 'Stay' },
   'settings.logout_confirm': { es: '¿Cerrar sesión?', en: 'Sign out?' },
   'settings.version': { es: 'Versión {version}', en: 'Version {version}' },
   'settings.version_badge': { es: 'v{version}', en: 'v{version}' },

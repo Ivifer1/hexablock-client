@@ -123,8 +123,8 @@ export function SettingsScreen({
           visible={view.isLogoutConfirmOpen}
           title={textCatalog.resolve('settings.logout', activeLocale)}
           message={textCatalog.resolve('settings.logout_confirm', activeLocale)}
-          cancelLabel={textCatalog.resolve('common.cancel', activeLocale)}
-          confirmLabel={textCatalog.resolve('common.confirm', activeLocale)}
+          cancelLabel={textCatalog.resolve('settings.logout_stay', activeLocale)}
+          confirmLabel={textCatalog.resolve('settings.logout', activeLocale)}
           theme={theme}
           isDark={isDark}
           onCancel={() => accountController.cancelLogout()}

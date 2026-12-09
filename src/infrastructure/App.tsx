@@ -213,8 +213,18 @@ const pauseNavigator: IPauseNavigationPort = {
   openSettings: () => {
     navigationHandlers.onOpenSettings('PAUSE');
   },
-  exitToHome: () => {
+  exitToHome: (gameId) => {
+    const handler = gameId
+      ? navigationHandlers.modeNavigation.resolve(gameId)
+      : null;
+    if (handler?.exitToHome) {
+      handler.exitToHome();
+      return;
+    }
     navigationHandlers.onGoBackHome();
+  },
+  exitToLevels: (gameId) => {
+    navigationHandlers.onOpenLevels(gameId);
   },
 };
 
@@ -310,6 +320,7 @@ export default function App() {
     };
     navigationHandlers.onOpenLevels = (gameId) => {
       setSortPlayView(null);
+      setFitPlayView(null);
       compositionRoot.initializeLevelSelection(gameId);
       setActiveScreen('LEVELS');
     };
@@ -331,6 +342,9 @@ export default function App() {
             void compositionRoot.gamePlayController.restart();
             setActiveScreen('GAME');
           },
+          exitToHome: () => {
+            compositionRoot.gamePlayController.exitToHome();
+          },
         },
         ['hexa-lines'],
       )
@@ -350,6 +364,9 @@ export default function App() {
             navigationHandlers.defeatOrigin = 'MERGE_GAME';
             void compositionRoot.mergeGamePlayController.restart();
             setActiveScreen('MERGE_GAME');
+          },
+          exitToHome: () => {
+            compositionRoot.mergeGamePlayController.exitToHome();
           },
         },
         ['hexa-merge'],
@@ -375,6 +392,9 @@ export default function App() {
             navigationHandlers.defeatOrigin = 'SORT_GAME';
             compositionRoot.sortSessionController.nextLevel();
             setActiveScreen('SORT_GAME');
+          },
+          exitToHome: () => {
+            compositionRoot.sortSessionController.exitToHome();
           },
         },
         ['hexa-sort'],
@@ -402,6 +422,9 @@ export default function App() {
             compositionRoot.fitSessionController.nextLevel();
             setActiveScreen('FIT_GAME');
           },
+          exitToHome: () => {
+            compositionRoot.fitSessionController.exitToHome();
+          },
         },
         ['hexa-fit'],
       )
@@ -421,6 +444,9 @@ export default function App() {
             navigationHandlers.defeatOrigin = 'ROGUELIKE';
             compositionRoot.roguelikeController.restartRun();
             setActiveScreen('ROGUELIKE');
+          },
+          exitToHome: () => {
+            compositionRoot.roguelikeController.exitToHome();
           },
         },
         ['hexa-relic'],
@@ -622,7 +648,7 @@ export default function App() {
               compositionRoot.pauseController.open(
                 fitPlayView.gameId,
                 fitPlayView.levelNumber,
-                'EXIT',
+                'EXIT_TO_LEVELS',
               );
             }}
             onPause={() => {
@@ -660,7 +686,7 @@ export default function App() {
               compositionRoot.pauseController.open(
                 sortPlayView.gameId,
                 sortPlayView.levelNumber,
-                'EXIT',
+                'EXIT_TO_LEVELS',
               );
             }}
             onPause={() => {

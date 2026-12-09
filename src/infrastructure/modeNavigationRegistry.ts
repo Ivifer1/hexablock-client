@@ -13,6 +13,7 @@ export interface ModeNavigationHandler {
   readonly openLevel?: (levelNumber: LevelNumber) => void;
   readonly restart: (gameId: GameId) => void;
   readonly nextLevel?: () => void;
+  readonly exitToHome?: () => void;
 }
 
 /**
