@@ -192,25 +192,27 @@ export function HexShowcaseFrame({
               )}
             </View>
 
-            {activePreview ? (
-              <HomePreviewVisual
-                preview={activePreview}
-                size={showcaseSize}
-                testID="home-center-preview"
-                reduceMotion={reduceMotion}
-              />
-            ) : fallbackPreviewRenderer ? (
-              <View testID="home-center-preview">
-                {fallbackPreviewRenderer({ size: fallbackSize, color: theme.primary })}
-              </View>
-            ) : (
-              <SvgXml
-                xml={fallbackSvg}
-                width={fallbackSize}
-                height={fallbackSize}
-                testID="home-center-preview"
-              />
-            )}
+            <View style={styles.previewContentLayer}>
+              {activePreview ? (
+                <HomePreviewVisual
+                  preview={activePreview}
+                  size={showcaseSize}
+                  testID="home-center-preview"
+                  reduceMotion={reduceMotion}
+                />
+              ) : fallbackPreviewRenderer ? (
+                <View testID="home-center-preview">
+                  {fallbackPreviewRenderer({ size: fallbackSize, color: theme.primary })}
+                </View>
+              ) : (
+                <SvgXml
+                  xml={fallbackSvg}
+                  width={fallbackSize}
+                  height={fallbackSize}
+                  testID="home-center-preview"
+                />
+              )}
+            </View>
 
             {!frameRenderer ? (
               <View pointerEvents="none" style={styles.frameBorderOverlay}>
@@ -277,6 +279,13 @@ function createStyles(theme: Theme) {
       ...StyleSheet.absoluteFill,
       alignItems: 'center',
       justifyContent: 'center',
+      zIndex: 1,
+    },
+    previewContentLayer: {
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 2,
     },
     frameBorderOverlay: {
       ...StyleSheet.absoluteFill,

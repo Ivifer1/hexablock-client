@@ -460,7 +460,7 @@ describe('Hexa Sort domain', () => {
       expect(outcome.success).toBe(false);
     });
 
-    it('should_allow_only_one_undo_step_via_memento_single_move_limit', () => {
+    it('should_increment_move_count_and_disable_undo_per_specification', () => {
       const level = HEXA_SORT_LEVELS[0];
       const factory = new HexaSortVariantFactory({ level });
       const random = new SeededRandom(level.seed);
@@ -474,25 +474,20 @@ describe('Hexa Sort domain', () => {
 
       const initialState = factory.createInitialState(pieceSource);
       engine.start(initialState);
+      expect(engine.getState().moveCount).toBe(0);
 
       const move1 = engine.applyMove({ target: new HexCoord(0, 0) });
       expect(move1.success).toBe(true);
-      const offerBeforeMove2 = engine.getState().currentStack.tiles;
+      expect(engine.getState().moveCount).toBe(1);
 
       const move2 = engine.applyMove({ target: new HexCoord(2, 0) });
       expect(move2.success).toBe(true);
-      expect(engine.canUndo()).toBe(true);
+      expect(engine.getState().moveCount).toBe(2);
 
-      // Single undo restores move 2
-      const undo1 = engine.undo();
-      expect(undo1.success).toBe(true);
-      expect(engine.getState().board.isEmpty(new HexCoord(2, 0))).toBe(true);
-      expect(engine.getState().currentStack.tiles).toEqual(offerBeforeMove2);
-
-      // Second undo is rejected because UndoLimit.singleMove() retains only 1 memento
+      // Hexa Sort disables undo per Table 1.5 of the specification
       expect(engine.canUndo()).toBe(false);
-      const undo2 = engine.undo();
-      expect(undo2.success).toBe(false);
+      const undoAttempt = engine.undo();
+      expect(undoAttempt.success).toBe(false);
     });
   });
 });

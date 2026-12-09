@@ -7,3 +7,8 @@ export type { ErrorHandlingUseCaseConfig } from './error-handling-use-case.decor
 export { LoggingUseCaseDecorator } from './logging-use-case.decorator';
 export { TimingUseCaseDecorator } from './timing-use-case.decorator';
 export type { TimingUseCaseConfig } from './timing-use-case.decorator';
+export { StandardUseCaseAspectPipeline } from './use-case-aspect-pipeline';
+export type {
+  IUseCaseAspectPipeline,
+  StandardUseCaseAspectPipelineConfig,
+} from './use-case-aspect-pipeline';

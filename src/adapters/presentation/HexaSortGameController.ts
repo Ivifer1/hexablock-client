@@ -17,11 +17,17 @@ import {
   type IUseCase,
   type IVariantLevelSource,
 } from '../../application/ports';
-import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
+import {
+  AudioFeedbackUseCaseDecorator,
+  type IUseCaseAspectPipeline,
+} from '../../application/aspects';
 import {
   ApplyMoveUseCase,
+  LoadVariantLevelsUseCase,
   type ApplyMoveRequest,
-} from '../../application/use-cases/apply-move.use-case';
+  type LoadVariantLevelsRequest,
+  type LoadVariantLevelsResponse,
+} from '../../application/use-cases';
 import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
 import { UndoRedoUseCase } from '../../application/use-cases/undo-redo.use-case';
@@ -67,6 +73,7 @@ export interface HexaSortGameControllerConfig {
   readonly onExitHome: () => void;
   readonly onLevelCompleted?: (summary: SortLevelCompletedSummary) => void;
   readonly onLevelFailed?: (summary: SortLevelCompletedSummary) => void;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
 }
 
 interface PreviewTarget {
@@ -90,6 +97,10 @@ export class HexaSortGameController
   private readonly output: ISortGamePlayOutputPort;
   private readonly catalog: IGameModeCatalog;
   private readonly levelSource?: IVariantLevelSource<HexaSortLevelConfig>;
+  private readonly loadLevelsUseCase?: IUseCase<
+    LoadVariantLevelsRequest,
+    LoadVariantLevelsResponse<HexaSortLevelConfig>
+  >;
   private readonly progressRepository?: IProgressRepository;
   private readonly recordProgressUseCase?: RecordProgressUseCase;
   private readonly audioListener?: IGameAudioEventListener;
@@ -98,6 +109,7 @@ export class HexaSortGameController
   private readonly onExitHome: () => void;
   private readonly onLevelCompleted?: (summary: SortLevelCompletedSummary) => void;
   private readonly onLevelFailed?: (summary: SortLevelCompletedSummary) => void;
+  private readonly aspectPipeline?: IUseCaseAspectPipeline;
 
   private engine?: GameEngine<
     ColorStack,
@@ -130,6 +142,14 @@ export class HexaSortGameController
     this.output = config.output;
     this.catalog = config.catalog;
     this.levelSource = config.levelSource;
+    if (config.levelSource) {
+      const baseLoadLevels = new LoadVariantLevelsUseCase<HexaSortLevelConfig>({
+        primary: config.levelSource,
+      });
+      this.loadLevelsUseCase = config.aspectPipeline
+        ? config.aspectPipeline.decorate(baseLoadLevels, 'sort.load_levels')
+        : baseLoadLevels;
+    }
     this.progressRepository = config.progressRepository;
     this.recordProgressUseCase = config.progressRepository
       ? new RecordProgressUseCase(config.progressRepository)
@@ -141,6 +161,7 @@ export class HexaSortGameController
     this.onExitHome = config.onExitHome;
     this.onLevelCompleted = config.onLevelCompleted;
     this.onLevelFailed = config.onLevelFailed;
+    this.aspectPipeline = config.aspectPipeline;
   }
 
   public startLevel(levelNumber: number): void {
@@ -166,20 +187,28 @@ export class HexaSortGameController
       return;
     }
 
-    void Promise.all([Promise.resolve(levelResult), Promise.resolve(totalResult)]).then(
-      ([resolvedLevel, resolvedTotal]) => {
-        if (generation !== this.sessionGeneration) {
-          return;
-        }
-        this.initializeSession(resolvedLevel, resolvedTotal);
-      },
-      () => {
-        if (generation !== this.sessionGeneration) {
-          return;
-        }
-        this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
-      },
-    );
+    if (this.loadLevelsUseCase) {
+      void this.loadLevelsUseCase
+        .execute({ gameId: SORT_GAME_ID, levelNumber })
+        .then(
+          (result) => {
+            if (generation !== this.sessionGeneration) {
+              return;
+            }
+            this.initializeSession(
+              result.level ?? findHexaSortLevel(levelNumber),
+              result.totalLevels,
+            );
+          },
+          () => {
+            if (generation !== this.sessionGeneration) {
+              return;
+            }
+            this.initializeSession(findHexaSortLevel(levelNumber), HEXA_SORT_LEVELS.length);
+          },
+        );
+      return;
+    }
   }
 
   private initializeSession(level: HexaSortLevelConfig, totalLevels: number): void {
@@ -209,17 +238,23 @@ export class HexaSortGameController
       undoLimit: factory.createUndoLimit(),
     });
 
-    const startUseCase = new StartGameUseCase(engine);
+    const baseStart = new StartGameUseCase(engine);
+    const startUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseStart, 'sort.start_game')
+      : baseStart;
     void startUseCase.execute({ initialState: factory.createInitialState(pieceSource) });
 
     const baseApplyMove = new ApplyMoveUseCase(engine);
     const moveAudioListener = this.createMoveAudioListener();
-    this.applyMoveUseCase = moveAudioListener
+    const withAudio = moveAudioListener
       ? new AudioFeedbackUseCaseDecorator({
           inner: baseApplyMove,
           audioListener: moveAudioListener,
         })
       : baseApplyMove;
+    this.applyMoveUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(withAudio, 'sort.apply_move')
+      : withAudio;
     this.undoRedoUseCase = new UndoRedoUseCase(engine);
     this.engine = engine;
 
