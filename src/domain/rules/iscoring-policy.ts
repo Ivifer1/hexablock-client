@@ -43,7 +43,7 @@ export interface ScoreResult {
  * Defines the contract for pure mathematical evaluation of points, combos,
  * streaks, and stars resulting from turn transitions.
  */
-export interface IScoringPolicy<TState extends BaseGameState<any>> {
+export interface IScoringPolicy<TState extends BaseGameState<unknown>> {
   /**
    * Computes points, multipliers, and stars earned during a turn transition.
    */
