@@ -50,6 +50,9 @@ export class MusicChannel implements IMusicPlayer {
   }
 
   public playMusic(trackId: MusicTrackId): void {
+    if (this.activeTrackId === trackId && !this.paused) {
+      return;
+    }
     this.activeTrackId = trackId;
     this.paused = false;
     if (!this.enabled) return;

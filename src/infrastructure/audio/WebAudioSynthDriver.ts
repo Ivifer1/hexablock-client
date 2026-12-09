@@ -15,6 +15,18 @@ export interface SynthCueDefinition {
   readonly steps: readonly SynthToneStep[];
 }
 
+export interface SynthMusicLoopDefinition {
+  readonly stepDurationSec: number;
+  readonly steps: readonly (readonly SynthToneStep[])[];
+}
+
+export type TimerHandle = ReturnType<typeof setInterval>;
+
+export interface SynthScheduler {
+  setInterval(callback: () => void, ms: number): TimerHandle;
+  clearInterval(handle: TimerHandle): void;
+}
+
 export interface WebAudioParamLike {
   setValueAtTime(value: number, startTime: number): void;
   exponentialRampToValueAtTime(value: number, endTime: number): void;
@@ -49,7 +61,8 @@ export interface WebAudioContextLike {
 export type AudioContextFactory = () => WebAudioContextLike | null;
 
 const MIN_GAIN = 0.0001;
-const MASTER_GAIN_SCALE = 1.45;
+const SFX_GAIN_SCALE = 4.2;
+const MUSIC_GAIN_SCALE = 0.72;
 
 export const DEFAULT_SYNTH_CUES: Readonly<Record<string, SynthCueDefinition>> = {
   'synth:ui.tap': {
@@ -171,6 +184,111 @@ export const DEFAULT_SYNTH_CUES: Readonly<Record<string, SynthCueDefinition>> = 
   },
 };
 
+function padStep(freqs: readonly number[], durationSec: number, gain = 0.018): SynthToneStep[] {
+  return freqs.map((frequencyHz) => ({
+    frequencyHz,
+    durationSec,
+    gain,
+    wave: 'sine' as const,
+  }));
+}
+
+function pluckStep(frequencyHz: number, durationSec: number, gain = 0.028): SynthToneStep {
+  return {
+    frequencyHz,
+    durationSec,
+    gain,
+    wave: 'triangle',
+  };
+}
+
+/**
+ * Procedural looping ambient tracks for Web playback matching the three native
+ * bundled loops (menu: Cmaj9/Am9/Fmaj9/G6, gameplay: Dmaj9/Bm9/Gmaj9/A6,
+ * relic: Dm9/Bbmaj9/Gm9/A7sus4).
+ */
+export const DEFAULT_SYNTH_MUSIC_LOOPS: Readonly<Record<string, SynthMusicLoopDefinition>> = {
+  'synth:music.menu': {
+    stepDurationSec: 0.833, // 72 BPM quarter-note steps (16 steps = 4 bars)
+    steps: [
+      [...padStep([130.81, 196.0, 246.94, 293.66], 3.1, 0.016), pluckStep(523.25, 0.72, 0.022)],
+      [pluckStep(659.25, 0.65, 0.02)],
+      [pluckStep(783.99, 0.7, 0.02)],
+      [pluckStep(587.33, 0.65, 0.018)],
+      [...padStep([110.0, 164.81, 196.0, 246.94], 3.1, 0.016), pluckStep(523.25, 0.72, 0.022)],
+      [pluckStep(493.88, 0.65, 0.018)],
+      [pluckStep(659.25, 0.7, 0.02)],
+      [pluckStep(523.25, 0.65, 0.018)],
+      [...padStep([87.31, 130.81, 164.81, 196.0], 3.1, 0.016), pluckStep(440.0, 0.72, 0.022)],
+      [pluckStep(523.25, 0.65, 0.018)],
+      [pluckStep(659.25, 0.7, 0.02)],
+      [pluckStep(783.99, 0.65, 0.02)],
+      [...padStep([98.0, 146.83, 196.0, 246.94], 3.1, 0.016), pluckStep(587.33, 0.72, 0.022)],
+      [pluckStep(493.88, 0.65, 0.018)],
+      [pluckStep(587.33, 0.7, 0.02)],
+      [pluckStep(659.25, 0.65, 0.018)],
+    ],
+  },
+  'synth:music.gameplay': {
+    stepDurationSec: 0.357, // 84 BPM eighth-note steps (32 steps = 4 bars)
+    steps: [
+      [...padStep([146.83, 220.0, 277.18, 329.63], 2.7, 0.014), pluckStep(293.66, 0.32, 0.024)],
+      [pluckStep(369.99, 0.28, 0.017)],
+      [pluckStep(440.0, 0.32, 0.022), pluckStep(739.99, 0.5, 0.014)],
+      [pluckStep(369.99, 0.28, 0.017)],
+      [pluckStep(587.33, 0.34, 0.024)],
+      [pluckStep(440.0, 0.28, 0.017)],
+      [pluckStep(369.99, 0.32, 0.02), pluckStep(659.25, 0.5, 0.014)],
+      [pluckStep(440.0, 0.28, 0.017)],
+      [...padStep([123.47, 185.0, 220.0, 277.18], 2.7, 0.014), pluckStep(246.94, 0.32, 0.024)],
+      [pluckStep(293.66, 0.28, 0.017)],
+      [pluckStep(369.99, 0.32, 0.022), pluckStep(587.33, 0.5, 0.014)],
+      [pluckStep(293.66, 0.28, 0.017)],
+      [pluckStep(493.88, 0.34, 0.024)],
+      [pluckStep(369.99, 0.28, 0.017)],
+      [pluckStep(293.66, 0.32, 0.02), pluckStep(554.37, 0.5, 0.014)],
+      [pluckStep(369.99, 0.28, 0.017)],
+      [...padStep([98.0, 146.83, 185.0, 220.0], 2.7, 0.014), pluckStep(196.0, 0.32, 0.024)],
+      [pluckStep(246.94, 0.28, 0.017)],
+      [pluckStep(293.66, 0.32, 0.022), pluckStep(587.33, 0.5, 0.014)],
+      [pluckStep(246.94, 0.28, 0.017)],
+      [pluckStep(392.0, 0.34, 0.024)],
+      [pluckStep(293.66, 0.28, 0.017)],
+      [pluckStep(246.94, 0.32, 0.02), pluckStep(739.99, 0.5, 0.014)],
+      [pluckStep(293.66, 0.28, 0.017)],
+      [...padStep([110.0, 164.81, 220.0, 277.18], 2.7, 0.014), pluckStep(220.0, 0.32, 0.024)],
+      [pluckStep(277.18, 0.28, 0.017)],
+      [pluckStep(329.63, 0.32, 0.022), pluckStep(659.25, 0.5, 0.014)],
+      [pluckStep(277.18, 0.28, 0.017)],
+      [pluckStep(440.0, 0.34, 0.024)],
+      [pluckStep(329.63, 0.28, 0.017)],
+      [pluckStep(277.18, 0.32, 0.02), pluckStep(554.37, 0.5, 0.014)],
+      [pluckStep(329.63, 0.28, 0.017)],
+    ],
+  },
+  'synth:music.relic': {
+    stepDurationSec: 0.769, // 78 BPM quarter-note steps (16 steps = 4 bars, mystical D Dorian/Aeolian)
+    steps: [
+      [...padStep([146.83, 174.61, 220.0, 261.63], 2.95, 0.018), pluckStep(587.33, 0.85, 0.022)],
+      [pluckStep(698.46, 0.75, 0.02)],
+      [pluckStep(880.0, 0.85, 0.018)],
+      [pluckStep(659.25, 0.75, 0.018)],
+      [...padStep([116.54, 174.61, 220.0, 261.63], 2.95, 0.018), pluckStep(466.16, 0.85, 0.022)],
+      [pluckStep(587.33, 0.75, 0.02)],
+      [pluckStep(698.46, 0.85, 0.018)],
+      [pluckStep(880.0, 0.75, 0.018)],
+      [...padStep([98.0, 146.83, 174.61, 220.0], 2.95, 0.018), pluckStep(587.33, 0.85, 0.022)],
+      [pluckStep(466.16, 0.75, 0.02)],
+      [pluckStep(698.46, 0.85, 0.018)],
+      [pluckStep(440.0, 0.75, 0.018)],
+      [...padStep([110.0, 164.81, 196.0, 293.66], 2.95, 0.018), pluckStep(659.25, 0.85, 0.022)],
+      [pluckStep(587.33, 0.75, 0.02)],
+      [pluckStep(523.25, 0.85, 0.018)],
+      [pluckStep(554.37, 0.75, 0.02)],
+    ],
+  },
+};
+
 function resolveGlobalAudioContextConstructor(): (new () => WebAudioContextLike) | null {
   const scope = globalThis as unknown as {
     AudioContext?: new () => WebAudioContextLike;
@@ -192,30 +310,59 @@ export function defaultWebAudioContextFactory(): WebAudioContextLike | null {
 export interface WebAudioSynthDriverOptions {
   readonly contextFactory?: AudioContextFactory;
   readonly cues?: Readonly<Record<string, SynthCueDefinition>>;
+  readonly musicLoops?: Readonly<Record<string, SynthMusicLoopDefinition>>;
+  readonly scheduler?: SynthScheduler;
+}
+
+const DEFAULT_SCHEDULER: SynthScheduler = {
+  setInterval: (callback, ms) => globalThis.setInterval(callback, ms),
+  clearInterval: (handle) => globalThis.clearInterval(handle),
+};
+
+interface BrowserGestureHost {
+  addEventListener?: (event: string, listener: () => void, options?: { once?: boolean }) => void;
+  removeEventListener?: (event: string, listener: () => void) => void;
 }
 
 /**
  * WebAudioSynthDriver (Infrastructure - GoF Adapter)
  *
  * Implements IAudioOutputDriver using the browser Web Audio API to synthesize
- * lightweight procedural microsounds with zero external dependencies or asset files.
- * Degrades silently when Web Audio is unavailable (LSP).
+ * lightweight procedural microsounds and looping ambient background music with
+ * zero external dependencies. Degrades silently when Web Audio is unavailable (LSP).
  */
 export class WebAudioSynthDriver implements IAudioOutputDriver {
   private readonly contextFactory: AudioContextFactory;
+  private readonly scheduler: SynthScheduler;
   private readonly cueMap = new Map<string, SynthCueDefinition>();
+  private readonly musicLoopMap = new Map<string, SynthMusicLoopDefinition>();
   private context: WebAudioContextLike | null = null;
+  private activeMusicSource: string | null = null;
+  private activeMusicLoop: SynthMusicLoopDefinition | null = null;
+  private musicStepIndex = 0;
+  private musicTimer: TimerHandle | null = null;
+  private musicPaused = false;
+  private unlockListener: (() => void) | null = null;
 
   public constructor(options: WebAudioSynthDriverOptions = {}) {
     this.contextFactory = options.contextFactory ?? defaultWebAudioContextFactory;
+    this.scheduler = options.scheduler ?? DEFAULT_SCHEDULER;
     const initialCues = options.cues ?? DEFAULT_SYNTH_CUES;
     for (const [key, cue] of Object.entries(initialCues)) {
       this.cueMap.set(key, cue);
+    }
+    const initialMusicLoops = options.musicLoops ?? DEFAULT_SYNTH_MUSIC_LOOPS;
+    for (const [key, loop] of Object.entries(initialMusicLoops)) {
+      this.musicLoopMap.set(key, loop);
     }
   }
 
   public registerCue(sourceKey: string, cue: SynthCueDefinition): void {
     this.cueMap.set(sourceKey, cue);
+  }
+
+  public registerMusicLoop(sourceKey: string, loop: SynthMusicLoopDefinition): void {
+    this.musicLoopMap.set(sourceKey, loop);
   }
 
   public playEffect(source: AudioResourceSource): void {
@@ -229,7 +376,7 @@ export class WebAudioSynthDriver implements IAudioOutputDriver {
     const playNow = () => {
       const baseTime = ctx.currentTime;
       for (const step of cue.steps) {
-        this.scheduleStep(ctx, baseTime, step);
+        this.scheduleStep(ctx, baseTime, step, SFX_GAIN_SCALE, 0.85);
       }
     };
 
@@ -248,21 +395,137 @@ export class WebAudioSynthDriver implements IAudioOutputDriver {
     playNow();
   }
 
-  public playLoopingTrack(_source: AudioResourceSource): void {
-    // Looping background music tracks are intentionally handled by a dedicated
-    // asset/streaming driver when bundled music files are configured.
+  public playLoopingTrack(source: AudioResourceSource): void {
+    if (typeof source !== 'string') return;
+    const loop = this.musicLoopMap.get(source);
+    if (!loop || loop.steps.length === 0) return;
+
+    if (this.activeMusicSource === source && !this.musicPaused && this.musicTimer !== null) {
+      return;
+    }
+
+    this.clearMusicTimer();
+    this.activeMusicSource = source;
+    this.activeMusicLoop = loop;
+    this.musicStepIndex = 0;
+    this.musicPaused = false;
+    this.startMusicLoop(loop);
   }
 
   public stopTrack(): void {
-    // No active looping track in synth SFX driver.
+    this.clearMusicTimer();
+    this.detachUnlockListener();
+    this.activeMusicSource = null;
+    this.activeMusicLoop = null;
+    this.musicStepIndex = 0;
+    this.musicPaused = false;
   }
 
   public pauseTrack(): void {
-    // No active looping track in synth SFX driver.
+    if (!this.activeMusicLoop || this.musicPaused) return;
+    this.musicPaused = true;
+    this.clearMusicTimer();
   }
 
   public resumeTrack(): void {
-    // No active looping track in synth SFX driver.
+    if (!this.activeMusicLoop || !this.musicPaused) return;
+    this.musicPaused = false;
+    this.startMusicLoop(this.activeMusicLoop);
+  }
+
+  private startMusicLoop(loop: SynthMusicLoopDefinition): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    this.playMusicStep(ctx, loop);
+    const intervalMs = Math.max(Math.round(loop.stepDurationSec * 1000), 60);
+    this.musicTimer = this.scheduler.setInterval(() => {
+      if (this.musicPaused || !this.activeMusicLoop) return;
+      const activeCtx = this.ensureContext();
+      if (!activeCtx) return;
+      this.playMusicStep(activeCtx, this.activeMusicLoop);
+    }, intervalMs);
+  }
+
+  private playMusicStep(ctx: WebAudioContextLike, loop: SynthMusicLoopDefinition): void {
+    if (ctx.state === 'suspended') {
+      this.attachUnlockListener();
+      if (ctx.resume) {
+        try {
+          const result = ctx.resume();
+          if (result && typeof result.then === 'function') {
+            void result.then(() => {
+              if (!this.musicPaused && this.activeMusicLoop === loop) {
+                this.renderCurrentMusicStep(ctx, loop);
+              }
+            }, () => undefined);
+            return;
+          }
+        } catch {
+          return;
+        }
+      }
+      return;
+    }
+
+    this.detachUnlockListener();
+    this.renderCurrentMusicStep(ctx, loop);
+  }
+
+  private renderCurrentMusicStep(ctx: WebAudioContextLike, loop: SynthMusicLoopDefinition): void {
+    const stepTones = loop.steps[this.musicStepIndex % loop.steps.length] ?? [];
+    this.musicStepIndex = (this.musicStepIndex + 1) % loop.steps.length;
+    const baseTime = ctx.currentTime;
+    for (const tone of stepTones) {
+      this.scheduleStep(ctx, baseTime, tone, MUSIC_GAIN_SCALE, 0.25);
+    }
+  }
+
+  private clearMusicTimer(): void {
+    if (this.musicTimer !== null) {
+      this.scheduler.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  private attachUnlockListener(): void {
+    if (this.unlockListener) return;
+    const host = globalThis as unknown as BrowserGestureHost;
+    if (typeof host.addEventListener !== 'function') return;
+
+    const listener = () => {
+      this.detachUnlockListener();
+      const ctx = this.ensureContext();
+      if (!ctx || this.musicPaused || !this.activeMusicLoop) return;
+      if (ctx.state === 'suspended' && ctx.resume) {
+        try {
+          const result = ctx.resume();
+          if (result && typeof result.then === 'function') {
+            void result.then(() => {
+              if (!this.musicPaused && this.activeMusicLoop) {
+                this.renderCurrentMusicStep(ctx, this.activeMusicLoop);
+              }
+            }, () => undefined);
+          }
+        } catch {
+          // Ignore autoplay restrictions.
+        }
+      }
+    };
+
+    this.unlockListener = listener;
+    host.addEventListener('pointerdown', listener, { once: true });
+    host.addEventListener('keydown', listener, { once: true });
+  }
+
+  private detachUnlockListener(): void {
+    if (!this.unlockListener) return;
+    const host = globalThis as unknown as BrowserGestureHost;
+    if (typeof host.removeEventListener === 'function') {
+      host.removeEventListener('pointerdown', this.unlockListener);
+      host.removeEventListener('keydown', this.unlockListener);
+    }
+    this.unlockListener = null;
   }
 
   private ensureContext(): WebAudioContextLike | null {
@@ -276,6 +539,8 @@ export class WebAudioSynthDriver implements IAudioOutputDriver {
     ctx: WebAudioContextLike,
     baseTime: number,
     step: SynthToneStep,
+    gainScale: number,
+    maxGain: number,
   ): void {
     try {
       const startTime = baseTime + (step.delaySec ?? 0);
@@ -293,7 +558,7 @@ export class WebAudioSynthDriver implements IAudioOutputDriver {
 
       gain.gain.setValueAtTime(MIN_GAIN, startTime);
       gain.gain.linearRampToValueAtTime(
-        Math.min(Math.max(step.gain * MASTER_GAIN_SCALE, MIN_GAIN), 0.5),
+        Math.min(Math.max(step.gain * gainScale, MIN_GAIN), maxGain),
         attackTime,
       );
       gain.gain.exponentialRampToValueAtTime(MIN_GAIN, endTime);

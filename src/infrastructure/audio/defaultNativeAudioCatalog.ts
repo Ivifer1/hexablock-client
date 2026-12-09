@@ -1,9 +1,14 @@
 import {
+  STANDARD_MUSIC_TRACKS,
   STANDARD_SOUND_EFFECTS,
   type AudioResourceSource,
+  type MusicTrackId,
   type SoundEffectId,
 } from '../../application/ports';
-import { UI_SOUND_EFFECTS } from './defaultSynthAudioCatalog';
+import { EXTENDED_MUSIC_TRACKS, UI_SOUND_EFFECTS } from './defaultSynthAudioCatalog';
+import musicGameplayTrack from '../../../assets/audio/music-gameplay.m4a';
+import musicMenuTrack from '../../../assets/audio/music-menu.m4a';
+import musicRelicTrack from '../../../assets/audio/music-relic.m4a';
 import comboSfx from '../../../assets/audio/combo.wav';
 import comboMegaSfx from '../../../assets/audio/combo-mega.wav';
 import comboSuperSfx from '../../../assets/audio/combo-super.wav';
@@ -43,4 +48,13 @@ export const DEFAULT_NATIVE_SFX_CATALOG: Readonly<Record<SoundEffectId, AudioRes
   [STANDARD_SOUND_EFFECTS.REDO]: redoSfx,
   [STANDARD_SOUND_EFFECTS.VICTORY]: victorySfx,
   [STANDARD_SOUND_EFFECTS.DEFEAT]: defeatSfx,
+};
+
+/**
+ * Bundled looping background music catalog for native iOS/Android playback via ExpoAudioOutputDriver.
+ */
+export const DEFAULT_NATIVE_MUSIC_CATALOG: Readonly<Record<MusicTrackId, AudioResourceSource>> = {
+  [STANDARD_MUSIC_TRACKS.MENU]: musicMenuTrack,
+  [STANDARD_MUSIC_TRACKS.GAMEPLAY]: musicGameplayTrack,
+  [EXTENDED_MUSIC_TRACKS.RELIC]: musicRelicTrack,
 };

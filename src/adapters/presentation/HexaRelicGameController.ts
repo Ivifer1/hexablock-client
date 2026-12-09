@@ -1,11 +1,14 @@
 import type { GameId } from '../../application/dtos';
-import type {
-  IGameModeCatalog,
-  IProgressRepository,
-  IRoguelikeActionsController,
-  IRoguelikeController,
-  IRoguelikePackController,
-  IRoguelikeShopController,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IGameAudioEventListener,
+  type IGameModeCatalog,
+  type IProgressRepository,
+  type IRoguelikeActionsController,
+  type IRoguelikeController,
+  type IRoguelikePackController,
+  type IRoguelikeShopController,
+  type ISoundEffectPlayer,
 } from '../../application/ports';
 import type { IRoguelikeOutputPort } from '../../application/ports/output';
 import { RecordProgressUseCase } from '../../application/use-cases';
@@ -25,6 +28,8 @@ export interface HexaRelicGameControllerConfig {
   readonly output: IRoguelikeOutputPort;
   readonly catalog: IGameModeCatalog;
   readonly progressRepository?: IProgressRepository;
+  readonly audioListener?: IGameAudioEventListener;
+  readonly sfxPlayer?: ISoundEffectPlayer;
   readonly onExitHome: () => void;
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly seedProvider?: () => number;
@@ -42,6 +47,8 @@ export class HexaRelicGameController
   private readonly catalog: IGameModeCatalog;
   private readonly progressRepository?: IProgressRepository;
   private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly audioListener?: IGameAudioEventListener;
+  private readonly sfxPlayer?: ISoundEffectPlayer;
   private readonly onExitHome: () => void;
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly seedProvider: () => number;
@@ -62,6 +69,8 @@ export class HexaRelicGameController
     this.recordProgressUseCase = config.progressRepository
       ? new RecordProgressUseCase(config.progressRepository)
       : undefined;
+    this.audioListener = config.audioListener;
+    this.sfxPlayer = config.sfxPlayer;
     this.onExitHome = config.onExitHome;
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
@@ -88,6 +97,7 @@ export class HexaRelicGameController
 
   public selectHandTile(index: number): void {
     this.selectedHandIndex = index;
+    this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
     this.publish();
   }
 
@@ -127,6 +137,7 @@ export class HexaRelicGameController
     this.activePowerUpId = null;
     if (!this.engine) return;
     const outcome = this.engine.applyMove({ type: 'PLAY_HAND' });
+    this.audioListener?.onMoveOutcome(outcome);
     if (outcome.success) {
       this.selectedHandIndex = 0;
       this.syncBestScore();
@@ -207,6 +218,7 @@ export class HexaRelicGameController
   private apply(move: HexaRelicMove): boolean {
     if (!this.engine) return false;
     const outcome = this.engine.applyMove(move);
+    this.audioListener?.onMoveOutcome(outcome);
     if (outcome.success) {
       this.publish();
     }

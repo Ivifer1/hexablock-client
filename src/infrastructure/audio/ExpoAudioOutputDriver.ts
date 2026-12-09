@@ -1,8 +1,9 @@
-import { createAudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import type { AudioResourceSource, IAudioOutputDriver } from '../../application/ports';
 
 export interface ExpoAudioPlayerLike {
   loop: boolean;
+  volume?: number;
   play(): void;
   pause(): void;
   seekTo(seconds: number): Promise<void> | void;
@@ -17,7 +18,7 @@ export function defaultExpoAudioPlayerFactory(
   source: AudioResourceSource,
 ): ExpoAudioPlayerLike | null {
   try {
-    return createAudioPlayer(source);
+    return createAudioPlayer(source, { keepAudioSessionActive: true });
   } catch {
     return null;
   }
@@ -25,6 +26,27 @@ export function defaultExpoAudioPlayerFactory(
 
 export interface ExpoAudioOutputDriverOptions {
   readonly playerFactory?: ExpoAudioPlayerFactory;
+  readonly sfxVolume?: number;
+  readonly musicVolume?: number;
+  readonly configureAudioMode?: () => Promise<void> | void;
+}
+
+const DEFAULT_SFX_VOLUME = 1.0;
+const DEFAULT_MUSIC_VOLUME = 0.22;
+
+function defaultConfigureAudioMode(): void {
+  try {
+    if (typeof setAudioModeAsync === 'function') {
+      void Promise.resolve(
+        setAudioModeAsync({
+          playsInSilentMode: true,
+          interruptionMode: 'mixWithOthers',
+        }),
+      ).catch(() => undefined);
+    }
+  } catch {
+    // Audio mode configuration errors must never interrupt gameplay.
+  }
 }
 
 /**
@@ -36,6 +58,8 @@ export interface ExpoAudioOutputDriverOptions {
  */
 export class ExpoAudioOutputDriver implements IAudioOutputDriver {
   private readonly playerFactory: ExpoAudioPlayerFactory;
+  private readonly sfxVolume: number;
+  private readonly musicVolume: number;
   private readonly effectPlayers = new Map<AudioResourceSource, ExpoAudioPlayerLike>();
   private readonly playedEffects = new Set<AudioResourceSource>();
   private musicPlayer: ExpoAudioPlayerLike | null = null;
@@ -43,6 +67,28 @@ export class ExpoAudioOutputDriver implements IAudioOutputDriver {
 
   public constructor(options: ExpoAudioOutputDriverOptions = {}) {
     this.playerFactory = options.playerFactory ?? defaultExpoAudioPlayerFactory;
+    this.sfxVolume = options.sfxVolume ?? DEFAULT_SFX_VOLUME;
+    this.musicVolume = options.musicVolume ?? DEFAULT_MUSIC_VOLUME;
+    const configure = options.configureAudioMode ?? defaultConfigureAudioMode;
+    try {
+      void Promise.resolve(configure()).catch(() => undefined);
+    } catch {
+      // Ignore audio session configuration errors.
+    }
+  }
+
+  public preloadEffects(sources: readonly AudioResourceSource[]): void {
+    for (const source of sources) {
+      if (this.effectPlayers.has(source)) continue;
+      try {
+        const created = this.playerFactory(source);
+        if (!created) continue;
+        created.volume = this.sfxVolume;
+        this.effectPlayers.set(source, created);
+      } catch {
+        // Ignore individual preload failures.
+      }
+    }
   }
 
   public playEffect(source: AudioResourceSource): void {
@@ -51,6 +97,7 @@ export class ExpoAudioOutputDriver implements IAudioOutputDriver {
       if (!player) {
         const created = this.playerFactory(source);
         if (!created) return;
+        created.volume = this.sfxVolume;
         player = created;
         this.effectPlayers.set(source, player);
       }
@@ -88,6 +135,7 @@ export class ExpoAudioOutputDriver implements IAudioOutputDriver {
       const created = this.playerFactory(source);
       if (!created) return;
       created.loop = true;
+      created.volume = this.musicVolume;
       this.musicPlayer = created;
       this.currentTrackSource = source;
       this.safePlay(created);
