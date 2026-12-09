@@ -72,8 +72,8 @@ interface TempMatchContext {
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
-  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'TEMP_MATCH';
-  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'TEMP_MATCH';
+  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'ROGUELIKE' | 'TEMP_MATCH';
+  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'ROGUELIKE' | 'TEMP_MATCH';
   onOpenSettings: (origin?: SettingsEntryOrigin) => void;
   onReturnFromSettings: () => void;
   onOpenAuth: (origin: AuthEntryOrigin) => void;
@@ -92,6 +92,7 @@ const navigationHandlers: {
   onNextSortLevel: () => void;
   onRestartGame: () => void;
   onRestartMergeGame: () => void;
+  onRestartRoguelike: () => void;
   onOpenPoints: () => void;
   onGoBackHome: () => void;
 } = {
@@ -112,6 +113,7 @@ const navigationHandlers: {
   onNextSortLevel: () => undefined,
   onRestartGame: () => undefined,
   onRestartMergeGame: () => undefined,
+  onRestartRoguelike: () => undefined,
   onOpenPoints: () => undefined,
   onGoBackHome: () => undefined,
 };
@@ -223,6 +225,10 @@ const defeatNavigator: IDefeatNavigationPort = {
       navigationHandlers.onRestartSortLevel();
       return;
     }
+    if (navigationHandlers.defeatOrigin === 'ROGUELIKE') {
+      navigationHandlers.onRestartRoguelike();
+      return;
+    }
     navigationHandlers.onReplayTempMatch(gameId);
   },
   goToLevels: (gameId) => {
@@ -246,6 +252,10 @@ const pauseNavigator: IPauseNavigationPort = {
     }
     if (navigationHandlers.pauseOrigin === 'SORT_GAME') {
       navigationHandlers.onRestartSortLevel();
+      return;
+    }
+    if (navigationHandlers.pauseOrigin === 'ROGUELIKE') {
+      navigationHandlers.onRestartRoguelike();
       return;
     }
     navigationHandlers.onReplayTempMatch(gameId);
@@ -392,7 +402,10 @@ export default function App() {
       setActiveScreen('GAME');
     };
     navigationHandlers.onOpenRoguelike = (gameId) => {
+      navigationHandlers.pauseOrigin = 'ROGUELIKE';
+      navigationHandlers.defeatOrigin = 'ROGUELIKE';
       compositionRoot.initializeRoguelike(gameId);
+      compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
       setActiveScreen('ROGUELIKE');
     };
     navigationHandlers.onOpenSortLevel = (levelNumber) => {
@@ -420,6 +433,12 @@ export default function App() {
     navigationHandlers.onRestartMergeGame = () => {
       void compositionRoot.mergeGamePlayController.restart();
       setActiveScreen('MERGE_GAME');
+    };
+    navigationHandlers.onRestartRoguelike = () => {
+      navigationHandlers.pauseOrigin = 'ROGUELIKE';
+      navigationHandlers.defeatOrigin = 'ROGUELIKE';
+      compositionRoot.roguelikeController.restartRun();
+      setActiveScreen('ROGUELIKE');
     };
     navigationHandlers.onOpenPoints = () => {
       setActiveScreen('POINTS');
@@ -516,14 +535,39 @@ export default function App() {
 
     if (activeScreen === 'ROGUELIKE' && roguelikeView) {
       return (
-        <RoguelikeGameScreen
-          view={roguelikeView}
-          controller={compositionRoot.roguelikeController}
-          actionsController={compositionRoot.roguelikeActionsController}
-          shopController={compositionRoot.roguelikeShopController}
-          packController={compositionRoot.roguelikePackController}
-          themeController={compositionRoot.themeController}
-        />
+        <>
+          <RoguelikeGameScreen
+            view={roguelikeView}
+            controller={compositionRoot.roguelikeController}
+            actionsController={compositionRoot.roguelikeActionsController}
+            shopController={compositionRoot.roguelikeShopController}
+            packController={compositionRoot.roguelikePackController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'ROGUELIKE';
+              compositionRoot.pauseController.open(roguelikeView.gameId, null, 'EXIT');
+            }}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'ROGUELIKE';
+              compositionRoot.pauseController.open(roguelikeView.gameId, null);
+            }}
+            onDefeatReady={() => {
+              navigationHandlers.defeatOrigin = 'ROGUELIKE';
+              compositionRoot.presentRoguelikeDefeat(roguelikeView);
+              setActiveScreen('DEFEAT');
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
       );
     }
 

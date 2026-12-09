@@ -920,6 +920,36 @@ export class CompositionRoot {
     this.roguelikeController.startRun(gameId);
   }
 
+  public presentRoguelikeDefeat(view: {
+    readonly gameId: GameId;
+    readonly totalScore: number;
+    readonly bestScore: number;
+    readonly ante: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_relic' },
+      reasonLabel: { key: 'defeat.reason_relic' },
+      score: view.totalScore,
+      reason: 'NO_VALID_MOVES',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.totalScore > 0 && view.totalScore >= view.bestScore,
+      secondaryStats: [
+        {
+          key: 'ante',
+          icon: 'GRID',
+          label: { key: 'relic.level_short' },
+          value: view.ante,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
+  }
+
   public initializeMergeGame(gameId: GameId): void {
     void this.mergeGamePlayController.start(gameId);
   }

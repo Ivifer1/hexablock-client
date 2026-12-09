@@ -13,14 +13,28 @@ import type {
   RoguelikeShopRelicDTO,
   RoguelikeShopViewDTO,
 } from '../../application/dtos';
-import type {
-  IRoguelikePackController,
-  IRoguelikeShopController,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IRoguelikePackController,
+  type IRoguelikeShopController,
 } from '../../application/ports';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
+import { useReducedMotion } from '../motion';
+import {
+  blendHex,
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  TYPOGRAPHY,
+  type Theme,
+} from '../theme';
 import { AppButton } from '../ui';
 import { RelicBoosterPackModal } from './RelicBoosterPackModal';
 import { RelicEmblem, RelicVectorIcon } from './RelicSvgIcons';
+
+type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 interface RelicShopSheetProps {
   readonly shop: RoguelikeShopViewDTO;
@@ -32,18 +46,25 @@ interface RelicShopSheetProps {
   readonly accentColor: string;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly t: TranslateFn;
   readonly shopController: IRoguelikeShopController;
   readonly packController: IRoguelikePackController;
 }
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-const RARITY_BORDER: Readonly<Record<string, string>> = {
-  common: '#94A3B8',
-  rare: '#0891B2',
-  epic: '#7C3AED',
-  legendary: '#D97706',
-};
+function resolveRarityBorder(rarity: string, theme: Theme): string {
+  switch (rarity) {
+    case 'rare':
+      return theme.modeAccents.cyan ?? theme.primary;
+    case 'epic':
+      return theme.modeAccents.violet ?? theme.primary;
+    case 'legendary':
+      return theme.modeAccents.amber ?? theme.warning;
+    default:
+      return theme.borderStrong;
+  }
+}
 
 export function RelicShopSheet({
   shop,
@@ -55,69 +76,83 @@ export function RelicShopSheet({
   accentColor,
   theme,
   isDark,
+  t,
   shopController,
   packController,
 }: RelicShopSheetProps) {
+  const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
   const [swappingOfferIndex, setSwappingOfferIndex] = useState<number | null>(null);
   const [confirmSellRelic, setConfirmSellRelic] = useState<RoguelikeRelicDTO | null>(null);
   const [purchasedShowcase, setPurchasedShowcase] = useState<RoguelikeShopRelicDTO | null>(null);
 
-  const [sheetSlide] = useState(() => new Animated.Value(40));
+  const [sheetSlide] = useState(() => new Animated.Value(reduceMotion ? 0 : 32));
   const [coinsScale] = useState(() => new Animated.Value(1));
   const [cardsAnim] = useState(() => new Animated.Value(1));
-  const [buyScale] = useState(() => new Animated.Value(0.5));
+  const [buyScale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.6));
   const [buyOpacity] = useState(() => new Animated.Value(0));
   const prevCoinsRef = useRef(coins);
 
   useEffect(() => {
+    if (reduceMotion) {
+      sheetSlide.setValue(0);
+      return;
+    }
     Animated.spring(sheetSlide, {
       toValue: 0,
       stiffness: 210,
       damping: 20,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
-  }, [sheetSlide]);
+  }, [reduceMotion, sheetSlide]);
 
   useEffect(() => {
     if (prevCoinsRef.current === coins) return;
     prevCoinsRef.current = coins;
-    coinsScale.setValue(1.24);
+    if (reduceMotion) return;
+    coinsScale.setValue(1.18);
     Animated.spring(coinsScale, {
       toValue: 1,
       stiffness: 240,
-      damping: 12,
+      damping: 13,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
-  }, [coins, coinsScale]);
+  }, [coins, coinsScale, reduceMotion]);
 
   const triggerPurchaseShowcase = (offer: RoguelikeShopRelicDTO) => {
     setPurchasedShowcase(offer);
-    buyScale.setValue(0.45);
+    if (reduceMotion) {
+      buyScale.setValue(1);
+      buyOpacity.setValue(1);
+      setTimeout(() => setPurchasedShowcase(null), 900);
+      return;
+    }
+    buyScale.setValue(0.6);
     buyOpacity.setValue(0);
     Animated.sequence([
       Animated.parallel([
         Animated.spring(buyScale, {
           toValue: 1,
           stiffness: 190,
-          damping: 12,
+          damping: 13,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(buyOpacity, {
           toValue: 1,
-          duration: 200,
+          duration: 180,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
-      Animated.delay(850),
+      Animated.delay(800),
       Animated.parallel([
         Animated.timing(buyScale, {
-          toValue: 0.78,
-          duration: 260,
+          toValue: 0.85,
+          duration: 220,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(buyOpacity, {
           toValue: 0,
-          duration: 260,
+          duration: 220,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]),
@@ -127,7 +162,8 @@ export function RelicShopSheet({
   };
 
   const pulseCards = () => {
-    cardsAnim.setValue(0.86);
+    if (reduceMotion) return;
+    cardsAnim.setValue(0.9);
     Animated.spring(cardsAnim, {
       toValue: 1,
       stiffness: 200,
@@ -142,12 +178,14 @@ export function RelicShopSheet({
   const handleOfferPress = (offer: RoguelikeShopRelicDTO) => {
     setConfirmSellRelic(null);
     if (offer.canBuyDirect) {
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
       setSwappingOfferIndex(null);
       shopController.buyRelic(offer.offerIndex);
       triggerPurchaseShowcase(offer);
       return;
     }
     if (!offer.canSwap) return;
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
     setSwappingOfferIndex((prev) =>
       prev === offer.offerIndex ? null : offer.offerIndex,
     );
@@ -155,12 +193,14 @@ export function RelicShopSheet({
 
   const handleEquippedPress = (relic: RoguelikeRelicDTO) => {
     if (swappingOfferIndex !== null && swappingOffer) {
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
       shopController.swapRelic(swappingOfferIndex, relic.slotIndex);
       triggerPurchaseShowcase(swappingOffer);
       setSwappingOfferIndex(null);
       setConfirmSellRelic(null);
       return;
     }
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
     setConfirmSellRelic((prev) =>
       prev?.slotIndex === relic.slotIndex ? null : relic,
     );
@@ -180,32 +220,34 @@ export function RelicShopSheet({
       >
         <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
 
-        {/* Clean Header (No "Ronda superada" clutter) */}
         <View style={styles.header}>
-          <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>Tienda</Text>
+          <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
+            {t('relic.shop_title')}
+          </Text>
           <View style={styles.headerActions}>
             <Animated.View
               style={[
                 styles.coinsPill,
                 {
-                  backgroundColor: `${theme.warning}1E`,
-                  borderColor: theme.warning,
+                  backgroundColor: theme.surfaceSubdued,
+                  borderColor: theme.borderDefault,
                   transform: [{ scale: coinsScale }],
                 },
               ]}
             >
-              <Text style={[styles.coinsText, { color: theme.warning }]}>
-                {coins} Hexcoin
+              <Text style={[styles.coinsText, { color: theme.textPrimary }]}>
+                {coins} {t('relic.coins_short')}
               </Text>
             </Animated.View>
             <AppButton
-              label={`Reroll · ${shop.rerollCost}`}
+              label={t('relic.shop_reroll', { cost: shop.rerollCost })}
               size="s"
               variant="secondary"
               theme={theme}
               isDark={isDark}
               disabled={!shop.canReroll}
               onPress={() => {
+                sfx.playSfx(STANDARD_SOUND_EFFECTS.TRAY_REFILL);
                 setSwappingOfferIndex(null);
                 setConfirmSellRelic(null);
                 shopController.rerollShop();
@@ -220,16 +262,20 @@ export function RelicShopSheet({
           contentContainerStyle={styles.scrollBody}
           showsVerticalScrollIndicator={false}
         >
-          {/* 1. Equipped Relics First (Compact + Safe Sell Confirmation) */}
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
               {swappingOffer
-                ? `REEMPLAZAR POR ${swappingOffer.name.toUpperCase()}`
-                : `TUS RELIQUIAS (${equippedRelics.length}/${maxRelics})`}
+                ? t('relic.shop_replace_for', { name: swappingOffer.name.toUpperCase() })
+                : t('relic.shop_your_relics', {
+                    count: equippedRelics.length,
+                    max: maxRelics,
+                  })}
             </Text>
             {swappingOffer ? (
               <Pressable onPress={() => setSwappingOfferIndex(null)}>
-                <Text style={[styles.cancelText, { color: accentColor }]}>Cancelar</Text>
+                <Text style={[styles.cancelText, { color: accentColor }]}>
+                  {t('relic.cancel')}
+                </Text>
               </Pressable>
             ) : null}
           </View>
@@ -260,17 +306,16 @@ export function RelicShopSheet({
                   key={`${relic.id}-${relic.slotIndex}`}
                   disabled={!canSwapThis}
                   onPress={() => handleEquippedPress(relic)}
+                  accessibilityLabel={relic.name}
                   style={[
                     styles.equippedMini,
                     {
                       backgroundColor: theme.surface,
                       borderColor: isPendingSell
                         ? theme.warning
-                        : swappingOffer
-                          ? canSwapThis
-                            ? accentColor
-                            : theme.borderDefault
-                          : relic.accentColor,
+                        : swappingOffer && canSwapThis
+                          ? theme.primary
+                          : theme.borderDefault,
                       opacity: canSwapThis ? 1 : 0.4,
                     },
                   ]}
@@ -280,12 +325,6 @@ export function RelicShopSheet({
                     color={relic.accentColor}
                     size={28}
                   />
-                  <Text
-                    style={[styles.eqName, { color: theme.textPrimary }]}
-                    numberOfLines={1}
-                  >
-                    {relic.name}
-                  </Text>
                 </Pressable>
               );
             })}
@@ -299,53 +338,58 @@ export function RelicShopSheet({
               ]}
             >
               <Text style={[styles.confirmText, { color: theme.textPrimary }]}>
-                Vender {confirmSellRelic.name} por +{confirmSellRelic.sellPrice} Hexcoin?
+                {t('relic.shop_sell_confirm', {
+                  name: confirmSellRelic.name,
+                  price: confirmSellRelic.sellPrice,
+                })}
               </Text>
               <View style={styles.confirmBtns}>
                 <Pressable
-                  onPress={() => setConfirmSellRelic(null)}
+                  onPress={() => {
+                    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                    setConfirmSellRelic(null);
+                  }}
                   style={[styles.confirmBtn, { backgroundColor: theme.surfaceSubdued }]}
                 >
                   <Text style={[styles.confirmBtnTxt, { color: theme.textSecondary }]}>
-                    No
+                    {t('relic.shop_sell_no')}
                   </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
+                    sfx.playSfx(STANDARD_SOUND_EFFECTS.CLEAR);
                     const sold = confirmSellRelic;
                     setConfirmSellRelic(null);
                     shopController.sellRelic(sold.slotIndex);
                   }}
                   style={[styles.confirmBtn, { backgroundColor: theme.warning }]}
                 >
-                  <Text style={[styles.confirmBtnTxt, { color: '#FFFFFF' }]}>
-                    Vender
+                  <Text style={[styles.confirmBtnTxt, { color: theme.primaryFg }]}>
+                    {t('relic.shop_sell_yes')}
                   </Text>
                 </Pressable>
               </View>
             </View>
           ) : null}
 
-          {/* 2. 3 Relic Offers */}
           <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-            RELIQUIAS EN OFERTA
+            {t('relic.shop_offers')}
           </Text>
           <Animated.View
             style={[styles.relicCardsRow, { transform: [{ scale: cardsAnim }] }]}
           >
             {shop.relicOffers.map((offer) => {
-              const borderCol = RARITY_BORDER[offer.rarity] ?? theme.borderDefault;
               const isSwappingThis = swappingOfferIndex === offer.offerIndex;
               const enabled = !offer.sold && (offer.canBuyDirect || offer.canSwap);
               const ctaText = offer.sold
-                ? 'Vendida'
+                ? t('relic.shop_sold')
                 : offer.canBuyDirect
-                  ? `${offer.price} Hexcoin`
+                  ? `${offer.price} ${t('relic.coins_short')}`
                   : offer.canSwap
                     ? isSwappingThis
-                      ? 'Elige arriba'
-                      : `Cambiar · ${offer.price}`
-                    : `${offer.price} Hexcoin`;
+                      ? t('relic.shop_pick_above')
+                      : t('relic.shop_swap_price', { price: offer.price })
+                    : `${offer.price} ${t('relic.coins_short')}`;
 
               return (
                 <View
@@ -354,7 +398,7 @@ export function RelicShopSheet({
                     styles.relicCard,
                     {
                       backgroundColor: theme.surface,
-                      borderColor: isSwappingThis ? accentColor : borderCol,
+                      borderColor: isSwappingThis ? theme.primary : theme.borderDefault,
                       opacity: offer.sold ? 0.42 : 1,
                     },
                   ]}
@@ -362,7 +406,7 @@ export function RelicShopSheet({
                   <RelicEmblem
                     iconKey={offer.iconKey}
                     color={offer.accentColor}
-                    size={42}
+                    size={40}
                   />
                   <Text
                     style={[styles.cardName, { color: theme.textPrimary }]}
@@ -382,14 +426,14 @@ export function RelicShopSheet({
                     style={[
                       styles.cardBuyBtn,
                       {
-                        backgroundColor: enabled ? accentColor : theme.surfaceSubdued,
+                        backgroundColor: enabled ? theme.primary : theme.surfaceSubdued,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.cardBuyText,
-                        { color: enabled ? '#FFFFFF' : theme.textTertiary },
+                        { color: enabled ? theme.primaryFg : theme.textTertiary },
                       ]}
                     >
                       {ctaText}
@@ -400,19 +444,21 @@ export function RelicShopSheet({
             })}
           </Animated.View>
 
-          {/* 3. Balatro Booster Packs */}
           <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-            PAQUETES
+            {t('relic.shop_packs')}
           </Text>
           <View style={styles.packsRow}>
             {shop.packOffers.map((pack) => {
               const packColor =
-                pack.kind === 'PATTERN_PACK' ? '#7C3AED' : '#D97706';
+                pack.kind === 'PATTERN_PACK'
+                  ? (theme.modeAccents.violet ?? theme.primary)
+                  : (theme.modeAccents.amber ?? theme.warning);
               return (
                 <Pressable
                   key={`${pack.kind}-${pack.packIndex}`}
                   disabled={!pack.canOpen}
                   onPress={() => {
+                    sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
                     setConfirmSellRelic(null);
                     setSwappingOfferIndex(null);
                     shopController.openPack(pack.packIndex);
@@ -421,7 +467,9 @@ export function RelicShopSheet({
                     styles.packCard,
                     {
                       backgroundColor: theme.surface,
-                      borderColor: pack.canOpen ? packColor : theme.borderDefault,
+                      borderColor: pack.canOpen
+                        ? blendHex(theme.borderDefault, packColor, TINT_RATIO.strong)
+                        : theme.borderDefault,
                       opacity: pack.opened ? 0.42 : pack.canOpen ? 1 : 0.65,
                     },
                   ]}
@@ -429,7 +477,7 @@ export function RelicShopSheet({
                   <View
                     style={[
                       styles.packBadge,
-                      { backgroundColor: `${packColor}1E` },
+                      { backgroundColor: blendHex(theme.surface, packColor, TINT_RATIO.subtle) },
                     ]}
                   >
                     <RelicVectorIcon
@@ -460,10 +508,12 @@ export function RelicShopSheet({
                     <Text
                       style={[
                         styles.cardBuyText,
-                        { color: pack.canOpen ? '#FFFFFF' : theme.textTertiary },
+                        { color: pack.canOpen ? theme.primaryFg : theme.textTertiary },
                       ]}
                     >
-                      {pack.opened ? 'Abierto' : `Abrir · ${pack.price} Hexcoin`}
+                      {pack.opened
+                        ? t('relic.shop_pack_opened')
+                        : t('relic.shop_pack_open', { price: pack.price })}
                     </Text>
                   </View>
                 </Pressable>
@@ -475,14 +525,15 @@ export function RelicShopSheet({
         <AppButton
           label={
             nextStageIsBoss
-              ? `Enfrentar Jefe: ${nextStageName}`
-              : `Ir a ${nextStageName}`
+              ? t('relic.shop_next_boss', { name: nextStageName })
+              : t('relic.shop_next_stage', { name: nextStageName })
           }
           size="l"
           fullWidth
           theme={theme}
           isDark={isDark}
           onPress={() => {
+            sfx.playSfx(UI_SOUND_EFFECTS.GAME_START);
             setSwappingOfferIndex(null);
             setConfirmSellRelic(null);
             shopController.nextRound();
@@ -490,7 +541,6 @@ export function RelicShopSheet({
         />
       </Animated.View>
 
-      {/* Relic Purchase Celebration Overlay */}
       {purchasedShowcase ? (
         <Pressable
           style={[styles.buyOverlay, { backgroundColor: theme.backdrop }]}
@@ -501,8 +551,7 @@ export function RelicShopSheet({
               styles.buyCard,
               {
                 backgroundColor: theme.surface,
-                borderColor:
-                  RARITY_BORDER[purchasedShowcase.rarity] ?? accentColor,
+                borderColor: resolveRarityBorder(purchasedShowcase.rarity, theme),
                 opacity: buyOpacity,
                 transform: [{ scale: buyScale }],
               },
@@ -511,18 +560,15 @@ export function RelicShopSheet({
             <Text
               style={[
                 styles.buyTag,
-                {
-                  color:
-                    RARITY_BORDER[purchasedShowcase.rarity] ?? accentColor,
-                },
+                { color: resolveRarityBorder(purchasedShowcase.rarity, theme) },
               ]}
             >
-              RELIQUIA EQUIPADA
+              {t('relic.shop_equipped_tag')}
             </Text>
             <RelicEmblem
               iconKey={purchasedShowcase.iconKey}
               color={purchasedShowcase.accentColor}
-              size={76}
+              size={72}
             />
             <Text
               style={[
@@ -552,6 +598,7 @@ export function RelicShopSheet({
           accentColor={accentColor}
           theme={theme}
           isDark={isDark}
+          t={t}
           packController={packController}
         />
       ) : null}
@@ -573,91 +620,151 @@ const styles = StyleSheet.create({
     borderTopWidth: BORDER_WIDTH.thin,
     paddingHorizontal: SPACING.s4,
     paddingTop: SPACING.s3,
-    paddingBottom: Platform.OS === 'android' ? 22 : SPACING.s4,
-    gap: SPACING.s2,
+    paddingBottom: Platform.OS === 'android' ? SPACING.s6 : SPACING.s4,
+    gap: SPACING.s3,
   },
-  handle: { width: 40, height: 4, borderRadius: RADIUS.full, alignSelf: 'center' },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: RADIUS.full,
+    alignSelf: 'center',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.s2,
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.s2,
+  },
   coinsPill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: SPACING.s3,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
     borderWidth: BORDER_WIDTH.thin,
   },
-  coinsText: { fontSize: 12, fontWeight: '800' },
-  scroll: { maxHeight: 480 },
-  scrollBody: { gap: SPACING.s2, paddingBottom: SPACING.s2 },
+  coinsText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  scroll: {
+    maxHeight: 480,
+  },
+  scrollBody: {
+    gap: SPACING.s2,
+    paddingBottom: SPACING.s2,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, marginTop: 2 },
-  cancelText: { fontSize: 11, fontWeight: '800' },
-  equippedStrip: { flexDirection: 'row', gap: 6 },
+  sectionTitle: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+    marginTop: 2,
+  },
+  cancelText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '700',
+  },
+  equippedStrip: {
+    flexDirection: 'row',
+    gap: SPACING.s2,
+  },
   equippedMini: {
     flex: 1,
-    height: 54,
+    height: 46,
     borderRadius: RADIUS.md,
-    borderWidth: 1.5,
+    borderWidth: BORDER_WIDTH.thin,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
-    gap: 2,
   },
-  equippedMiniEmpty: { borderStyle: 'dashed', opacity: 0.4 },
-  eqName: { fontSize: 8, fontWeight: '700' },
+  equippedMiniEmpty: {
+    borderStyle: 'dashed',
+    opacity: 0.4,
+  },
   confirmBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    gap: 8,
+    borderWidth: BORDER_WIDTH.thin,
+    paddingHorizontal: SPACING.s3,
+    paddingVertical: SPACING.s2,
+    gap: SPACING.s2,
   },
-  confirmText: { fontSize: 11, fontWeight: '700', flex: 1 },
-  confirmBtns: { flexDirection: 'row', gap: 6 },
+  confirmText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600',
+    flex: 1,
+  },
+  confirmBtns: {
+    flexDirection: 'row',
+    gap: SPACING.s2,
+  },
   confirmBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: SPACING.s3,
+    paddingVertical: 6,
     borderRadius: RADIUS.full,
   },
-  confirmBtnTxt: { fontSize: 11, fontWeight: '800' },
-  relicCardsRow: { flexDirection: 'row', gap: 7 },
+  confirmBtnTxt: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '700',
+  },
+  relicCardsRow: {
+    flexDirection: 'row',
+    gap: SPACING.s2,
+  },
   relicCard: {
     flex: 1,
     borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    padding: 7,
+    borderWidth: BORDER_WIDTH.thin,
+    padding: SPACING.s2,
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: SPACING.s1,
   },
-  cardName: { fontSize: 11, fontWeight: '800', textAlign: 'center' },
-  cardDesc: { fontSize: 9.5, textAlign: 'center', lineHeight: 12, minHeight: 34 },
+  cardName: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  cardDesc: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    textAlign: 'center',
+    minHeight: 36,
+  },
   cardBuyBtn: {
     width: '100%',
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: RADIUS.full,
     alignItems: 'center',
   },
-  cardBuyText: { fontSize: 10, fontWeight: '800' },
-  packsRow: { flexDirection: 'row', gap: 8 },
+  cardBuyText: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  packsRow: {
+    flexDirection: 'row',
+    gap: SPACING.s2,
+  },
   packCard: {
     flex: 1,
     borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    padding: 10,
+    borderWidth: BORDER_WIDTH.thin,
+    padding: SPACING.s3,
     alignItems: 'center',
-    gap: 5,
+    gap: SPACING.s2,
   },
   packBadge: {
     width: 40,
@@ -666,8 +773,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  packName: { fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  packSub: { fontSize: 10, textAlign: 'center', lineHeight: 13 },
+  packName: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  packSub: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    textAlign: 'center',
+  },
   packPricePill: {
     width: '100%',
     paddingVertical: 6,
@@ -692,5 +808,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.s2,
   },
-  buyTag: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  buyTag: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.wide,
+  },
 });

@@ -1,8 +1,25 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RoguelikeStageNodeDTO } from '../../application/dtos';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import {
+  AnimatedFade,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
+import {
+  blendHex,
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  TYPOGRAPHY,
+  type Theme,
+} from '../theme';
 import { AppButton } from '../ui';
 import { RelicVectorIcon } from './RelicSvgIcons';
+
+type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 interface RelicRoadmapSheetProps {
   readonly ante: number;
@@ -10,13 +27,14 @@ interface RelicRoadmapSheetProps {
   readonly accentColor: string;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly t: TranslateFn;
   readonly onClose: () => void;
 }
 
-const STATUS_LABELS: Readonly<Record<RoguelikeStageNodeDTO['status'], string>> = {
-  COMPLETED: 'COMPLETADA',
-  CURRENT: 'EN CURSO',
-  UPCOMING: 'SIGUIENTE',
+const STATUS_KEYS: Readonly<Record<RoguelikeStageNodeDTO['status'], string>> = {
+  COMPLETED: 'relic.stage_completed',
+  CURRENT: 'relic.stage_current',
+  UPCOMING: 'relic.stage_upcoming',
 };
 
 export function RelicRoadmapSheet({
@@ -25,38 +43,61 @@ export function RelicRoadmapSheet({
   accentColor,
   theme,
   isDark,
+  t,
   onClose,
 }: RelicRoadmapSheetProps) {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <Pressable
+    <AnimatedFade
+      triggerKey={`relic-roadmap-backdrop-${ante}`}
+      animateOnMount
+      fromOpacity={0}
+      durationMs={MOTION_TIMINGS.modalBackdrop.durationMs}
+      reduceMotion={reduceMotion}
       style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
-      onPress={onClose}
     >
-      <Pressable
-        style={[
-          styles.sheet,
-          { backgroundColor: theme.bg, borderColor: theme.borderStrong },
-        ]}
-        onPress={(e) => e.stopPropagation()}
-      >
+      <Pressable style={styles.backdropHit} onPress={onClose}>
+        <AnimatedFade
+          triggerKey={`relic-roadmap-sheet-${ante}`}
+          animateOnMount
+          fromOpacity={0}
+          fromTranslateY={36}
+          spring={MOTION_SPRINGS.modal}
+          durationMs={MOTION_TIMINGS.modalFade.durationMs}
+          reduceMotion={reduceMotion}
+          style={styles.sheetAnimWrap}
+        >
+          <Pressable
+            style={[
+              styles.sheet,
+              { backgroundColor: theme.bg, borderColor: theme.borderStrong },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
         <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
 
         <View style={styles.header}>
-          <View>
+          <View style={styles.headerText}>
             <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
-              Mapa del Nivel {ante}
+              {t('relic.roadmap_title', { n: ante })}
             </Text>
             <Text style={[TYPOGRAPHY.caption, { color: theme.textSecondary }]}>
-              Supera las 3 rondas para avanzar al Nivel {ante + 1}
+              {t('relic.roadmap_subtitle', { n: ante + 1 })}
             </Text>
           </View>
           <View
             style={[
               styles.anteBadge,
-              { backgroundColor: `${accentColor}1E`, borderColor: accentColor },
+              {
+                backgroundColor: blendHex(theme.surface, accentColor, TINT_RATIO.subtle),
+                borderColor: accentColor,
+              },
             ]}
           >
-            <Text style={[styles.anteText, { color: accentColor }]}>NIVEL {ante}</Text>
+            <Text style={[styles.anteText, { color: accentColor }]}>
+              {t('relic.level_label', { n: ante })}
+            </Text>
           </View>
         </View>
 
@@ -87,14 +128,14 @@ export function RelicRoadmapSheet({
                     {node.isBoss ? (
                       <RelicVectorIcon
                         iconKey="crown"
-                        color={isDone || isCurrent ? '#FFFFFF' : theme.danger}
+                        color={isDone || isCurrent ? theme.primaryFg : theme.danger}
                         size={14}
                       />
                     ) : (
                       <Text
                         style={[
                           styles.nodeNum,
-                          { color: isDone || isCurrent ? '#FFFFFF' : theme.textSecondary },
+                          { color: isDone || isCurrent ? theme.primaryFg : theme.textSecondary },
                         ]}
                       >
                         {isDone ? '✓' : String(node.roundInAnte)}
@@ -119,7 +160,7 @@ export function RelicRoadmapSheet({
                       borderColor: isCurrent
                         ? nodeColor
                         : node.isBoss
-                          ? `${theme.danger}55`
+                          ? blendHex(theme.borderDefault, theme.danger, TINT_RATIO.strong)
                           : theme.borderDefault,
                     },
                   ]}
@@ -129,15 +170,15 @@ export function RelicRoadmapSheet({
                       {node.name}
                     </Text>
                     <Text style={[styles.statusTag, { color: nodeColor }]}>
-                      {STATUS_LABELS[node.status]}
+                      {t(STATUS_KEYS[node.status])}
                     </Text>
                   </View>
                   <Text style={[styles.targetText, { color: theme.textSecondary }]}>
-                    Objetivo: {node.targetScore} pts
+                    {t('relic.stage_target', { score: node.targetScore })}
                   </Text>
                   {node.bossRule ? (
                     <Text style={[styles.bossRule, { color: theme.danger }]}>
-                      Regla de Jefe: {node.bossRule}
+                      {t('relic.stage_boss_rule', { rule: node.bossRule })}
                     </Text>
                   ) : null}
                 </View>
@@ -147,7 +188,7 @@ export function RelicRoadmapSheet({
         </View>
 
         <AppButton
-          label="Continuar"
+          label={t('relic.continue')}
           size="m"
           variant="primary"
           fullWidth
@@ -155,8 +196,10 @@ export function RelicRoadmapSheet({
           isDark={isDark}
           onPress={onClose}
         />
+          </Pressable>
+        </AnimatedFade>
       </Pressable>
-    </Pressable>
+    </AnimatedFade>
   );
 }
 
@@ -164,8 +207,14 @@ const styles = StyleSheet.create({
   backdrop: {
     position: 'absolute',
     inset: 0,
-    justifyContent: 'flex-end',
     zIndex: 55,
+  },
+  backdropHit: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  sheetAnimWrap: {
+    width: '100%',
   },
   sheet: {
     borderTopLeftRadius: RADIUS.xl,
@@ -174,47 +223,98 @@ const styles = StyleSheet.create({
     padding: SPACING.s4,
     gap: SPACING.s4,
   },
-  handle: { width: 40, height: 4, borderRadius: RADIUS.full, alignSelf: 'center' },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: RADIUS.full,
+    alignSelf: 'center',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.s3,
+  },
+  headerText: {
+    flex: 1,
+    gap: 2,
   },
   anteBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: SPACING.s3,
+    paddingVertical: SPACING.s1,
     borderRadius: RADIUS.full,
     borderWidth: BORDER_WIDTH.thin,
   },
-  anteText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
-  timeline: { gap: 2 },
-  stepRow: { flexDirection: 'row', gap: SPACING.s3 },
-  rail: { alignItems: 'center', width: 32 },
+  anteText: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+  },
+  timeline: {
+    gap: 2,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    gap: SPACING.s3,
+  },
+  rail: {
+    alignItems: 'center',
+    width: 32,
+  },
   nodeDot: {
     width: 30,
     height: 30,
     borderRadius: RADIUS.full,
-    borderWidth: 2,
+    borderWidth: BORDER_WIDTH.thick,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nodeNum: { fontSize: 12, fontWeight: '800' },
-  connector: { width: 2, flex: 1, minHeight: 22, marginVertical: 2 },
+  nodeNum: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  connector: {
+    width: BORDER_WIDTH.thick,
+    flex: 1,
+    minHeight: 22,
+    marginVertical: 2,
+  },
   stageCard: {
     flex: 1,
     borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    padding: 12,
-    marginBottom: 10,
-    gap: 3,
+    borderWidth: BORDER_WIDTH.thin,
+    padding: SPACING.s3,
+    marginBottom: SPACING.s2,
+    gap: SPACING.s1,
   },
   stageCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.s2,
   },
-  stageName: { fontSize: 14, fontWeight: '800' },
-  statusTag: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  targetText: { fontSize: 12, fontWeight: '600' },
-  bossRule: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  stageName: {
+    fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+    lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
+    fontWeight: '700',
+  },
+  statusTag: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+  },
+  targetText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  bossRule: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '700',
+  },
 });
