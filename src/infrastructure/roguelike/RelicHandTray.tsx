@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
-import Svg, { Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Text as SvgText } from 'react-native-svg';
 import type { RoguelikeHandTileDTO } from '../../application/dtos';
-import { buildRoundedHexPath } from '../board/BoardViewportMath';
-import { CELL_COLOR_PALETTE, resolvePieceBorderColor } from '../game/HexBoardSvg';
+import { CELL_COLOR_PALETTE, HexFilledTileSvg } from '../game/HexTileSvg';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import {
   blendHex,
@@ -90,7 +89,6 @@ function DraggableHandSlot({
   const fill = hideColor
     ? theme.textTertiary
     : (CELL_COLOR_PALETTE[tile.color] ?? accentColor);
-  const stroke = resolvePieceBorderColor(fill, isDark);
 
   const slotBg = tile.isSelected
     ? blendHex(theme.surfaceSubdued, accentColor, TINT_RATIO.soft)
@@ -123,13 +121,16 @@ function DraggableHandSlot({
         ]}
       >
         <Svg width={34} height={34} viewBox="-22 -22 44 44">
-          <Path
-            d={buildRoundedHexPath(0, 0, 18.5)}
-            fill={fill}
+          <HexFilledTileSvg
+            cx={0}
+            cy={0}
+            radius={18.5}
+            colorKey={tile.color}
+            fillOverride={fill}
             fillOpacity={!hideColor && isDebuffed ? 0.4 : 1}
-            stroke={stroke}
-            strokeWidth={1.5}
-            strokeLinejoin="round"
+            strokeWidthOverride={1.5}
+            theme={theme}
+            isDark={isDark}
           />
           <SvgText
             x={0}

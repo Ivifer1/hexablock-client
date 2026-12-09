@@ -1,6 +1,7 @@
 import { G, Path, Text as SvgText } from 'react-native-svg';
 import { buildRoundedHexPath } from '../board/BoardViewportMath';
-import { blendHex, MODE_PALETTE, type Theme } from '../theme';
+import { resolveEmptyHexStyle, resolveFilledHexStyle } from '../board/HexCellStyle';
+import { MODE_PALETTE, type Theme } from '../theme';
 
 /**
  * Standardized game-tile color palette shared across all HexaBlock variants
@@ -51,7 +52,7 @@ export function resolveLinesPieceColor(_colorKey: string, _theme: Theme): string
 }
 
 export function resolvePieceBorderColor(fillHex: string, isDark: boolean): string {
-  return blendHex(fillHex, '#000000', isDark ? 0.3 : 0.24);
+  return resolveFilledHexStyle(fillHex, isDark).stroke;
 }
 
 const SQRT3 = Math.sqrt(3);
@@ -117,17 +118,13 @@ export function HexEmptyCellSvg({
   isDark,
   onPress,
 }: HexEmptyCellSvgProps) {
-  const emptyStroke = blendHex(
-    theme.borderDefault,
-    theme.borderStrong,
-    isDark ? 0.25 : 0.35,
-  );
+  const surface = resolveEmptyHexStyle(theme, isDark);
   return (
     <Path
       d={buildRoundedHexPath(cx, cy, radius)}
-      fill={theme.surfaceSubdued}
-      stroke={emptyStroke}
-      strokeWidth={1.5}
+      fill={surface.fill}
+      stroke={surface.stroke}
+      strokeWidth={surface.strokeWidth}
       strokeLinejoin="round"
       onPress={onPress}
     />
@@ -140,6 +137,9 @@ export interface HexFilledTileSvgProps {
   readonly radius: number;
   readonly colorKey: string;
   readonly fillOverride?: string;
+  readonly fillOpacity?: number;
+  readonly strokeOverride?: string;
+  readonly strokeWidthOverride?: number;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly isFlashing?: boolean;
@@ -156,6 +156,9 @@ export function HexFilledTileSvg({
   radius,
   colorKey,
   fillOverride,
+  fillOpacity,
+  strokeOverride,
+  strokeWidthOverride,
   theme,
   isDark,
   isFlashing = false,
@@ -163,17 +166,17 @@ export function HexFilledTileSvg({
 }: HexFilledTileSvgProps) {
   const baseFill = fillOverride ?? resolvePieceColor(colorKey, theme);
   const fill = isFlashing ? LINES_CLEAR_GOLD_FILL : baseFill;
-  const stroke = isFlashing
-    ? LINES_CLEAR_GOLD_STROKE
-    : resolvePieceBorderColor(fill, isDark);
+  const surface = resolveFilledHexStyle(fill, isDark);
+  const stroke = strokeOverride ?? (isFlashing ? LINES_CLEAR_GOLD_STROKE : surface.stroke);
+  const strokeWidth = strokeWidthOverride ?? (isFlashing ? 2.4 : surface.strokeWidth);
 
   return (
     <Path
       d={buildRoundedHexPath(cx, cy, radius)}
       fill={fill}
-      fillOpacity={isFlashing ? 0.94 : 1}
+      fillOpacity={fillOpacity ?? (isFlashing ? 0.94 : 1)}
       stroke={stroke}
-      strokeWidth={isFlashing ? 2.4 : 1.8}
+      strokeWidth={strokeWidth}
       strokeLinejoin="round"
       onPress={onPress}
     />

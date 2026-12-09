@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
-import Svg, { Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Text as SvgText } from 'react-native-svg';
 import type { MergePlayViewDTO } from '../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
@@ -25,9 +25,9 @@ import {
   GameBoardView,
   NumericTileContentRenderer,
   boardPointToScreenPoint,
-  buildRoundedHexPath,
   computeBoardViewport,
 } from './board';
+import { HexFilledTileSvg } from './game/HexTileSvg';
 import {
   EndlessFeedbackBanner,
   MilestoneMedalBadge,
@@ -468,12 +468,16 @@ export function HexaMergePlayScreen({
                         style={[styles.vanishTileBox, { width: boxSize, height: boxSize }]}
                       >
                         <Svg width={boxSize} height={boxSize} viewBox={`0 0 ${boxSize} ${boxSize}`}>
-                          <Path
-                            d={buildRoundedHexPath(halfBox, halfBox, screenR)}
-                            fill={visual.fill ?? theme.primary}
-                            stroke={visual.stroke ?? theme.borderStrong}
-                            strokeWidth={1.6}
-                            strokeLinejoin="round"
+                          <HexFilledTileSvg
+                            cx={halfBox}
+                            cy={halfBox}
+                            radius={screenR}
+                            colorKey="cyan"
+                            fillOverride={visual.fill ?? theme.primary}
+                            strokeOverride={visual.stroke ?? theme.borderStrong}
+                            strokeWidthOverride={1.6}
+                            theme={theme}
+                            isDark={isDark}
                           />
                           <SvgText
                             x={halfBox}

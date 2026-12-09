@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { buildRoundedHexPath } from '../board/BoardViewportMath';
+import Svg from 'react-native-svg';
 import type { TrayPieceViewDTO } from '../../application/dtos';
 import {
   AnimatedFade,
@@ -14,9 +13,9 @@ import {
 import { BORDER_WIDTH, LIGHT_THEME, RADIUS, SPACING, type Theme } from '../theme';
 import {
   axialToPixel,
+  HexFilledTileSvg,
   resolveLinesPieceColor,
-  resolvePieceBorderColor,
-} from './HexBoardSvg';
+} from './HexTileSvg';
 
 interface PieceTrayProps {
   readonly tray: readonly (TrayPieceViewDTO | null)[];
@@ -63,15 +62,17 @@ export function MiniPieceSvg({
     <Svg width={svgSize} height={svgSize} viewBox={`0 0 ${boxSpan} ${boxSpan}`}>
       {pixels.map((pos, idx) => {
         const fill = cellColors?.[idx] ?? fallbackFill;
-        const stroke = resolvePieceBorderColor(fill, isDark);
         return (
-          <Path
+          <HexFilledTileSvg
             key={`${piece.id}-${idx}`}
-            d={buildRoundedHexPath(pos.x + offsetX, pos.y + offsetY, hexSize - 1.5)}
-            fill={fill}
-            stroke={stroke}
-            strokeWidth={1.5}
-            strokeLinejoin="round"
+            cx={pos.x + offsetX}
+            cy={pos.y + offsetY}
+            radius={hexSize - 1.5}
+            colorKey={piece.color}
+            fillOverride={fill}
+            strokeWidthOverride={1.5}
+            theme={theme}
+            isDark={isDark}
           />
         );
       })}

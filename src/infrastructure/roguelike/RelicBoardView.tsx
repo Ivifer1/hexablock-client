@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { G, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Text as SvgText } from 'react-native-svg';
 import type { RoguelikeCellDTO } from '../../application/dtos';
-import { buildRoundedHexPath } from '../board/BoardViewportMath';
+import { resolveEmptyHexStyle } from '../board/HexCellStyle';
 import {
   axialToPixel,
   CELL_COLOR_PALETTE,
-  resolvePieceBorderColor,
-} from '../game/HexBoardSvg';
+  HexEmptyCellSvg,
+  HexFilledTileSvg,
+} from '../game/HexTileSvg';
 import { AnimatedFade, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { blendHex, TINT_RATIO, type Theme } from '../theme';
 
@@ -29,10 +30,11 @@ interface RelicBoardViewProps {
 }
 
 interface CellVisuals {
+  readonly isEmpty: boolean;
   readonly fill: string;
   readonly fillOpacity: number;
-  readonly stroke: string;
-  readonly strokeWidth: number;
+  readonly strokeOverride?: string;
+  readonly strokeWidthOverride?: number;
   readonly label: string;
   readonly labelColor: string;
 }
@@ -45,19 +47,18 @@ function resolveCellVisuals(
     disabledColor: string | null;
     theme: Theme;
     isDark: boolean;
-    emptyFill: string;
-    emptyStroke: string;
   },
 ): CellVisuals {
   const { theme, isDark } = opts;
   const hiddenTileFill = theme.textTertiary;
+  const emptyStyle = resolveEmptyHexStyle(theme, isDark);
 
   if (cell.frozen) {
     return {
+      isEmpty: false,
       fill: blendHex(theme.surfaceSubdued, theme.danger, TINT_RATIO.soft),
       fillOpacity: 1,
-      stroke: theme.danger,
-      strokeWidth: 1.8,
+      strokeOverride: theme.danger,
       label: '×',
       labelColor: theme.danger,
     };
@@ -65,10 +66,9 @@ function resolveCellVisuals(
   if (cell.color) {
     if (opts.hideBoardTiles) {
       return {
+        isEmpty: false,
         fill: hiddenTileFill,
         fillOpacity: 1,
-        stroke: resolvePieceBorderColor(hiddenTileFill, isDark),
-        strokeWidth: 1.6,
         label: '?',
         labelColor: theme.primaryFg,
       };
@@ -77,10 +77,11 @@ function resolveCellVisuals(
     const baseFill = CELL_COLOR_PALETTE[cell.color] ?? theme.modeAccents.rose ?? theme.primary;
     const patternStroke = theme.modeAccents.amber ?? theme.warning;
     return {
+      isEmpty: false,
       fill: baseFill,
       fillOpacity: isDebuffed ? 0.38 : 1,
-      stroke: cell.isInPattern ? patternStroke : resolvePieceBorderColor(baseFill, isDark),
-      strokeWidth: cell.isInPattern ? 2.8 : 1.5,
+      strokeOverride: cell.isInPattern ? patternStroke : undefined,
+      strokeWidthOverride: cell.isInPattern ? 2.8 : undefined,
       label: isDebuffed ? '0' : cell.value !== null ? String(cell.value) : '',
       labelColor: theme.primaryFg,
     };
@@ -88,19 +89,19 @@ function resolveCellVisuals(
   if (opts.hoverKey === cell.key) {
     const hoverAccent = theme.modeAccents.emerald ?? theme.success;
     return {
-      fill: blendHex(opts.emptyFill, hoverAccent, TINT_RATIO.strong),
+      isEmpty: false,
+      fill: blendHex(emptyStyle.fill, hoverAccent, TINT_RATIO.strong),
       fillOpacity: 1,
-      stroke: hoverAccent,
-      strokeWidth: 2.4,
+      strokeOverride: hoverAccent,
+      strokeWidthOverride: 2.4,
       label: '',
       labelColor: theme.primaryFg,
     };
   }
   return {
-    fill: opts.emptyFill,
+    isEmpty: true,
+    fill: emptyStyle.fill,
     fillOpacity: 1,
-    stroke: opts.emptyStroke,
-    strokeWidth: 1.3,
     label: '',
     labelColor: theme.primaryFg,
   };
@@ -155,11 +156,7 @@ export function RelicBoardView({
     return () => clearTimeout(timer);
   }, [poppingCells]);
 
-  const emptyFill = isDark
-    ? blendHex(theme.bg, theme.surface, 0.55)
-    : theme.surfaceSubdued;
-  const emptyStroke = isDark ? theme.borderStrong : theme.borderDefault;
-
+  const hexRadius = RELIC_BOARD_HEX_SIZE - 1.8;
   const scaleX = boardSize.width / RELIC_BOARD_VIEW_WIDTH;
   const scaleY = boardSize.height / RELIC_BOARD_VIEW_HEIGHT;
   const popWidth = POP_BOX_SVG_SIZE * scaleX;
@@ -186,34 +183,39 @@ export function RelicBoardView({
           const { x, y } = axialToPixel(cell.q, cell.r, RELIC_BOARD_HEX_SIZE);
           const isPopping = poppingKeys.has(cell.key);
           const vis = isPopping
-            ? {
-                fill: emptyFill,
-                fillOpacity: 1,
-                stroke: emptyStroke,
-                strokeWidth: 1.3,
-                label: '',
-                labelColor: theme.primaryFg,
-              }
+            ? null
             : resolveCellVisuals(cell, {
                 hoverKey,
                 hideBoardTiles,
                 disabledColor,
                 theme,
                 isDark,
-                emptyFill,
-                emptyStroke,
               });
           return (
             <G key={cell.key} onPress={() => onCellPress(cell.q, cell.r)}>
-              <Path
-                d={buildRoundedHexPath(x, y, RELIC_BOARD_HEX_SIZE - 1.8)}
-                fill={vis.fill}
-                fillOpacity={vis.fillOpacity}
-                stroke={vis.stroke}
-                strokeWidth={vis.strokeWidth}
-                strokeLinejoin="round"
-              />
-              {vis.label ? (
+              {!vis || vis.isEmpty ? (
+                <HexEmptyCellSvg
+                  cx={x}
+                  cy={y}
+                  radius={hexRadius}
+                  theme={theme}
+                  isDark={isDark}
+                />
+              ) : (
+                <HexFilledTileSvg
+                  cx={x}
+                  cy={y}
+                  radius={hexRadius}
+                  colorKey={cell.color ?? 'rose'}
+                  fillOverride={vis.fill}
+                  fillOpacity={vis.fillOpacity}
+                  strokeOverride={vis.strokeOverride}
+                  strokeWidthOverride={vis.strokeWidthOverride}
+                  theme={theme}
+                  isDark={isDark}
+                />
+              )}
+              {vis?.label ? (
                 <SvgText
                   x={x}
                   y={y + 4.5}
@@ -240,8 +242,6 @@ export function RelicBoardView({
               disabledColor,
               theme,
               isDark,
-              emptyFill,
-              emptyStroke,
             });
             const left = (x + RELIC_BOARD_VIEW_WIDTH / 2) * scaleX - popWidth / 2;
             const top = (y + RELIC_BOARD_VIEW_HEIGHT / 2) * scaleY - popHeight / 2;
@@ -265,13 +265,17 @@ export function RelicBoardView({
                   height="100%"
                   viewBox={`${-POP_BOX_SVG_SIZE / 2} ${-POP_BOX_SVG_SIZE / 2} ${POP_BOX_SVG_SIZE} ${POP_BOX_SVG_SIZE}`}
                 >
-                  <Path
-                    d={buildRoundedHexPath(0, 0, RELIC_BOARD_HEX_SIZE - 1.8)}
-                    fill={vis.fill}
+                  <HexFilledTileSvg
+                    cx={0}
+                    cy={0}
+                    radius={hexRadius}
+                    colorKey={cell.color ?? 'rose'}
+                    fillOverride={vis.fill}
                     fillOpacity={vis.fillOpacity}
-                    stroke={vis.stroke}
-                    strokeWidth={vis.strokeWidth}
-                    strokeLinejoin="round"
+                    strokeOverride={vis.strokeOverride}
+                    strokeWidthOverride={vis.strokeWidthOverride}
+                    theme={theme}
+                    isDark={isDark}
                   />
                   {vis.label ? (
                     <SvgText
