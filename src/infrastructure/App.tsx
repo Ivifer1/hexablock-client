@@ -17,6 +17,7 @@ import type {
   GameId,
   GamePlayViewDTO,
   HomeViewDTO,
+  LeaderboardViewDTO,
   LevelNumber,
   LevelSelectionViewDTO,
   MergePlayViewDTO,
@@ -319,6 +320,9 @@ export default function App() {
     () => compositionRoot.sortPlayOutput.current ?? null,
   );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
+  const [leaderboardView, setLeaderboardView] = useState<LeaderboardViewDTO | null>(
+    () => compositionRoot.leaderboardOutput.current ?? null,
+  );
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
   );
@@ -424,6 +428,7 @@ export default function App() {
     navigationHandlers.onOpenPoints = () => {
       setActiveScreen('POINTS');
       void compositionRoot.loadPointsSummary().then(setPointsEntries);
+      void compositionRoot.initializeLeaderboard();
     };
     navigationHandlers.onGoBackHome = () => {
       setGamePlayView(null);
@@ -435,6 +440,8 @@ export default function App() {
     };
 
     const unsubscribeHome = compositionRoot.homeOutput.subscribe(setHomeView);
+    const unsubscribeLeaderboard =
+      compositionRoot.leaderboardOutput.subscribe(setLeaderboardView);
     const unsubscribeSettings = compositionRoot.settingsOutput.subscribe(setSettingsView);
     const unsubscribeAuth = compositionRoot.authOutput.subscribe(setAuthView);
     const unsubscribeLevels =
@@ -478,6 +485,7 @@ export default function App() {
     return () => {
       clearTimeout(bootTimer);
       unsubscribeHome();
+      unsubscribeLeaderboard();
       unsubscribeSettings();
       unsubscribeAuth();
       unsubscribeLevels();
@@ -637,6 +645,8 @@ export default function App() {
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}
+          leaderboardView={leaderboardView}
+          leaderboardController={compositionRoot.leaderboardController}
           modeIconResolver={compositionRoot.modeIconResolver}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}

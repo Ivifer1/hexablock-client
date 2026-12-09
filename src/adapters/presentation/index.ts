@@ -52,6 +52,15 @@ export { HomeSelectionPreference } from './HomeSelectionPreference';
 export { InMemoryThemePreference } from './InMemoryThemePreference';
 export { DefaultLevelCatalogProvider } from './DefaultLevelCatalogProvider';
 export {
+  LeaderboardController,
+  type LeaderboardControllerDeps,
+} from './LeaderboardController';
+export {
+  LeaderboardPresenter,
+  type ILeaderboardPresenter,
+  type LeaderboardPresentationState,
+} from './LeaderboardPresenter';
+export {
   LevelSelectionController,
   type LevelSelectionControllerDeps,
 } from './LevelSelectionController';

@@ -63,6 +63,62 @@ export const GAME_TEXT_CATALOG: Readonly<
     es: 'Aún no hay partidas registradas. ¡Juega una partida para verla aquí!',
     en: 'No matches recorded yet. Play a game to see it here!',
   },
+  'points.tab.global': {
+    es: 'Global',
+    en: 'Global',
+  },
+  'points.tab.mine': {
+    es: 'Mi puntuación',
+    en: 'My score',
+  },
+  'points.leaderboard.top_title': {
+    es: 'Clasificación global',
+    en: 'Global leaderboard',
+  },
+  'points.leaderboard.refresh': {
+    es: 'Actualizar',
+    en: 'Refresh',
+  },
+  'points.leaderboard.loading': {
+    es: 'Cargando puntuaciones globales...',
+    en: 'Loading global leaderboard...',
+  },
+  'points.leaderboard.empty': {
+    es: 'Aún no hay puntuaciones registradas en este modo. ¡Sé el primero!',
+    en: 'No scores recorded for this mode yet. Be the first!',
+  },
+  'points.leaderboard.auth_title': {
+    es: 'Ranking global',
+    en: 'Global ranking',
+  },
+  'points.leaderboard.auth_hint': {
+    es: 'Inicia sesión para consultar las puntuaciones globales y competir con otros jugadores.',
+    en: 'Sign in to view global rankings and compete with other players.',
+  },
+  'points.leaderboard.unavailable_title': {
+    es: 'Ranking no disponible',
+    en: 'Ranking unavailable',
+  },
+  'points.leaderboard.unavailable_hint': {
+    es: 'Este modo aún no cuenta con clasificación global en el servidor.',
+    en: 'This mode does not have a global leaderboard on the server yet.',
+  },
+  'points.leaderboard.error_title': {
+    es: 'No se pudo cargar',
+    en: 'Could not load',
+  },
+  'points.leaderboard.error': {
+    es: 'Hubo un problema al conectar con el servidor. Intenta de nuevo.',
+    en: 'There was a problem connecting to the server. Please try again.',
+  },
+  'points.leaderboard.level_prefix': {
+    es: 'Nivel',
+    en: 'Level',
+  },
+  'points.leaderboard.you_badge': {
+    es: 'Tú',
+    en: 'You',
+  },
   'sort.level_badge': { es: 'NIVEL {n}', en: 'LEVEL {n}' },
   'sort.goal_short': { es: 'Meta', en: 'Goal' },
   'sort.level_short': { es: 'Nivel', en: 'Level' },

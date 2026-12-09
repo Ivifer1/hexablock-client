@@ -26,12 +26,14 @@ import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
   HttpClient,
+  HttpLeaderboardGateway,
   HttpLevelCatalogProvider,
   HttpProgressRepository,
   HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
   LocalSortLevelSource,
+  NoopLeaderboardGateway,
   PersistentTokenStore,
   mapRemoteSortLevel,
   type HttpFetch,
@@ -45,6 +47,7 @@ import {
   GameHudOutputStore,
   GamePlayOutputStore,
   HomeOutputStore,
+  LeaderboardOutputStore,
   LevelSelectionOutputStore,
   MergePlayOutputStore,
   PauseOutputStore,
@@ -79,6 +82,8 @@ import {
   InMemoryLocalePreference,
   InMemorySessionActions,
   InMemoryThemePreference,
+  LeaderboardController,
+  LeaderboardPresenter,
   LevelSelectionController,
   LevelSelectionPresenter,
   LevelSelectionStateHolder,
@@ -103,6 +108,7 @@ import {
   type IAuthPresenter,
   type IDefeatPresenter,
   type IHomePresenter,
+  type ILeaderboardPresenter,
   type ILevelSelectionPresenter,
   type IPausePresenter,
   type ISettingsPresenter,
@@ -136,6 +142,8 @@ import {
   type IHomeProgressProvider,
   type IHomeSelectionPreference,
   type IHomeSessionReader,
+  type ILeaderboardController,
+  type ILeaderboardGateway,
   type ILevelCatalogProvider,
   type ILevelSelectionController,
   type ILevelSelectionNavigationPort,
@@ -235,6 +243,7 @@ export interface CompositionRootOptions {
   readonly settingsNavigator?: ISettingsNavigationPort;
   readonly authNavigator?: IAuthNavigationPort;
   readonly authGateway?: IAuthGatewayPort;
+  readonly leaderboardGateway?: ILeaderboardGateway;
   readonly authValidationPolicy?: IAuthValidationPolicy;
   readonly levelCatalogProvider?: ILevelCatalogProvider;
   readonly levelSelectionFixtures?: Readonly<Record<string, readonly LevelSelectionItemDTO[]>>;
@@ -293,6 +302,7 @@ export class CompositionRoot {
   public readonly modeIconResolver: IAssetResolver<ModeIconComponent>;
   public readonly previewAssetResolver: IAssetResolver<IHomePreview>;
   public readonly homeOutput: HomeOutputStore;
+  public readonly leaderboardOutput: LeaderboardOutputStore;
   public readonly settingsOutput: SettingsOutputStore;
   public readonly authOutput: AuthOutputStore;
   public readonly hudOutput: GameHudOutputStore;
@@ -322,6 +332,9 @@ export class CompositionRoot {
   public readonly localeController: ILocaleController;
   public readonly homePresenter: IHomePresenter;
   public readonly homeController: IHomeController;
+  public readonly leaderboardGateway: ILeaderboardGateway;
+  public readonly leaderboardPresenter: ILeaderboardPresenter;
+  public readonly leaderboardController: ILeaderboardController;
   public readonly settingsNavigator: ISettingsNavigationPort;
   public readonly settingsPresenter: ISettingsPresenter;
   public readonly settingsPreferencesController: ISettingsPreferencesController;
@@ -406,6 +419,7 @@ export class CompositionRoot {
     this.modeIconResolver = new StaticAssetResolver(iconEntries);
     this.previewAssetResolver = new StaticAssetResolver(previewEntries);
     this.homeOutput = new HomeOutputStore();
+    this.leaderboardOutput = new LeaderboardOutputStore();
     this.settingsOutput = new SettingsOutputStore();
     this.authOutput = new AuthOutputStore();
     this.hudOutput = new GameHudOutputStore();
@@ -652,6 +666,27 @@ export class CompositionRoot {
             progressRepository,
           })
         : fallbackLevelCatalog);
+    this.leaderboardGateway =
+      options.leaderboardGateway ??
+      (httpClient
+        ? new HttpLeaderboardGateway({
+            httpClient,
+            remoteGameIdMap,
+            levelBasedVariants,
+            levelIdRegistry,
+          })
+        : new NoopLeaderboardGateway());
+    this.leaderboardPresenter = new LeaderboardPresenter(
+      this.leaderboardOutput,
+      this.modeRegistry,
+    );
+    this.leaderboardController = new LeaderboardController({
+      catalog: this.modeRegistry,
+      gateway: this.leaderboardGateway,
+      sessionReader: this.sessionReader,
+      levelCatalogProvider: this.levelCatalogProvider,
+      presenter: this.leaderboardPresenter,
+    });
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
     this.levelSelectionPresenter = new LevelSelectionPresenter(
@@ -710,6 +745,7 @@ export class CompositionRoot {
       onMatchCompleted: (summary) => {
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        this.submitScoreIfAuthenticated(summary.gameId, summary.score);
       },
     });
     this.gamePlayController = linesController;
@@ -746,6 +782,7 @@ export class CompositionRoot {
       onMatchCompleted: (summary) => {
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        this.submitScoreIfAuthenticated(summary.gameId, summary.score);
       },
     });
     const localSortLevelSource = new LocalSortLevelSource();
@@ -792,6 +829,7 @@ export class CompositionRoot {
             ...list,
           ].slice(0, 20),
         );
+        this.submitScoreIfAuthenticated(summary.gameId, summary.score, summary.levelNumber);
       },
     });
     this.sortSessionController = sortController;
@@ -896,6 +934,21 @@ export class CompositionRoot {
 
   public initializeLevelSelection(gameId: GameId): void {
     this.levelSelectionController.load(gameId);
+  }
+
+  public initializeLeaderboard(gameId?: GameId): Promise<void> {
+    return this.leaderboardController.load(gameId);
+  }
+
+  private submitScoreIfAuthenticated(
+    gameId: GameId,
+    score: number,
+    levelNumber?: number,
+  ): void {
+    if (!this.sessionReader.getSnapshot().isAuthenticated) {
+      return;
+    }
+    void this.leaderboardGateway.submitScore({ gameId, score, levelNumber });
   }
 
   public previewVictorySample(gameId: GameId): boolean {

@@ -9,8 +9,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import type { LeaderboardViewDTO } from '../application/dtos';
 import type {
   IAssetResolver,
+  ILeaderboardController,
   ITextCatalog,
   IThemeController,
   SupportedLocale,
@@ -18,8 +20,11 @@ import type {
 import { HomeBottomMenu } from './home/HomeBottomMenu';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import type { ModeIconComponent } from './mode-icons';
-import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from './motion';
+import { AnimatedFade, MOTION_SPRINGS, MOTION_TIMINGS, useReducedMotion } from './motion';
+import { PointsLeaderboardView } from './points/PointsLeaderboardView';
+import { RotatingChevron, StaggeredRow } from './points/PointsMotion';
 import { PointsProfileCard } from './points/PointsProfileCard';
+import { PointsTabBar, type PointsTabId } from './points/PointsTabBar';
 import { SettingsHeader } from './settings/SettingsHeader';
 import {
   BORDER_WIDTH,
@@ -57,6 +62,9 @@ interface PointsScreenProps {
   readonly displayName: string | null;
   readonly isAuthenticated: boolean;
   readonly entries: readonly PointsEntryView[];
+  readonly leaderboardView?: LeaderboardViewDTO | null;
+  readonly leaderboardController?: ILeaderboardController;
+  readonly initialTab?: PointsTabId;
   readonly modeIconResolver?: IAssetResolver<ModeIconComponent>;
   readonly showModeIconBackground?: boolean;
   readonly textCatalog: ITextCatalog;
@@ -77,6 +85,9 @@ export function PointsScreen({
   displayName,
   isAuthenticated,
   entries,
+  leaderboardView = null,
+  leaderboardController,
+  initialTab = 'GLOBAL',
   modeIconResolver,
   showModeIconBackground = false,
   textCatalog,
@@ -99,10 +110,18 @@ export function PointsScreen({
 
   const t = (key: string) => textCatalog.resolve(key, locale);
 
+  const [activeTab, setActiveTab] = useState<PointsTabId>(initialTab);
   const [expandedGameId, setExpandedGameId] = useState<string | null>(
     entries[0]?.gameId ?? null,
   );
   const reduceMotion = useReducedMotion();
+
+  const handleSelectTab = (tab: PointsTabId) => {
+    setActiveTab(tab);
+    if (tab === 'GLOBAL' && leaderboardController) {
+      void leaderboardController.load();
+    }
+  };
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -148,104 +167,162 @@ export function PointsScreen({
         />
       }
     >
-      <PointsProfileCard
-        displayName={displayName}
-        isAuthenticated={isAuthenticated}
-        guestLabel={t('points.guest_label')}
-        syncedHint={t('points.synced_hint')}
-        guestHint={t('points.guest_hint')}
-        signInLabel={t('common.sign_in')}
+      <PointsTabBar
+        activeTab={activeTab}
+        globalLabel={t('points.tab.global')}
+        mineLabel={t('points.tab.mine')}
         theme={theme}
-        isDark={isDark}
-        onOpenAuth={onOpenAuth}
+        onSelectTab={handleSelectTab}
       />
 
-      {entries.map((entry) => {
-        const isExpanded = expandedGameId === entry.gameId;
-        const resolvedAccent = resolveAccentColor(entry.accentColor, theme);
-        const ModeIcon = entry.iconKey ? modeIconResolver?.resolve(entry.iconKey) : undefined;
-        return (
-          <View key={entry.gameId} style={styles.modeCard}>
-            <Pressable
-              style={styles.modeHeader}
-              onPress={() => setExpandedGameId(isExpanded ? null : entry.gameId)}
-            >
-              <View style={styles.modeLeft}>
-                <IconBadge
-                  testID={`points-mode-icon-${entry.gameId}`}
-                  withBackground={showModeIconBackground}
-                  accentColor={resolvedAccent}
-                  isDark={isDark}
-                  size={showModeIconBackground ? 48 : 36}
-                  shape="rounded"
-                >
-                  {ModeIcon ? (
-                    <ModeIcon color={resolvedAccent} size={32} isSelected={false} />
-                  ) : (
-                    <Text style={[styles.modeIconFallback, { color: resolvedAccent }]}>
-                      {entry.gameId.slice(0, 1).toUpperCase()}
-                    </Text>
-                  )}
-                </IconBadge>
-                <View style={styles.modeInfo}>
-                  <Text style={styles.modeName}>{t(entry.nameKey)}</Text>
-                  <Text style={styles.modeSub}>
-                    {entry.totalLevels !== null
-                      ? `${entry.completedLevels} / ${entry.totalLevels}`
-                      : `${entry.history.length} ${t('points.matches_label')}`}{' '}
-                    · {isExpanded ? '▲' : '▼'}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.scoreBox}>
-                <Text style={[styles.scoreValue, { color: resolvedAccent }]}>
-                  {entry.bestScore}
-                </Text>
-                <Text style={styles.scoreUnit}>{t('common.best')}</Text>
-              </View>
-            </Pressable>
+      <AnimatedFade
+        triggerKey={activeTab}
+        animateOnMount
+        fromOpacity={0}
+        fromTranslateY={10}
+        fromScale={0.985}
+        spring={MOTION_SPRINGS.snappy}
+        durationMs={MOTION_TIMINGS.cardFade.durationMs}
+        reduceMotion={reduceMotion}
+        style={styles.tabContent}
+      >
+        {activeTab === 'GLOBAL' && leaderboardView && leaderboardController ? (
+          <PointsLeaderboardView
+            view={leaderboardView}
+            controller={leaderboardController}
+            modeIconResolver={modeIconResolver}
+            textCatalog={textCatalog}
+            locale={locale}
+            theme={theme}
+            isDark={isDark}
+            onOpenAuth={onOpenAuth}
+          />
+        ) : (
+          <>
+            <PointsProfileCard
+              displayName={displayName}
+              isAuthenticated={isAuthenticated}
+              guestLabel={t('points.guest_label')}
+              syncedHint={t('points.synced_hint')}
+              guestHint={t('points.guest_hint')}
+              signInLabel={t('common.sign_in')}
+              theme={theme}
+              isDark={isDark}
+              onOpenAuth={onOpenAuth}
+            />
 
-            {isExpanded ? (
-              <AnimatedFade
-                triggerKey={`history-${entry.gameId}`}
-                animateOnMount
-                fromOpacity={0}
-                fromScale={0.98}
-                durationMs={MOTION_TIMINGS.cardFade.durationMs}
-                reduceMotion={reduceMotion}
-                style={styles.historyContainer}
-              >
-                <Text style={styles.historyTitle}>{t('points.history_title')}</Text>
-                {entry.history.length === 0 ? (
-                  <Text style={styles.emptyHistory}>{t('points.no_matches')}</Text>
-                ) : (
-                  entry.history.map((match, idx) => (
-                    <View key={`${match.finishedAtIso}-${idx}`} style={styles.historyRow}>
-                      <View style={styles.historyLeft}>
-                        <Text style={styles.historyScore}>
-                          {match.score} pts
-                          {match.score === entry.bestScore && entry.bestScore > 0 ? '  ★' : ''}
-                        </Text>
-                        <Text style={styles.historyMeta}>
-                          {match.moves} mov · {match.linesCleared} lín
-                          {match.maxStreak > 1 ? ` · racha x${match.maxStreak}` : ''}
-                        </Text>
+            {entries.map((entry, entryIdx) => {
+              const isExpanded = expandedGameId === entry.gameId;
+              const resolvedAccent = resolveAccentColor(entry.accentColor, theme);
+              const ModeIcon = entry.iconKey ? modeIconResolver?.resolve(entry.iconKey) : undefined;
+              return (
+                <StaggeredRow
+                  key={entry.gameId}
+                  index={entryIdx}
+                  reduceMotion={reduceMotion}
+                  style={styles.modeCard}
+                >
+                  <Pressable
+                    style={({ pressed }) => [styles.modeHeader, pressed && styles.modeHeaderPressed]}
+                    onPress={() => setExpandedGameId(isExpanded ? null : entry.gameId)}
+                  >
+                    <View style={styles.modeLeft}>
+                      <IconBadge
+                        testID={`points-mode-icon-${entry.gameId}`}
+                        withBackground={showModeIconBackground}
+                        accentColor={resolvedAccent}
+                        isDark={isDark}
+                        size={showModeIconBackground ? 48 : 36}
+                        shape="rounded"
+                      >
+                        {ModeIcon ? (
+                          <ModeIcon color={resolvedAccent} size={32} isSelected={false} />
+                        ) : (
+                          <Text style={[styles.modeIconFallback, { color: resolvedAccent }]}>
+                            {entry.gameId.slice(0, 1).toUpperCase()}
+                          </Text>
+                        )}
+                      </IconBadge>
+                      <View style={styles.modeInfo}>
+                        <Text style={styles.modeName}>{t(entry.nameKey)}</Text>
+                        <View style={styles.modeSubRow}>
+                          <Text style={styles.modeSub}>
+                            {entry.totalLevels !== null
+                              ? `${entry.completedLevels} / ${entry.totalLevels}`
+                              : `${entry.history.length} ${t('points.matches_label')}`}{' '}
+                            ·
+                          </Text>
+                          <RotatingChevron
+                            expanded={isExpanded}
+                            reduceMotion={reduceMotion}
+                            style={styles.modeSub}
+                          />
+                        </View>
                       </View>
-                      <Text style={styles.historyTime}>{formatTime(match.finishedAtIso)}</Text>
                     </View>
-                  ))
-                )}
-              </AnimatedFade>
-            ) : null}
-          </View>
-        );
-      })}
+                    <View style={styles.scoreBox}>
+                      <Text style={[styles.scoreValue, { color: resolvedAccent }]}>
+                        {entry.bestScore}
+                      </Text>
+                      <Text style={styles.scoreUnit}>{t('common.best')}</Text>
+                    </View>
+                  </Pressable>
+
+                  {isExpanded ? (
+                    <AnimatedFade
+                      triggerKey={`history-${entry.gameId}`}
+                      animateOnMount
+                      fromOpacity={0}
+                      fromTranslateY={-6}
+                      fromScale={0.985}
+                      spring={MOTION_SPRINGS.snappy}
+                      durationMs={MOTION_TIMINGS.cardFade.durationMs}
+                      reduceMotion={reduceMotion}
+                      style={styles.historyContainer}
+                    >
+                      <Text style={styles.historyTitle}>{t('points.history_title')}</Text>
+                      {entry.history.length === 0 ? (
+                        <Text style={styles.emptyHistory}>{t('points.no_matches')}</Text>
+                      ) : (
+                        entry.history.map((match, idx) => (
+                          <StaggeredRow
+                            key={`${match.finishedAtIso}-${idx}`}
+                            index={idx}
+                            fromTranslateY={6}
+                            reduceMotion={reduceMotion}
+                            style={styles.historyRow}
+                          >
+                            <View style={styles.historyLeft}>
+                              <Text style={styles.historyScore}>
+                                {match.score} pts
+                                {match.score === entry.bestScore && entry.bestScore > 0 ? '  ★' : ''}
+                              </Text>
+                              <Text style={styles.historyMeta}>
+                                {match.moves} mov · {match.linesCleared} lín
+                                {match.maxStreak > 1 ? ` · racha x${match.maxStreak}` : ''}
+                              </Text>
+                            </View>
+                            <Text style={styles.historyTime}>{formatTime(match.finishedAtIso)}</Text>
+                          </StaggeredRow>
+                        ))
+                      )}
+                    </AnimatedFade>
+                  ) : null}
+                </StaggeredRow>
+              );
+            })}
+          </>
+        )}
+      </AnimatedFade>
     </MenuScreenShell>
   );
 }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
+    tabContent: {
+      gap: SPACING.s3,
+    },
     modeCard: {
       backgroundColor: theme.surface,
       borderRadius: RADIUS.lg,
@@ -260,6 +337,9 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: SPACING.s3,
+    },
+    modeHeaderPressed: {
+      opacity: 0.85,
     },
     modeLeft: {
       flex: 1,
@@ -278,6 +358,11 @@ function createStyles(theme: Theme) {
       lineHeight: TYPOGRAPHY.subtitle.lineHeight,
       fontWeight: '700',
       color: theme.textPrimary,
+    },
+    modeSubRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s1,
     },
     modeSub: {
       fontSize: TYPOGRAPHY.caption.fontSize,

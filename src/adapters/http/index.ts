@@ -1,6 +1,11 @@
 export { HttpAuthGateway, type HttpAuthGatewayConfig } from './HttpAuthGateway';
 export { HttpClient, type HttpClientConfig, type HttpFetch, type HttpResponse } from './http-client';
 export {
+  HttpLeaderboardGateway,
+  type HttpLeaderboardGatewayConfig,
+} from './HttpLeaderboardGateway';
+export { NoopLeaderboardGateway } from './NoopLeaderboardGateway';
+export {
   HttpLevelCatalogProvider,
   type HttpLevelCatalogProviderConfig,
 } from './HttpLevelCatalogProvider';

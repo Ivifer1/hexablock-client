@@ -42,6 +42,15 @@ export type {
   HomeViewDTO,
 } from './home.dto';
 export type {
+  LeaderboardEntryDTO,
+  LeaderboardLevelOptionDTO,
+  LeaderboardModeOptionDTO,
+  LeaderboardRankingKind,
+  LeaderboardStatus,
+  LeaderboardViewDTO,
+  ScoreSubmissionResultDTO,
+} from './leaderboard.dto';
+export type {
   LevelSelectionItemDTO,
   LevelSelectionAction,
   LevelSelectionViewDTO,
