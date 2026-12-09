@@ -1,5 +1,11 @@
 export { ApplyMoveUseCase } from './apply-move.use-case';
 export type { ApplyMoveRequest } from './apply-move.use-case';
+export { LoadVariantLevelsUseCase } from './load-variant-levels.use-case';
+export type {
+  LoadVariantLevelsConfig,
+  LoadVariantLevelsRequest,
+  LoadVariantLevelsResponse,
+} from './load-variant-levels.use-case';
 export { RecordProgressUseCase } from './record-progress.use-case';
 export type {
   RecordProgressRequest,

@@ -19,11 +19,17 @@ import {
   type IUseCase,
   type IVariantLevelSource,
 } from '../../application/ports';
-import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
+import {
+  AudioFeedbackUseCaseDecorator,
+  type IUseCaseAspectPipeline,
+} from '../../application/aspects';
 import {
   ApplyMoveUseCase,
+  LoadVariantLevelsUseCase,
   type ApplyMoveRequest,
-} from '../../application/use-cases/apply-move.use-case';
+  type LoadVariantLevelsRequest,
+  type LoadVariantLevelsResponse,
+} from '../../application/use-cases';
 import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
 import { UndoRedoUseCase } from '../../application/use-cases/undo-redo.use-case';
@@ -64,6 +70,7 @@ export interface HexaFitGameControllerConfig {
   readonly clock?: IClockPort;
   readonly onExitHome: () => void;
   readonly onLevelCompleted?: (summary: FitLevelCompletedSummary) => void;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
 }
 
 interface FitPreviewState {
@@ -86,13 +93,17 @@ export class HexaFitGameController
 {
   private readonly output: IFitGamePlayOutputPort;
   private readonly catalog: IGameModeCatalog;
-  private readonly levelSource?: IVariantLevelSource<HexaFitLevelConfig>;
+  private readonly loadLevelsUseCase?: IUseCase<
+    LoadVariantLevelsRequest,
+    LoadVariantLevelsResponse<HexaFitLevelConfig>
+  >;
   private readonly recordProgressUseCase?: RecordProgressUseCase;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
   private readonly clock?: IClockPort;
   private readonly onExitHome: () => void;
   private readonly onLevelCompleted?: (summary: FitLevelCompletedSummary) => void;
+  private readonly aspectPipeline?: IUseCaseAspectPipeline;
 
   private factory?: HexaFitVariantFactory;
   private geometry?: FitPieceGeometryService;
@@ -123,7 +134,14 @@ export class HexaFitGameController
   public constructor(config: HexaFitGameControllerConfig) {
     this.output = config.output;
     this.catalog = config.catalog;
-    this.levelSource = config.levelSource;
+    if (config.levelSource) {
+      const baseLoadLevels = new LoadVariantLevelsUseCase<HexaFitLevelConfig>({
+        primary: config.levelSource,
+      });
+      this.loadLevelsUseCase = config.aspectPipeline
+        ? config.aspectPipeline.decorate(baseLoadLevels, 'fit.load_levels')
+        : baseLoadLevels;
+    }
     this.recordProgressUseCase = config.progressRepository
       ? new RecordProgressUseCase(config.progressRepository)
       : undefined;
@@ -132,6 +150,7 @@ export class HexaFitGameController
     this.clock = config.clock;
     this.onExitHome = config.onExitHome;
     this.onLevelCompleted = config.onLevelCompleted;
+    this.aspectPipeline = config.aspectPipeline;
   }
 
   public startLevel(levelNumber: number): void {
@@ -276,17 +295,17 @@ export class HexaFitGameController
   }
 
   private async hydrateRemoteLevel(levelNumber: number, generation: number): Promise<void> {
-    if (!this.levelSource) return;
+    if (!this.loadLevelsUseCase) return;
     try {
-      const [remoteLevel, total] = await Promise.all([
-        this.levelSource.loadLevel(levelNumber),
-        this.levelSource.getTotalLevels(),
-      ]);
+      const result = await this.loadLevelsUseCase.execute({
+        gameId: FIT_GAME_ID,
+        levelNumber,
+      });
       if (generation !== this.sessionGeneration) return;
-      this.totalLevels = Math.max(1, total);
+      this.totalLevels = Math.max(1, result.totalLevels);
       const hasStartedPlaying = (this.engine?.getState().moveCount ?? 0) > 0;
-      if (!hasStartedPlaying) {
-        this.bootSessionWithLevel(remoteLevel);
+      if (!hasStartedPlaying && result.level) {
+        this.bootSessionWithLevel(result.level);
       } else {
         this.publishView();
       }
@@ -316,14 +335,20 @@ export class HexaFitGameController
       undoLimit: this.factory.createUndoLimit(),
     });
 
-    const startUseCase = new StartGameUseCase(this.engine);
+    const baseStart = new StartGameUseCase(this.engine);
+    const startUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseStart, 'fit.start_game')
+      : baseStart;
     const initialState = this.factory.createInitialState();
-    startUseCase.execute({ initialState });
+    void startUseCase.execute({ initialState });
 
     const baseApply = new ApplyMoveUseCase(this.engine);
-    this.applyMoveUseCase = this.audioListener
+    const withAudio = this.audioListener
       ? new AudioFeedbackUseCaseDecorator({ inner: baseApply, audioListener: this.audioListener })
       : baseApply;
+    this.applyMoveUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(withAudio, 'fit.apply_move')
+      : withAudio;
     this.undoRedoUseCase = new UndoRedoUseCase(this.engine);
     this.selectedPieceId = initialState.trayPieces[0]?.id ?? null;
     this.publishView();

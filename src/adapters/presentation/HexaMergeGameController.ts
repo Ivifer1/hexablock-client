@@ -1,4 +1,7 @@
-import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
+import {
+  AudioFeedbackUseCaseDecorator,
+  type IUseCaseAspectPipeline,
+} from '../../application/aspects';
 import {
   HistoryDirection,
   type GameId,
@@ -56,6 +59,7 @@ export interface HexaMergeGameControllerConfig {
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
   readonly seedProvider?: () => number;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
 }
 
 /**
@@ -86,6 +90,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
   private readonly seedProvider: () => number;
+  private readonly aspectPipeline?: IUseCaseAspectPipeline;
 
   private engine?: GameEngine<
     MergeTile,
@@ -127,6 +132,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.onMatchCompleted = config.onMatchCompleted;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
+    this.aspectPipeline = config.aspectPipeline;
     this.boardPresenter = new BoardPresenter<
       MergeTile,
       HexCoord,
@@ -253,14 +259,20 @@ export class HexaMergeGameController implements IMergeGamePlayController {
       undoLimit: this.factory.createUndoLimit(),
     });
 
-    const startUseCase = new StartGameUseCase(this.engine);
+    const baseStart = new StartGameUseCase(this.engine);
+    const startUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseStart, 'merge.start_game')
+      : baseStart;
     const baseApplyMove = new ApplyMoveUseCase(this.engine);
-    this.applyMoveUseCase = this.audioListener
+    const withAudio = this.audioListener
       ? new AudioFeedbackUseCaseDecorator({
           inner: baseApplyMove,
           audioListener: this.audioListener,
         })
       : baseApplyMove;
+    this.applyMoveUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(withAudio, 'merge.apply_move')
+      : withAudio;
     this.undoRedoUseCase = new UndoRedoUseCase(this.engine);
 
     const initialState = this.factory.createInitialState(random, tileSource);

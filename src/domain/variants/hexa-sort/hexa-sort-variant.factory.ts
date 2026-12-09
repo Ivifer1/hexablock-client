@@ -48,7 +48,7 @@ export interface HexaSortVariantFactoryConfig {
  * - Radius-2 regular hexagonal board (19 cells) via HexGeometryFactory.
  * - HexaSortRules with deterministic CascadeResolverService.
  * - HexaSortPieceSource supplying one seeded ColorStack at a time.
- * - UndoLimit.unlimited() activating the generic engine's GoF Memento history.
+ * - UndoLimit.disabled() matching the Hexa Sort specification (no undo).
  * - HexaSortProgressModel tracking level completion without stars.
  */
 export class HexaSortVariantFactory
@@ -114,7 +114,7 @@ export class HexaSortVariantFactory
   }
 
   public createUndoLimit(): UndoLimit {
-    return UndoLimit.singleMove();
+    return UndoLimit.disabled();
   }
 
   public createProgressModel(): IProgressModel<SortState<HexCoord, HexDirection>> {

@@ -12,8 +12,8 @@ import type { GameStatus } from './game-status';
  */
 export interface BaseGameState<
   TCell,
-  TCoord extends ICoord = any,
-  TDirection = any,
+  TCoord extends ICoord = ICoord,
+  TDirection = unknown,
 > {
   /** The immutable geometry-agnostic board state. */
   readonly board: IBoard<TCell, TCoord, TDirection>;
