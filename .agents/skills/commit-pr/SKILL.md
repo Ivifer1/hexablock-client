@@ -14,4 +14,5 @@ description: Create Conventional Commits (in English) for the current change and
 5. Create the PR targeting `dev` (never open feature PRs directly against `main`; promote `dev` → `main` separately): `gh pr create --base dev --title "<conventional title>" --body-file <tmp file>`. Build the body from
    `.github/pull_request_template.md`, filling each section from the change record (spec, design rationale, SOLID, patterns,
    tests, AI usage). Ask the team before running it.
+   - **Releases (`dev` → `main`):** whenever a release is requested, include the version bump (`package.json`, `package-lock.json`, and `app.json` `expo.version` + `expo.android.versionCode`) as a commit inside that same `dev` → `main` release PR so the Release APK workflow triggers automatically. Do **not** create a separate `chore` PR for the version bump.
 6. Reply in Spanish with the PR link and what reviewers should look at first. Merging is a human decision.

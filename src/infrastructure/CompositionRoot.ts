@@ -7,16 +7,22 @@ import {
   FitEventSoundPolicy,
   GameAudioEventListener,
   GameEventSoundMapPolicy,
+  MapScreenMusicPolicy,
   MergeEventSoundPolicy,
   MusicChannel,
+  RelicEventSoundPolicy,
   SilentAudioOutputDriver,
   SortEventSoundPolicy,
   SoundEffectChannel,
   TieredLineClearSoundPolicy,
+  type IScreenMusicPolicy,
 } from '../adapters/audio';
 import {
+  DEFAULT_NATIVE_MUSIC_CATALOG,
   DEFAULT_NATIVE_SFX_CATALOG,
+  DEFAULT_SYNTH_MUSIC_CATALOG,
   DEFAULT_SYNTH_SFX_CATALOG,
+  EXTENDED_MUSIC_TRACKS,
   ExpoAudioOutputDriver,
   UI_SOUND_EFFECTS,
   WebAudioSynthDriver,
@@ -134,6 +140,7 @@ import {
 } from '../application/aspects';
 import type { GameModeDescriptor } from '../application/modes';
 import {
+  STANDARD_MUSIC_TRACKS,
   STANDARD_SOUND_EFFECTS,
   type IAssetResolver,
   type IAudioAssetCatalog,
@@ -283,6 +290,7 @@ export interface CompositionRootOptions {
   readonly audioSettingsPreference?: IAudioSettingsPreference;
   readonly audioOutputDriver?: IAudioOutputDriver;
   readonly audioCatalog?: IAudioAssetCatalog;
+  readonly screenMusicPolicy?: IScreenMusicPolicy;
   readonly gameEventSoundPolicies?: readonly IGameEventSoundPolicy[];
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
@@ -356,6 +364,7 @@ export class CompositionRoot {
   public readonly audioCatalog: IAudioAssetCatalog;
   public readonly soundEffectPlayer: ISoundEffectPlayer;
   public readonly musicPlayer: IMusicPlayer;
+  public readonly screenMusicPolicy: IScreenMusicPolicy;
   public readonly gameAudioListener: IGameAudioEventListener;
   public readonly audioEngine: IAudioEnginePort;
   public readonly localeCatalog: ILocaleCatalog;
@@ -554,25 +563,50 @@ export class CompositionRoot {
       new InMemoryAudioSettingsPreference();
     const useWebAudio = hasWebAudioSupport();
     const useNativeAudio = !useWebAudio && !isTestRuntime();
+    const nativeDriver = useNativeAudio ? new ExpoAudioOutputDriver() : null;
+    if (nativeDriver) {
+      nativeDriver.preloadEffects(Object.values(DEFAULT_NATIVE_SFX_CATALOG));
+    }
     const audioDriver =
       options.audioOutputDriver ??
       (useWebAudio
         ? new WebAudioSynthDriver()
-        : useNativeAudio
-          ? new ExpoAudioOutputDriver()
-          : new SilentAudioOutputDriver());
+        : nativeDriver ?? new SilentAudioOutputDriver());
     this.audioCatalog =
       options.audioCatalog ??
       new AudioCatalog({
         sfx: useNativeAudio ? DEFAULT_NATIVE_SFX_CATALOG : DEFAULT_SYNTH_SFX_CATALOG,
+        music: useNativeAudio ? DEFAULT_NATIVE_MUSIC_CATALOG : DEFAULT_SYNTH_MUSIC_CATALOG,
       });
+    this.screenMusicPolicy =
+      options.screenMusicPolicy ??
+      new MapScreenMusicPolicy({
+        routes: {
+          HOME: STANDARD_MUSIC_TRACKS.MENU,
+          SETTINGS: STANDARD_MUSIC_TRACKS.MENU,
+          AUTH: STANDARD_MUSIC_TRACKS.MENU,
+          LEVELS: STANDARD_MUSIC_TRACKS.MENU,
+          POINTS: STANDARD_MUSIC_TRACKS.MENU,
+          VICTORY: STANDARD_MUSIC_TRACKS.MENU,
+          DEFEAT: STANDARD_MUSIC_TRACKS.MENU,
+          GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          MERGE_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          SORT_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          TEMP_MATCH: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          ROGUELIKE: EXTENDED_MUSIC_TRACKS.RELIC,
+        },
+        fallbackTrackId: STANDARD_MUSIC_TRACKS.MENU,
+      });
+    const initialAudioSettings = this.audioSettingsPreference.load();
     const sfxChannel = new SoundEffectChannel({
       driver: audioDriver,
       catalog: this.audioCatalog,
+      initialEnabled: initialAudioSettings.sfxEnabled,
     });
     const musicChannel = new MusicChannel({
       driver: audioDriver,
       catalog: this.audioCatalog,
+      initialEnabled: initialAudioSettings.musicEnabled,
     });
     const audioManager = new AudioManager({ sfxChannel, musicChannel });
     this.soundEffectPlayer = audioManager;
@@ -603,6 +637,13 @@ export class CompositionRoot {
       megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
       clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
     });
+    const relicSoundPolicy = new RelicEventSoundPolicy({
+      singleHandSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      comboHandSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      roundClearedSoundId: STANDARD_SOUND_EFFECTS.VICTORY,
+      powerUpSoundId: STANDARD_SOUND_EFFECTS.UI_CONFIRM,
+      relicActionSoundId: STANDARD_SOUND_EFFECTS.UI_CONFIRM,
+    });
     const fitSoundPolicy = new FitEventSoundPolicy({
       placeSoundId: STANDARD_SOUND_EFFECTS.PIECE_PLACE,
       rotateSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
@@ -617,6 +658,7 @@ export class CompositionRoot {
       defaultLinesSoundPolicy,
       mergeSoundPolicy,
       sortSoundPolicy,
+      relicSoundPolicy,
       fitSoundPolicy,
       ...(options.gameEventSoundPolicies ?? []),
     ]);
@@ -832,6 +874,8 @@ export class CompositionRoot {
       output: this.roguelikeOutput,
       catalog: this.modeRegistry,
       progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;

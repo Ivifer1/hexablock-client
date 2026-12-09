@@ -19,7 +19,10 @@ import {
   STANDARD_DRAG_GHOST_HALF_SIZE,
   STANDARD_DRAG_GHOST_OPACITY,
   STANDARD_DRAG_GHOST_SIZE,
+  measureBoardNode,
   useBoardTouchPreview,
+  type BoardBounds,
+  type MeasurableBoardNode,
 } from './game/dragInteraction';
 import { EndlessFeedbackBanner } from './game/EndlessFeedbackBanner';
 import { GameScreenLayout } from './game/GameScreenLayout';
@@ -45,13 +48,6 @@ interface HexaSortPlayScreenProps {
   readonly locale: LocaleCode;
   readonly onBack?: () => void;
   readonly onPause?: () => void;
-}
-
-interface BoardBounds {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
 }
 
 function formatElapsedTime(totalSeconds: number): string {
@@ -98,17 +94,8 @@ export function HexaSortPlayScreen({
   const dragGhost = useDragGhostController();
 
   const measureBoard = useCallback(() => {
-    const node = boardWrapperRef.current as
-      | (ComponentRef<typeof View> & {
-          measureInWindow?: (
-            cb: (x: number, y: number, width: number, height: number) => void,
-          ) => void;
-        })
-      | null;
-    node?.measureInWindow?.((x, y, width, height) => {
-      if (width > 0 && height > 0) {
-        boardBoundsRef.current = { x, y, width, height };
-      }
+    measureBoardNode(boardWrapperRef.current as MeasurableBoardNode | null, (bounds) => {
+      boardBoundsRef.current = bounds;
     });
   }, []);
 

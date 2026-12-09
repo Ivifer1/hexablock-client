@@ -20,7 +20,7 @@ Stack: Expo + React Native + TypeScript (strict), Jest (jest-expo), ESLint, Node
 5. **Infrastructure is a Detail:** External concerns (storage, clock, randomness, audio) are reached strictly via domain ports (`IProgressRepository`). The random source must be injectable and seeded for reproducible tests.
 6. **AOP without Libraries:** Cross-cutting concerns (logging, timing, errors) are implemented using Decorators/Proxies around use cases.
 7. **Testing Standards:** AAA pattern, named `should_<expected>_when_<condition>`. Engine is tested with fake cell types.
-8. **Git Workflow:** Feature branch per change, Conventional Commits in English, PR to `dev` first (never open feature PRs directly to `main`; only promote `dev` → `main`).
+8. **Git Workflow:** Feature branch per change, Conventional Commits in English, PR to `dev` first (never open feature PRs directly to `main`; only promote `dev` → `main`). Whenever a release is requested, include the version bump (`package.json`, `package-lock.json`, and `app.json` `expo.version` + `expo.android.versionCode`) as a commit inside that same `dev` → `main` release PR — do not open a separate `chore` PR for the version bump.
 9. **AI Transparency & Anomaly Tracking:** Record all AI contributions in change records and `AI_USAGE.md`. Every entry MUST document any incorrect suggestions, antipatterns, or bugs proposed by the AI and how the team caught and corrected them.
 10. **Three-Gate Quality Checklists:** Strict adherence to `.agents/checklists/`:
     - Gate 1: `pre_implementation.md` (Design proposal approved by human BEFORE editing `src/**`).
