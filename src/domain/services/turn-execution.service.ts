@@ -12,7 +12,7 @@ export interface TurnExecutionResult<TState extends BaseGameState<unknown>> {
 }
 
 /**
- * TurnExecutionService<TCell, TMove, TState> (Stateless Service / GoF Template Method)
+ * TurnExecutionService<TCell, TMove, TState> (Stateless Domain Service / GoF Strategy Orchestrator)
  *
  * Stateless service with a single public method (`execute`) that
  * coordinates TState/Board, IGameRules, and IScoringPolicy across the

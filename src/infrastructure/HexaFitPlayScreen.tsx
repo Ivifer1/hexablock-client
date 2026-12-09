@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
+import type { FitCellViewDTO, FitPieceViewDTO, FitPlayViewDTO } from '../application/dtos';
+import type {
+  IFitHistoryController,
+  IFitMoveActionsController,
+  IFitSessionController,
+  ITextCatalog,
+  IThemeController,
+  LocaleCode,
+} from '../application/ports';
+import {
+  STANDARD_DRAG_FINGER_OFFSET_Y,
+  STANDARD_DRAG_GHOST_HALF_SIZE,
+  STANDARD_DRAG_GHOST_OPACITY,
+  STANDARD_DRAG_GHOST_SIZE,
+} from './game/dragInteraction';
+import { FitPieceTray, MiniFitPieceSvg } from './game/FitPieceTray';
+import { GameScreenLayout } from './game/GameScreenLayout';
+import {
+  FIT_BOARD_VIEW_SIZE,
+  HexFitBoardSvg,
+  computeFitBoardLayout,
+  fitPixelToAxial,
+} from './game/HexFitBoardSvg';
+import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
+import {
+  AnimatedDragGhost,
+  useDragGhostController,
+  useReducedMotion,
+} from './motion';
+import { resolveAccentColor, useTheme } from './theme';
+
+interface HexaFitPlayScreenProps {
+  readonly view: FitPlayViewDTO;
+  readonly sessionController: IFitSessionController;
+  readonly moveActions: IFitMoveActionsController;
+  readonly historyController: IFitHistoryController;
+  readonly textCatalog: ITextCatalog;
+  readonly themeController: IThemeController;
+  readonly locale: LocaleCode;
+  readonly onBack?: () => void;
+  readonly onPause?: () => void;
+}
+
+interface BoardBounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+function formatElapsedTime(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function HexaFitPlayScreen({
+  view,
+  sessionController,
+  moveActions,
+  historyController,
+  textCatalog,
+  themeController,
+  locale,
+  onBack,
+  onPause,
+}: HexaFitPlayScreenProps) {
+  const { theme, isDark } = useTheme(themeController);
+  const resolvedAccent = resolveAccentColor(view.accentColor, theme);
+  const boardWrapperRef = useRef<ComponentRef<typeof View>>(null);
+  const boardBoundsRef = useRef<BoardBounds | null>(null);
+  const [draggingPiece, setDraggingPiece] = useState<FitPieceViewDTO | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [trackedLevel, setTrackedLevel] = useState(view.levelNumber);
+
+  if (
+    trackedLevel !== view.levelNumber ||
+    (view.moveCount === 0 && view.score === 0 && elapsedSeconds > 0)
+  ) {
+    setTrackedLevel(view.levelNumber);
+    setElapsedSeconds(0);
+  }
+
+  useEffect(() => {
+    if (view.isPaused || view.isWon) {
+      return undefined;
+    }
+    const interval = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [view.isPaused, view.isWon]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (onBack) {
+        onBack();
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [onBack]);
+
+  useUndoKeyboardShortcut({
+    enabled: !view.isPaused && !view.isWon && view.canUndo,
+    onUndo: useCallback(() => {
+      void historyController.undo();
+    }, [historyController]),
+  });
+
+  const reduceMotion = useReducedMotion();
+  const dragGhost = useDragGhostController();
+  const boardLayout = useMemo(() => computeFitBoardLayout(view.cells), [view.cells]);
+
+  const measureBoard = useCallback(() => {
+    boardWrapperRef.current?.measureInWindow((x, y, width, height) => {
+      boardBoundsRef.current = { x, y, width, height };
+    });
+  }, []);
+
+  const pageToAxial = useCallback(
+    (pageX: number, pageY: number): { readonly q: number; readonly r: number } | null => {
+      const bounds = boardBoundsRef.current;
+      if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+        return null;
+      }
+      const localX = ((pageX - bounds.x) / bounds.width) * FIT_BOARD_VIEW_SIZE;
+      const localY =
+        ((pageY - STANDARD_DRAG_FINGER_OFFSET_Y - bounds.y) / bounds.height) *
+        FIT_BOARD_VIEW_SIZE;
+      return fitPixelToAxial(localX, localY, boardLayout);
+    },
+    [boardLayout],
+  );
+
+  const handleDragStart = useCallback(
+    (piece: FitPieceViewDTO, pageX: number, pageY: number) => {
+      measureBoard();
+      moveActions.selectPiece(piece.id);
+      setDraggingPiece(piece);
+      dragGhost.start(pageX, pageY - STANDARD_DRAG_FINGER_OFFSET_Y, 1, reduceMotion);
+    },
+    [measureBoard, moveActions, dragGhost, reduceMotion],
+  );
+
+  const handleDragMove = useCallback(
+    (piece: FitPieceViewDTO, pageX: number, pageY: number) => {
+      dragGhost.move(pageX, pageY - STANDARD_DRAG_FINGER_OFFSET_Y, reduceMotion);
+      const axial = pageToAxial(pageX, pageY);
+      if (axial) {
+        moveActions.previewPlacement(piece.id, axial.q, axial.r);
+      } else {
+        moveActions.clearPreview();
+      }
+    },
+    [dragGhost, pageToAxial, moveActions, reduceMotion],
+  );
+
+  const handleDragEnd = useCallback(
+    (piece: FitPieceViewDTO, pageX: number, pageY: number) => {
+      const axial = pageToAxial(pageX, pageY);
+      setDraggingPiece(null);
+      moveActions.clearPreview();
+      if (axial) {
+        void moveActions.placePiece(piece.id, axial.q, axial.r);
+      }
+    },
+    [pageToAxial, moveActions],
+  );
+
+  const handleCellPress = useCallback(
+    (cell: FitCellViewDTO) => {
+      if (cell.pieceId) {
+        void moveActions.removePlacedPiece(cell.pieceId);
+        return;
+      }
+      if (view.selectedPieceId) {
+        void moveActions.placePiece(view.selectedPieceId, cell.q, cell.r);
+      }
+    },
+    [moveActions, view.selectedPieceId],
+  );
+
+  const levelTitle =
+    locale === 'es'
+      ? `Nivel ${view.levelNumber} · ${view.levelNameEs}`
+      : `Level ${view.levelNumber} · ${view.levelNameEn}`;
+
+  const threeStar = view.starThresholds.find((t) => t.stars === 3);
+  const twoStar = view.starThresholds.find((t) => t.stars === 2);
+
+  return (
+    <GameScreenLayout
+      title={levelTitle}
+      backLabel={textCatalog.resolve('common.back', locale)}
+      pauseLabel={textCatalog.resolve('game.pause', locale)}
+      transitionKey={`fit-${view.levelNumber}`}
+      theme={theme}
+      isDark={isDark}
+      accentColor={resolvedAccent}
+      primaryMetrics={[
+        {
+          key: 'coverage',
+          label: textCatalog.resolve('fit.hud.coverage', locale),
+          value: `${view.coveredCells}/${view.totalCells}`,
+          accented: true,
+          testID: 'fit-hud-coverage',
+        },
+        {
+          key: 'moves',
+          label: textCatalog.resolve('fit.hud.moves', locale),
+          value: view.moveCount,
+          testID: 'fit-hud-moves',
+        },
+        {
+          key: 'time',
+          label: textCatalog.resolve('fit.hud.time', locale),
+          value: formatElapsedTime(elapsedSeconds),
+          testID: 'fit-hud-time',
+        },
+      ]}
+      feedbackText={view.feedbackBadgeText}
+      feedbackTriggerKey={`${view.feedbackNonce}`}
+      stats={[
+        {
+          key: 'stars-3',
+          label: '★★★',
+          value: threeStar ? `≤${threeStar.maxMoves}m · ${threeStar.maxSeconds}s` : '—',
+        },
+        {
+          key: 'stars-2',
+          label: '★★',
+          value: twoStar ? `≤${twoStar.maxMoves}m · ${twoStar.maxSeconds}s` : '—',
+        },
+        {
+          key: 'pieces-left',
+          label: textCatalog.resolve('fit.hud.pieces', locale),
+          value: view.trayPieces.length,
+        },
+      ]}
+      board={
+        <View ref={boardWrapperRef} onLayout={measureBoard} collapsable={false}>
+          <HexFitBoardSvg
+            cells={view.cells}
+            theme={theme}
+            isDark={isDark}
+            accentColor={resolvedAccent}
+            onCellPress={handleCellPress}
+          />
+        </View>
+      }
+      tray={
+        <FitPieceTray
+          pieces={view.trayPieces}
+          selectedPieceId={view.selectedPieceId}
+          canUndo={view.canUndo}
+          canRedo={view.canRedo}
+          rotateLabel={textCatalog.resolve('fit.action.rotate', locale)}
+          undoLabel={textCatalog.resolve('fit.action.undo', locale)}
+          redoLabel={textCatalog.resolve('fit.action.redo', locale)}
+          trayTitle={textCatalog.resolve('fit.tray.title', locale)}
+          theme={theme}
+          isDark={isDark}
+          accentColor={resolvedAccent}
+          onSelectPiece={(pieceId) => moveActions.selectPiece(pieceId)}
+          onRotateSelected={() => {
+            if (view.selectedPieceId) {
+              void moveActions.rotatePiece(view.selectedPieceId, 1);
+            }
+          }}
+          onUndo={() => {
+            void historyController.undo();
+          }}
+          onRedo={() => {
+            void historyController.redo();
+          }}
+          onDragStart={handleDragStart}
+          onDragMove={handleDragMove}
+          onDragEnd={handleDragEnd}
+        />
+      }
+      overlay={
+        draggingPiece ? (
+          <AnimatedDragGhost
+            controller={dragGhost}
+            offsetX={STANDARD_DRAG_GHOST_HALF_SIZE}
+            offsetY={STANDARD_DRAG_GHOST_HALF_SIZE}
+            style={styles.dragGhost}
+          >
+            <MiniFitPieceSvg
+              piece={draggingPiece}
+              size={STANDARD_DRAG_GHOST_SIZE}
+              isDark={isDark}
+              theme={theme}
+            />
+          </AnimatedDragGhost>
+        ) : null
+      }
+      onBackPress={onBack ?? (() => sessionController.exitToHome())}
+      onPausePress={onPause ?? (() => sessionController.togglePause())}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  dragGhost: {
+    opacity: STANDARD_DRAG_GHOST_OPACITY,
+  },
+});

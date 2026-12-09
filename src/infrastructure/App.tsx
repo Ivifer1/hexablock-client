@@ -14,10 +14,10 @@ import type {
   AuthEntryOrigin,
   AuthViewDTO,
   DefeatViewDTO,
+  FitPlayViewDTO,
   GameId,
   GamePlayViewDTO,
   HomeViewDTO,
-  LevelNumber,
   LevelSelectionViewDTO,
   MergePlayViewDTO,
   PauseViewDTO,
@@ -32,6 +32,7 @@ import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
+import { HexaFitPlayScreen } from './HexaFitPlayScreen';
 import { HexaMergePlayScreen } from './HexaMergePlayScreen';
 import { HexaSortPlayScreen } from './HexaSortPlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
@@ -45,7 +46,10 @@ import { PointsScreen, type PointsEntryView } from './PointsScreen';
 import { PauseOverlay } from './pause';
 import { RoguelikeGameScreen } from './roguelike';
 import { SettingsScreen } from './SettingsScreen';
-import { TemporaryMatchScreen } from './TemporaryMatchScreen';
+import {
+  ModeNavigationRegistry,
+  type PlayScreenKey,
+} from './modeNavigationRegistry';
 import { useTheme } from './theme';
 import { AppLoadingScreen } from './ui';
 import { VictoryScreen } from './VictoryScreen';
@@ -55,65 +59,39 @@ type ActiveScreen =
   | 'SETTINGS'
   | 'AUTH'
   | 'LEVELS'
-  | 'TEMP_MATCH'
   | 'VICTORY'
   | 'DEFEAT'
   | 'GAME'
   | 'ROGUELIKE'
   | 'MERGE_GAME'
   | 'SORT_GAME'
+  | 'FIT_GAME'
   | 'POINTS';
-
-interface TempMatchContext {
-  readonly gameId: GameId;
-  readonly levelNumber: LevelNumber | null;
-  readonly origin: 'HOME' | 'LEVELS';
-}
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
-  pauseOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'ROGUELIKE' | 'TEMP_MATCH';
-  defeatOrigin: 'GAME' | 'MERGE_GAME' | 'SORT_GAME' | 'ROGUELIKE' | 'TEMP_MATCH';
+  pauseOrigin: PlayScreenKey;
+  defeatOrigin: PlayScreenKey;
+  modeNavigation: ModeNavigationRegistry;
   onOpenSettings: (origin?: SettingsEntryOrigin) => void;
   onReturnFromSettings: () => void;
   onOpenAuth: (origin: AuthEntryOrigin) => void;
   onOpenLevels: (gameId: GameId) => void;
-  onOpenTempMatch: (
-    gameId: GameId,
-    levelNumber: LevelNumber | null,
-    origin: 'HOME' | 'LEVELS',
-  ) => void;
-  onAdvanceTempLevel: (gameId: GameId) => void;
-  onReplayTempMatch: (gameId: GameId) => void;
   onOpenGame: (gameId: GameId) => void;
   onOpenRoguelike: (gameId: GameId) => void;
-  onOpenSortLevel: (levelNumber: LevelNumber) => void;
-  onRestartSortLevel: () => void;
-  onNextSortLevel: () => void;
-  onRestartGame: () => void;
-  onRestartMergeGame: () => void;
-  onRestartRoguelike: () => void;
   onOpenPoints: () => void;
   onGoBackHome: () => void;
 } = {
   settingsOrigin: 'HOME',
-  pauseOrigin: 'TEMP_MATCH',
-  defeatOrigin: 'TEMP_MATCH',
+  pauseOrigin: 'GAME',
+  defeatOrigin: 'GAME',
+  modeNavigation: new ModeNavigationRegistry(),
   onOpenSettings: () => undefined,
   onReturnFromSettings: () => undefined,
   onOpenAuth: () => undefined,
   onOpenLevels: () => undefined,
-  onOpenTempMatch: () => undefined,
-  onAdvanceTempLevel: () => undefined,
-  onReplayTempMatch: () => undefined,
   onOpenGame: () => undefined,
   onOpenRoguelike: () => undefined,
-  onOpenSortLevel: () => undefined,
-  onRestartSortLevel: () => undefined,
-  onNextSortLevel: () => undefined,
-  onRestartGame: () => undefined,
-  onRestartMergeGame: () => undefined,
-  onRestartRoguelike: () => undefined,
   onOpenPoints: () => undefined,
   onGoBackHome: () => undefined,
 };
@@ -172,11 +150,8 @@ const authNavigator: IAuthNavigationPort = {
 
 const levelSelectionNavigator: ILevelSelectionNavigationPort = {
   openLevel: (gameId, levelNumber) => {
-    if (gameId === 'sort') {
-      navigationHandlers.onOpenSortLevel(levelNumber);
-      return;
-    }
-    navigationHandlers.onOpenTempMatch(gameId, levelNumber, 'LEVELS');
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    handler?.openLevel?.(levelNumber);
   },
   goBack: () => {
     navigationHandlers.onGoBackHome();
@@ -185,24 +160,28 @@ const levelSelectionNavigator: ILevelSelectionNavigationPort = {
 
 const victoryNavigator: IVictoryNavigationPort = {
   nextLevel: (gameId) => {
-    if (gameId === 'sort') {
-      navigationHandlers.onNextSortLevel();
-      return;
-    }
-    navigationHandlers.onAdvanceTempLevel(gameId);
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    handler?.nextLevel?.();
   },
   replayLevel: (gameId) => {
-    if (gameId === 'sort') {
-      navigationHandlers.onRestartSortLevel();
-      return;
-    }
-    navigationHandlers.onReplayTempMatch(gameId);
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    handler?.restart(gameId);
   },
   newGame: (gameId) => {
-    navigationHandlers.onOpenTempMatch(gameId, null, 'HOME');
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    if (handler?.openGame) {
+      handler.openGame(gameId);
+      return;
+    }
+    handler?.restart(gameId);
   },
   keepPlaying: (gameId) => {
-    navigationHandlers.onOpenTempMatch(gameId, null, 'HOME');
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    if (handler?.openGame) {
+      handler.openGame(gameId);
+      return;
+    }
+    handler?.restart(gameId);
   },
   goToLevels: (gameId) => {
     navigationHandlers.onOpenLevels(gameId);
@@ -214,22 +193,8 @@ const victoryNavigator: IVictoryNavigationPort = {
 
 const defeatNavigator: IDefeatNavigationPort = {
   retry: (gameId) => {
-    if (
-      navigationHandlers.defeatOrigin === 'GAME' ||
-      navigationHandlers.defeatOrigin === 'MERGE_GAME'
-    ) {
-      navigationHandlers.onOpenGame(gameId);
-      return;
-    }
-    if (navigationHandlers.defeatOrigin === 'SORT_GAME') {
-      navigationHandlers.onRestartSortLevel();
-      return;
-    }
-    if (navigationHandlers.defeatOrigin === 'ROGUELIKE') {
-      navigationHandlers.onRestartRoguelike();
-      return;
-    }
-    navigationHandlers.onReplayTempMatch(gameId);
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    handler?.restart(gameId);
   },
   goToLevels: (gameId) => {
     navigationHandlers.onOpenLevels(gameId);
@@ -242,23 +207,8 @@ const defeatNavigator: IDefeatNavigationPort = {
 const pauseNavigator: IPauseNavigationPort = {
   resume: () => undefined,
   restart: (gameId) => {
-    if (navigationHandlers.pauseOrigin === 'GAME') {
-      navigationHandlers.onRestartGame();
-      return;
-    }
-    if (navigationHandlers.pauseOrigin === 'MERGE_GAME') {
-      navigationHandlers.onRestartMergeGame();
-      return;
-    }
-    if (navigationHandlers.pauseOrigin === 'SORT_GAME') {
-      navigationHandlers.onRestartSortLevel();
-      return;
-    }
-    if (navigationHandlers.pauseOrigin === 'ROGUELIKE') {
-      navigationHandlers.onRestartRoguelike();
-      return;
-    }
-    navigationHandlers.onReplayTempMatch(gameId);
+    const handler = navigationHandlers.modeNavigation.resolve(gameId);
+    handler?.restart(gameId);
   },
   openSettings: () => {
     navigationHandlers.onOpenSettings('PAUSE');
@@ -296,7 +246,6 @@ export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('HOME');
   const linesElapsedSecondsRef = useRef(0);
-  const [tempMatch, setTempMatch] = useState<TempMatchContext | null>(null);
   const [homeView, setHomeView] = useState<HomeViewDTO | null>(
     () => compositionRoot.homeOutput.current ?? null,
   );
@@ -327,6 +276,9 @@ export default function App() {
   );
   const [sortPlayView, setSortPlayView] = useState<SortPlayViewDTO | null>(
     () => compositionRoot.sortPlayOutput.current ?? null,
+  );
+  const [fitPlayView, setFitPlayView] = useState<FitPlayViewDTO | null>(
+    () => compositionRoot.fitPlayOutput.current ?? null,
   );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
@@ -361,84 +313,127 @@ export default function App() {
       compositionRoot.initializeLevelSelection(gameId);
       setActiveScreen('LEVELS');
     };
-    navigationHandlers.onOpenTempMatch = (gameId, levelNumber, origin) => {
-      setTempMatch({ gameId, levelNumber, origin });
-      setActiveScreen('TEMP_MATCH');
-    };
-    navigationHandlers.onAdvanceTempLevel = (gameId) => {
-      setTempMatch((prev) => ({
-        gameId,
-        levelNumber: (prev?.levelNumber ?? 1) + 1,
-        origin: 'LEVELS',
-      }));
-      setActiveScreen('TEMP_MATCH');
-    };
-    navigationHandlers.onReplayTempMatch = (gameId) => {
-      setTempMatch((prev) =>
-        prev && prev.gameId === gameId
-          ? prev
-          : { gameId, levelNumber: null, origin: 'HOME' },
+    const modeNavigation = new ModeNavigationRegistry()
+      .register(
+        'lines',
+        {
+          screen: 'GAME',
+          openGame: (gameId) => {
+            navigationHandlers.pauseOrigin = 'GAME';
+            navigationHandlers.defeatOrigin = 'GAME';
+            compositionRoot.initializeGame(gameId);
+            compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
+            setActiveScreen('GAME');
+          },
+          restart: () => {
+            navigationHandlers.pauseOrigin = 'GAME';
+            navigationHandlers.defeatOrigin = 'GAME';
+            void compositionRoot.gamePlayController.restart();
+            setActiveScreen('GAME');
+          },
+        },
+        ['hexa-lines'],
+      )
+      .register(
+        'merge',
+        {
+          screen: 'MERGE_GAME',
+          openGame: (gameId) => {
+            navigationHandlers.pauseOrigin = 'MERGE_GAME';
+            navigationHandlers.defeatOrigin = 'MERGE_GAME';
+            compositionRoot.initializeMergeGame(gameId);
+            compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
+            setActiveScreen('MERGE_GAME');
+          },
+          restart: () => {
+            navigationHandlers.pauseOrigin = 'MERGE_GAME';
+            navigationHandlers.defeatOrigin = 'MERGE_GAME';
+            void compositionRoot.mergeGamePlayController.restart();
+            setActiveScreen('MERGE_GAME');
+          },
+        },
+        ['hexa-merge'],
+      )
+      .register(
+        'sort',
+        {
+          screen: 'SORT_GAME',
+          openLevel: (levelNumber) => {
+            navigationHandlers.pauseOrigin = 'SORT_GAME';
+            navigationHandlers.defeatOrigin = 'SORT_GAME';
+            compositionRoot.initializeSortLevel(levelNumber);
+            setActiveScreen('SORT_GAME');
+          },
+          restart: () => {
+            navigationHandlers.pauseOrigin = 'SORT_GAME';
+            navigationHandlers.defeatOrigin = 'SORT_GAME';
+            compositionRoot.sortSessionController.restartLevel();
+            setActiveScreen('SORT_GAME');
+          },
+          nextLevel: () => {
+            navigationHandlers.pauseOrigin = 'SORT_GAME';
+            navigationHandlers.defeatOrigin = 'SORT_GAME';
+            compositionRoot.sortSessionController.nextLevel();
+            setActiveScreen('SORT_GAME');
+          },
+        },
+        ['hexa-sort'],
+      )
+      .register(
+        'fit',
+        {
+          screen: 'FIT_GAME',
+          openLevel: (levelNumber) => {
+            navigationHandlers.pauseOrigin = 'FIT_GAME';
+            navigationHandlers.defeatOrigin = 'FIT_GAME';
+            compositionRoot.initializeFitLevel(levelNumber);
+            compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
+            setActiveScreen('FIT_GAME');
+          },
+          restart: () => {
+            navigationHandlers.pauseOrigin = 'FIT_GAME';
+            navigationHandlers.defeatOrigin = 'FIT_GAME';
+            compositionRoot.fitSessionController.restartLevel();
+            setActiveScreen('FIT_GAME');
+          },
+          nextLevel: () => {
+            navigationHandlers.pauseOrigin = 'FIT_GAME';
+            navigationHandlers.defeatOrigin = 'FIT_GAME';
+            compositionRoot.fitSessionController.nextLevel();
+            setActiveScreen('FIT_GAME');
+          },
+        },
+        ['hexa-fit'],
+      )
+      .register(
+        'relic',
+        {
+          screen: 'ROGUELIKE',
+          openGame: (gameId) => {
+            navigationHandlers.pauseOrigin = 'ROGUELIKE';
+            navigationHandlers.defeatOrigin = 'ROGUELIKE';
+            compositionRoot.initializeRoguelike(gameId);
+            compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
+            setActiveScreen('ROGUELIKE');
+          },
+          restart: () => {
+            navigationHandlers.pauseOrigin = 'ROGUELIKE';
+            navigationHandlers.defeatOrigin = 'ROGUELIKE';
+            compositionRoot.roguelikeController.restartRun();
+            setActiveScreen('ROGUELIKE');
+          },
+        },
+        ['hexa-relic'],
       );
-      setActiveScreen('TEMP_MATCH');
-    };
+    navigationHandlers.modeNavigation = modeNavigation;
+
     navigationHandlers.onOpenGame = (gameId) => {
-      const descriptor = compositionRoot.modeRegistry.findById(gameId);
-      const isMergeMode =
-        gameId === 'merge' ||
-        gameId === 'hexa-merge' ||
-        descriptor?.remoteGameId === 'hexa-merge';
-      if (isMergeMode) {
-        navigationHandlers.pauseOrigin = 'MERGE_GAME';
-        navigationHandlers.defeatOrigin = 'MERGE_GAME';
-        compositionRoot.initializeMergeGame(gameId);
-        compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-        setActiveScreen('MERGE_GAME');
-        return;
-      }
-      navigationHandlers.pauseOrigin = 'GAME';
-      navigationHandlers.defeatOrigin = 'GAME';
-      compositionRoot.initializeGame(gameId);
-      compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-      setActiveScreen('GAME');
+      const handler = modeNavigation.resolve(gameId);
+      handler?.openGame?.(gameId);
     };
     navigationHandlers.onOpenRoguelike = (gameId) => {
-      navigationHandlers.pauseOrigin = 'ROGUELIKE';
-      navigationHandlers.defeatOrigin = 'ROGUELIKE';
-      compositionRoot.initializeRoguelike(gameId);
-      compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-      setActiveScreen('ROGUELIKE');
-    };
-    navigationHandlers.onOpenSortLevel = (levelNumber) => {
-      navigationHandlers.pauseOrigin = 'SORT_GAME';
-      navigationHandlers.defeatOrigin = 'SORT_GAME';
-      compositionRoot.initializeSortLevel(levelNumber);
-      setActiveScreen('SORT_GAME');
-    };
-    navigationHandlers.onRestartSortLevel = () => {
-      navigationHandlers.pauseOrigin = 'SORT_GAME';
-      navigationHandlers.defeatOrigin = 'SORT_GAME';
-      compositionRoot.sortSessionController.restartLevel();
-      setActiveScreen('SORT_GAME');
-    };
-    navigationHandlers.onNextSortLevel = () => {
-      navigationHandlers.pauseOrigin = 'SORT_GAME';
-      navigationHandlers.defeatOrigin = 'SORT_GAME';
-      compositionRoot.sortSessionController.nextLevel();
-      setActiveScreen('SORT_GAME');
-    };
-    navigationHandlers.onRestartGame = () => {
-      void compositionRoot.gamePlayController.restart();
-      setActiveScreen('GAME');
-    };
-    navigationHandlers.onRestartMergeGame = () => {
-      void compositionRoot.mergeGamePlayController.restart();
-      setActiveScreen('MERGE_GAME');
-    };
-    navigationHandlers.onRestartRoguelike = () => {
-      navigationHandlers.pauseOrigin = 'ROGUELIKE';
-      navigationHandlers.defeatOrigin = 'ROGUELIKE';
-      compositionRoot.roguelikeController.restartRun();
-      setActiveScreen('ROGUELIKE');
+      const handler = modeNavigation.resolve(gameId);
+      handler?.openGame?.(gameId);
     };
     navigationHandlers.onOpenPoints = () => {
       setActiveScreen('POINTS');
@@ -448,7 +443,7 @@ export default function App() {
       setGamePlayView(null);
       setMergePlayView(null);
       setSortPlayView(null);
-      setTempMatch(null);
+      setFitPlayView(null);
       compositionRoot.initializeHome();
       setActiveScreen('HOME');
     };
@@ -492,7 +487,15 @@ export default function App() {
         setActiveScreen('DEFEAT');
       }
     });
+    const unsubscribeFitGame = compositionRoot.fitPlayOutput.subscribe((nextView) => {
+      setFitPlayView(nextView);
+      if (nextView.isWon) {
+        compositionRoot.presentFitVictory(nextView);
+        setActiveScreen('VICTORY');
+      }
+    });
     const unsubscribePause = compositionRoot.pauseOutput.subscribe(setPauseView);
+    void compositionRoot.restorePreferences();
     void compositionRoot.restoreSession();
     return () => {
       clearTimeout(bootTimer);
@@ -506,6 +509,7 @@ export default function App() {
       unsubscribeRoguelike();
       unsubscribeMergeGame();
       unsubscribeSortGame();
+      unsubscribeFitGame();
       unsubscribePause();
     };
   }, []);
@@ -588,6 +592,45 @@ export default function App() {
             onPause={() => {
               navigationHandlers.pauseOrigin = 'MERGE_GAME';
               compositionRoot.pauseController.open(mergePlayView.gameId, null);
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
+      );
+    }
+
+    if (activeScreen === 'FIT_GAME' && fitPlayView) {
+      return (
+        <>
+          <HexaFitPlayScreen
+            view={fitPlayView}
+            sessionController={compositionRoot.fitSessionController}
+            moveActions={compositionRoot.fitMoveActions}
+            historyController={compositionRoot.fitHistoryController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'FIT_GAME';
+              compositionRoot.pauseController.open(
+                fitPlayView.gameId,
+                fitPlayView.levelNumber,
+                'EXIT',
+              );
+            }}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'FIT_GAME';
+              compositionRoot.pauseController.open(
+                fitPlayView.gameId,
+                fitPlayView.levelNumber,
+              );
             }}
           />
           <PauseOverlay
@@ -713,66 +756,6 @@ export default function App() {
           themeController={compositionRoot.themeController}
           locale={locale}
         />
-      );
-    }
-
-    if (activeScreen === 'TEMP_MATCH' && tempMatch) {
-      const descriptor = compositionRoot.modeRegistry.findById(tempMatch.gameId);
-      const gameTitle = descriptor
-        ? compositionRoot.textCatalog.resolve(descriptor.nameKey, locale)
-        : tempMatch.gameId;
-      const canPreviewVictory =
-        compositionRoot.outcomeFixtureProvider.getVictorySample(tempMatch.gameId) !== null;
-      const canPreviewDefeat =
-        compositionRoot.outcomeFixtureProvider.getDefeatSample(tempMatch.gameId) !== null;
-
-      return (
-        <>
-          <TemporaryMatchScreen
-            gameTitle={gameTitle}
-            levelNumber={tempMatch.levelNumber}
-            accentColor={descriptor?.accentColor}
-            canPreviewVictory={canPreviewVictory}
-            canPreviewDefeat={canPreviewDefeat}
-            onPreviewVictory={() => {
-              if (compositionRoot.previewVictorySample(tempMatch.gameId)) {
-                setActiveScreen('VICTORY');
-              }
-            }}
-            onPreviewDefeat={() => {
-              navigationHandlers.defeatOrigin = 'TEMP_MATCH';
-              if (compositionRoot.previewDefeatSample(tempMatch.gameId)) {
-                setActiveScreen('DEFEAT');
-              }
-            }}
-            onPause={() => {
-              navigationHandlers.pauseOrigin = 'TEMP_MATCH';
-              compositionRoot.pauseController.open(
-                tempMatch.gameId,
-                tempMatch.levelNumber,
-              );
-            }}
-            onBack={() => {
-              navigationHandlers.pauseOrigin = 'TEMP_MATCH';
-              compositionRoot.pauseController.open(
-                tempMatch.gameId,
-                tempMatch.levelNumber,
-                'EXIT',
-              );
-            }}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-          />
-          <PauseOverlay
-            view={pauseView}
-            controller={compositionRoot.pauseController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            audioControls={pauseAudioControls}
-          />
-        </>
       );
     }
 

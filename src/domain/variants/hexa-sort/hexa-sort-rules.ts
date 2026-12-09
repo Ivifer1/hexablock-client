@@ -64,6 +64,7 @@ export class HexaSortRules<TCoord extends ICoord, TDirection>
       ...state,
       board: nextBoard,
       currentStack: nextStack,
+      moveCount: state.moveCount + 1,
       lastPlacedCoord: move.target,
       lastCascadeDepth: 0,
       lastTilesTransferred: 0,
