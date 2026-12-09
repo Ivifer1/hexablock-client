@@ -71,3 +71,11 @@ overrides and keeping all database credentials on the backend. Tests use fake
 network/process boundaries, never live Render or Atlas services. No publication,
 merge, level seed or iPhone runtime verification is implied by this change.
 Verification results are recorded in `docs/ai/change-records/chore__shared-backend-url.md`.
+
+## Hexa Fit variant & backend alignment (2026-12-08)
+
+- **Branch:** `feat/hexa-fit` (change record: `docs/ai/change-records/feat__hexa-fit.md`).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Requested Hexa Fit built strictly on the generic engine with SOLID, Clean Architecture, Design System consistency, positive-feedback SFX, progressive difficulty, and backend integration following the repo harness. Approved the `PROPOSED` design records and confirmed that rotating a piece in the tray increments `moveCount` (matching `level-format.md`).
+- **What AI produced:** Domain instantiation (`src/domain/variants/hexa-fit/` including 15 partition-verified progressive levels), ISP-segregated ports (`IFitSessionController`, `IFitMoveActionsController`, `IFitHistoryController`, `IFitGamePlayOutputPort`), adapters (`HexaFitGameController`, `FitEventSoundPolicy`, `mapRemoteFitLevel`, `LocalFitLevelSource`, `FitPlayOutputStore`), Design System UI (`HexFitBoardSvg`, `FitPieceTray`, `HexaFitPlayScreen`, EN/ES i18n, `CompositionRoot` & `App` wiring), and 3-layer unit/adapter/UI tests.
+- **Verification & catches:** TDD connectivity test caught a disconnected piece in Level 9 (`p6`), fixed immediately; `solid-architecture.test.ts` caught an 8-method port, leading to extracting `IFitHistoryController` (ISP). `typecheck`, scoped `eslint`, and tests passed green.

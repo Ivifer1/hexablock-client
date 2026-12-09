@@ -81,4 +81,12 @@ export const GAME_TEXT_CATALOG: Readonly<
   'sort.stack_cleared': { es: '¡PILA COMPLETA!', en: 'STACK CLEARED!' },
   'sort.cascade_single': { es: 'CASCADA', en: 'CASCADE' },
   'sort.cascade_combo': { es: '¡CASCADA ×{n}!', en: 'CASCADE ×{n}!' },
+  'fit.hud.coverage': { es: 'Celdas', en: 'Cells' },
+  'fit.hud.moves': { es: 'Movs', en: 'Moves' },
+  'fit.hud.time': { es: 'Tiempo', en: 'Time' },
+  'fit.hud.pieces': { es: 'Piezas', en: 'Pieces' },
+  'fit.tray.title': { es: 'PIEZAS DISPONIBLES', en: 'AVAILABLE PIECES' },
+  'fit.action.rotate': { es: 'Rotar 60°', en: 'Rotate 60°' },
+  'fit.action.undo': { es: 'Deshacer', en: 'Undo' },
+  'fit.action.redo': { es: 'Rehacer', en: 'Redo' },
 };

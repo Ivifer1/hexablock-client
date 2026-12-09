@@ -25,6 +25,11 @@ export type {
 export { HomePresenter } from './HomePresenter';
 export { DefaultHomeProgressProvider, type HomeProgressMapper } from './DefaultHomeProgressProvider';
 export {
+  HexaFitGameController,
+  type FitLevelCompletedSummary,
+  type HexaFitGameControllerConfig,
+} from './HexaFitGameController';
+export {
   HexaLinesGameController,
   type HexaLinesGameControllerConfig,
   type MatchCompletedSummary,
