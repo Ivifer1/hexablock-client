@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      architectures:
+        description: 'Comma-separated Android ABIs to compile (arm64-v8a covers modern 64-bit devices)'
+        required: false
+        default: 'arm64-v8a'
+        type: string
 
 permissions:
   contents: write
@@ -69,6 +74,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.ver.outputs.should_build == 'true'
       - uses: android-actions/setup-android@v3
         if: steps.ver.outputs.should_build == 'true'
         with:
@@ -81,7 +88,9 @@ jobs:
       - name: Assemble release APK
         if: steps.ver.outputs.should_build == 'true'
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        env:
+          ARCHS: ${{ inputs.architectures || 'arm64-v8a' }}
+        run: ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures="$ARCHS"
       - name: Sign and verify release APK
         if: steps.ver.outputs.should_build == 'true'
         env:
