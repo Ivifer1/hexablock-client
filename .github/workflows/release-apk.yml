@@ -1,44 +1,61 @@
 name: Release APK
 
+# On every push to main: read the version from package.json. If tag v<version>
+# does not exist yet, build the APK and create the GitHub Release with it.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
-    name: Build and attach Android APK
+  release:
+    name: Tag, build APK and publish release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version and check tag
+        id: ver
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip (release already exists)
+        if: steps.ver.outputs.exists == 'true'
+        run: echo "Release ${{ steps.ver.outputs.tag }} already exists, nothing to do."
       - uses: actions/setup-node@v4
+        if: steps.ver.outputs.exists == 'false'
         with:
           node-version: 24
           cache: npm
       - uses: actions/setup-java@v4
+        if: steps.ver.outputs.exists == 'false'
         with:
           distribution: temurin
           java-version: 17
       - uses: android-actions/setup-android@v3
-      - run: npm ci
+        if: steps.ver.outputs.exists == 'false'
+      - if: steps.ver.outputs.exists == 'false'
+        run: npm ci
       - name: Generate native Android project
+        if: steps.ver.outputs.exists == 'false'
         run: npx expo prebuild --platform android --no-install
       - name: Assemble release APK
+        if: steps.ver.outputs.exists == 'false'
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
-      - name: Name APK
-        run: |
-          TAG="${{ github.event.release.tag_name || github.ref_name }}"
-          cp android/app/build/outputs/apk/release/app-release.apk "HexaBlock-${TAG}.apk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hexablock-apk
-          path: HexaBlock-*.apk
-      - name: Attach APK to GitHub Release
-        if: github.event_name == 'release'
+      - name: Create GitHub Release with APK
+        if: steps.ver.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" HexaBlock-*.apk --clobber
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          cp android/app/build/outputs/apk/release/app-release.apk "HexaBlock-${TAG}.apk"
+          gh release create "$TAG" "HexaBlock-${TAG}.apk" \
+            --target "${{ github.sha }}" --title "$TAG" --generate-notes
