@@ -55,6 +55,7 @@ import {
   PersistentAudioSettingsPreference,
   PersistentHomeSelectionPreference,
   PersistentLocalePreference,
+  PersistentMatchHistoryStore,
   PersistentThemePreference,
 } from '../adapters/persistence';
 import {
@@ -421,7 +422,7 @@ export class CompositionRoot {
   private readonly levelSelectionState: LevelSelectionStateHolder;
   private readonly sessionBestScores = new Map<GameId, number>();
   private readonly sessionCompletedLevels = new Map<GameId, number>();
-  private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
+  private readonly matchHistoryStore: PersistentMatchHistoryStore;
   private readonly progressRepository: IProgressRepository;
   private readonly keyValueStorage: IKeyValueStoragePort;
   private readonly persistentAudioPreference?: PersistentAudioSettingsPreference;
@@ -495,6 +496,7 @@ export class CompositionRoot {
     this.keyValueStorage =
       options.keyValueStorage ??
       (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
+    this.matchHistoryStore = new PersistentMatchHistoryStore(this.keyValueStorage);
     this.persistentHomeSelectionPreference = new PersistentHomeSelectionPreference(
       this.keyValueStorage,
     );
@@ -502,10 +504,10 @@ export class CompositionRoot {
     this.progressProvider =
       options.progressProvider ??
       new DefaultHomeProgressProvider({
-        bestScore: (descriptor) => ({
-          kind: 'BEST_SCORE',
-          bestScore: this.sessionBestScores.get(descriptor.id) ?? 0,
-        }),
+        best: (descriptor) => {
+          const best = this.sessionBestScores.get(descriptor.id) ?? 0;
+          return best > 0 ? { kind: 'BEST', value: best } : { kind: 'NONE' };
+        },
         levels: (descriptor) => ({
           kind: 'LEVELS',
           completed: this.sessionCompletedLevels.get(descriptor.id) ?? 0,
@@ -864,8 +866,7 @@ export class CompositionRoot {
         }
       },
       onMatchCompleted: (summary) => {
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        this.matchHistoryStore.record(summary);
       },
     });
     this.gamePlayController = linesController;
@@ -903,8 +904,7 @@ export class CompositionRoot {
         }
       },
       onMatchCompleted: (summary) => {
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        this.matchHistoryStore.record(summary);
       },
     });
     const localSortLevelSource = new LocalSortLevelSource();
@@ -937,21 +937,14 @@ export class CompositionRoot {
         if (summary.levelNumber > prevCompleted) {
           this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
         }
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(
-          summary.gameId,
-          [
-            {
-              gameId: summary.gameId,
-              score: summary.score,
-              moves: summary.moves,
-              linesCleared: summary.goalsCompleted,
-              maxStreak: 0,
-              finishedAtIso: summary.finishedAtIso,
-            },
-            ...list,
-          ].slice(0, 20),
-        );
+        this.matchHistoryStore.record({
+          gameId: summary.gameId,
+          score: summary.score,
+          moves: summary.moves,
+          linesCleared: summary.goalsCompleted,
+          maxStreak: 0,
+          finishedAtIso: summary.finishedAtIso,
+        });
       },
     });
     this.sortSessionController = sortController;
@@ -986,21 +979,14 @@ export class CompositionRoot {
         if (summary.levelNumber > prevCompleted) {
           this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
         }
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(
-          summary.gameId,
-          [
-            {
-              gameId: summary.gameId,
-              score: summary.score,
-              moves: summary.moves,
-              linesCleared: summary.stars,
-              maxStreak: 0,
-              finishedAtIso: summary.finishedAtIso,
-            },
-            ...list,
-          ].slice(0, 20),
-        );
+        this.matchHistoryStore.record({
+          gameId: summary.gameId,
+          score: summary.score,
+          moves: summary.moves,
+          linesCleared: summary.stars,
+          maxStreak: 0,
+          finishedAtIso: summary.finishedAtIso,
+        });
       },
     });
     this.fitSessionController = fitController;
@@ -1029,6 +1015,7 @@ export class CompositionRoot {
       this.persistentLocalePreference?.hydrate(),
       this.persistentThemePreference?.hydrate(),
       this.persistentHomeSelectionPreference?.hydrate(),
+      this.matchHistoryStore.hydrate(),
     ]);
 
     if (audio) {
@@ -1042,6 +1029,7 @@ export class CompositionRoot {
       this.themeController.setMode(themeMode);
     }
 
+    await this.matchHistoryStore.hydrate();
     const modes = this.modeRegistry.findAll();
     await Promise.all(
       modes.map(async (mode) => {
@@ -1119,28 +1107,35 @@ export class CompositionRoot {
         isPointsAvailable,
       });
     }
+    if (next === 'ONLINE' && state === 'NORMAL') {
+      void this.hydrateHomeProgress(isPointsAvailable);
+    }
   }
 
   private async hydrateHomeProgress(isPointsAvailable: boolean): Promise<void> {
     if (!this.progressRepository || !this.sessionReader.getSnapshot().isAuthenticated) {
       return;
     }
-    const levelModes = this.modeRegistry
-      .findAll()
-      .filter((mode) => mode.entryKind === 'LEVELS');
+    await this.matchHistoryStore.hydrate();
+    const modes = this.modeRegistry.findAll();
     let changed = false;
     await Promise.all(
-      levelModes.map(async (mode) => {
+      modes.map(async (mode) => {
         try {
           const remote = await this.progressRepository?.findByVariant(mode.id);
           if (!remote) return;
-          const prev = this.sessionCompletedLevels.get(mode.id) ?? 0;
-          if (remote.completedCount !== prev) {
+          const prevBest = this.sessionBestScores.get(mode.id) ?? 0;
+          if (remote.bestScore > prevBest) {
+            this.sessionBestScores.set(mode.id, remote.bestScore);
+            changed = true;
+          }
+          const prevCompleted = this.sessionCompletedLevels.get(mode.id) ?? 0;
+          if (remote.completedCount !== prevCompleted) {
             this.sessionCompletedLevels.set(mode.id, remote.completedCount);
             changed = true;
           }
         } catch {
-          // Keep current local count when offline.
+          // Keep current local progress when offline.
         }
       }),
     );
@@ -1397,6 +1392,7 @@ export class CompositionRoot {
       readonly history: readonly MatchCompletedSummary[];
     }[]
   > {
+    await this.matchHistoryStore.hydrate();
     const modes = this.modeRegistry.findAll();
     const results = await Promise.all(
       modes.map(async (mode) => {
@@ -1413,7 +1409,7 @@ export class CompositionRoot {
             // Keep local session best score on network error.
           }
         }
-        const sessionHistory = this.matchHistoryByGameId.get(mode.id) ?? [];
+        const sessionHistory = this.matchHistoryStore.getByGame(mode.id);
         const history: readonly MatchCompletedSummary[] =
           sessionHistory.length > 0
             ? sessionHistory

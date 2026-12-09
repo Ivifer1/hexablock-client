@@ -308,6 +308,56 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     );
   });
 
+  it('should_display_hydrated_best_score_for_lines_and_merge_on_home', async () => {
+    // Arrange
+    const sessionReader = new InMemoryHomeSessionReader({
+      isAuthenticated: true,
+      displayName: 'Leonardo',
+    });
+    const fetchFn = jest.fn(async (url: string) => {
+      if (url.includes('/api/v1/progress/hexa-lines')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ gameId: 'hexa-lines', bestScore: 1250, levels: {} }),
+        } as unknown as Response;
+      }
+      if (url.includes('/api/v1/progress/hexa-merge')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ gameId: 'hexa-merge', bestScore: 2048, levels: {} }),
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok' }),
+      } as unknown as Response;
+    });
+    const root = new CompositionRoot(
+      DEFAULT_HOME_MODE_REGISTRATIONS,
+      { navigate: () => undefined },
+      new StaticTextCatalog(HOME_TEXT_CATALOG, 'es'),
+      {
+        sessionReader,
+        apiBaseUrl: 'https://hexablock-backend.onrender.com',
+        fetchFn,
+      },
+    );
+
+    // Act
+    root.initializeHome('NORMAL', true);
+
+    // Assert
+    await waitFor(() => {
+      const linesMode = root.homeOutput.current?.modes.find((m) => m.id === 'lines');
+      const mergeMode = root.homeOutput.current?.modes.find((m) => m.id === 'merge');
+      expect(linesMode?.progress).toEqual({ kind: 'BEST', value: 1250 });
+      expect(mergeMode?.progress).toEqual({ kind: 'BEST', value: 2048 });
+    });
+  });
+
   it('should_open_ranking_when_session_indicator_is_tapped_with_session', async () => {
     // Arrange
     const { getByLabelText, getByTestId, getByText, navigated } = await renderHome({
