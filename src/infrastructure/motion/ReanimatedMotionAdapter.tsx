@@ -951,7 +951,7 @@ export function OrbitalCarousel({
     enabled: count > 1,
     activeOffsetX: [-PAN_ACTIVATION_OFFSET_PX, PAN_ACTIVATION_OFFSET_PX],
     runOnJS: true,
-    onBegin: () => {
+    onActivate: () => {
       isDraggingRef.current = true;
       dragStartPos.set(wheelPos.value);
     },
@@ -974,6 +974,9 @@ export function OrbitalCarousel({
       const target = Math.round(wheelPos.value + velocitySteps);
       wheelPos.set(reduceMotion ? target : withSpring(target, ORBITAL_WHEEL_SPRING));
       reportIndex(target, false);
+    },
+    onFinalize: () => {
+      isDraggingRef.current = false;
     },
   });
 

@@ -338,6 +338,7 @@ export function HexShowcaseFrame({
               hitSlop={isCenter ? undefined : 10}
               style={({ pressed }) => [
                 styles.previewPressable,
+                isCenter && { width: Math.round(showcaseSize * 0.82) },
                 isCenter && pressed && Boolean(onPressPreview) && styles.previewPressed,
               ]}
             >
