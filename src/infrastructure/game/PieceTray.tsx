@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 import type { TrayPieceViewDTO } from '../../application/dtos';
@@ -347,41 +347,95 @@ function DraggableTraySlot({
   );
 }
 
-export function PieceTray({
-  tray,
-  trayCellColors,
-  accentColor,
-  isDark,
-  theme = LIGHT_THEME,
-  draggingIndex,
-  onSelectPiece,
-  onRotatePiece,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-}: PieceTrayProps) {
-  return (
-    <View style={styles.row} accessibilityLabel="piece-tray">
-      {tray.map((piece, idx) => (
-        <TraySlotHost
-          key={`tray-slot-${idx}`}
-          piece={piece}
-          cellColors={trayCellColors?.[idx]}
-          slotIndex={idx}
-          accentColor={accentColor}
-          isDark={isDark}
-          theme={theme}
-          isDragging={draggingIndex === idx}
-          onSelectPiece={onSelectPiece}
-          onRotatePiece={onRotatePiece}
-          onDragStart={onDragStart}
-          onDragMove={onDragMove}
-          onDragEnd={onDragEnd}
-        />
-      ))}
-    </View>
-  );
+function areTrayPiecesEqual(
+  a: readonly (TrayPieceViewDTO | null)[],
+  b: readonly (TrayPieceViewDTO | null)[],
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (left === right) continue;
+    if (!left || !right) return false;
+    if (
+      left.id !== right.id ||
+      left.color !== right.color ||
+      left.isSelected !== right.isSelected ||
+      left.cells.length !== right.cells.length
+    ) {
+      return false;
+    }
+    for (let j = 0; j < left.cells.length; j += 1) {
+      if (left.cells[j].q !== right.cells[j].q || left.cells[j].r !== right.cells[j].r) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
+
+function areTrayCellColorsEqual(
+  a?: readonly (readonly string[] | undefined)[],
+  b?: readonly (readonly string[] | undefined)[],
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+export const PieceTray = memo(
+  function PieceTray({
+    tray,
+    trayCellColors,
+    accentColor,
+    isDark,
+    theme = LIGHT_THEME,
+    draggingIndex,
+    onSelectPiece,
+    onRotatePiece,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+  }: PieceTrayProps) {
+    return (
+      <View style={styles.row} accessibilityLabel="piece-tray">
+        {tray.map((piece, idx) => (
+          <TraySlotHost
+            key={`tray-slot-${idx}`}
+            piece={piece}
+            cellColors={trayCellColors?.[idx]}
+            slotIndex={idx}
+            accentColor={accentColor}
+            isDark={isDark}
+            theme={theme}
+            isDragging={draggingIndex === idx}
+            onSelectPiece={onSelectPiece}
+            onRotatePiece={onRotatePiece}
+            onDragStart={onDragStart}
+            onDragMove={onDragMove}
+            onDragEnd={onDragEnd}
+          />
+        ))}
+      </View>
+    );
+  },
+  (prev, next) =>
+    prev.draggingIndex === next.draggingIndex &&
+    prev.accentColor === next.accentColor &&
+    prev.isDark === next.isDark &&
+    prev.theme === next.theme &&
+    prev.onSelectPiece === next.onSelectPiece &&
+    prev.onRotatePiece === next.onRotatePiece &&
+    prev.onDragStart === next.onDragStart &&
+    prev.onDragMove === next.onDragMove &&
+    prev.onDragEnd === next.onDragEnd &&
+    areTrayPiecesEqual(prev.tray, next.tray) &&
+    areTrayCellColorsEqual(prev.trayCellColors, next.trayCellColors),
+);
 
 const styles = StyleSheet.create({
   row: {

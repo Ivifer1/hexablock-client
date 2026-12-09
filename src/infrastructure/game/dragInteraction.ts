@@ -30,6 +30,16 @@ export interface MeasurableBoardNode {
     readonly width: number;
     readonly height: number;
   };
+  readonly measure?: (
+    cb: (
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      pageX: number,
+      pageY: number,
+    ) => void,
+  ) => void;
   readonly measureInWindow?: (
     cb: (x: number, y: number, width: number, height: number) => void,
   ) => void;
@@ -38,7 +48,8 @@ export interface MeasurableBoardNode {
 /**
  * Measures a board wrapper node in page coordinates consistently across Web
  * (synchronous `getBoundingClientRect` + scroll offset so first tap never
- * misses) and Native (`measureInWindow`).
+ * misses) and Native (`measure` pageX/pageY so Android status-bar insets match
+ * `evt.nativeEvent.pageY` / `gestureState.moveY` with zero vertical drift).
  */
 export function measureBoardNode(
   node: MeasurableBoardNode | null,
@@ -57,6 +68,14 @@ export function measureBoardNode(
         height: rect.height,
       });
     }
+    return;
+  }
+  if (typeof node.measure === 'function') {
+    node.measure((_x, _y, width, height, pageX, pageY) => {
+      if (width > 0 && height > 0) {
+        onBounds({ x: pageX, y: pageY, width, height });
+      }
+    });
     return;
   }
   node.measureInWindow?.((x, y, width, height) => {
@@ -82,42 +101,47 @@ function createStableBoardTouchPreview(initial: BoardTouchPreviewOptions) {
   let options = initial;
   let lastX = 0;
   let lastY = 0;
+  let lastPreviewKey: string | null = null;
+
+  const updatePreview = (x: number, y: number) => {
+    const coord = options.resolveCoord(x, y);
+    const nextKey = coord ? `${coord.q},${coord.r}` : null;
+    if (nextKey === lastPreviewKey) {
+      return;
+    }
+    lastPreviewKey = nextKey;
+    if (coord) {
+      options.onPreview(coord.q, coord.r);
+    } else {
+      options.onClearPreview();
+    }
+  };
 
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: () => options.enabled,
     onStartShouldSetPanResponderCapture: () => options.enabled,
     onMoveShouldSetPanResponder: () => options.enabled,
     onMoveShouldSetPanResponderCapture: () => options.enabled,
+    onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: (evt: GestureResponderEvent) => {
       options.onMeasureBoard();
+      lastPreviewKey = null;
       lastX = evt.nativeEvent.pageX;
       lastY = evt.nativeEvent.pageY;
-      const liftedY = lastY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const coord = options.resolveCoord(lastX, liftedY);
-      if (coord) {
-        options.onPreview(coord.q, coord.r);
-      } else {
-        options.onClearPreview();
-      }
+      updatePreview(lastX, lastY);
     },
     onPanResponderMove: (evt: GestureResponderEvent, gestureState) => {
       const x = gestureState.moveX || evt.nativeEvent.pageX || lastX;
       const y = gestureState.moveY || evt.nativeEvent.pageY || lastY;
       lastX = x;
       lastY = y;
-      const liftedY = y - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const coord = options.resolveCoord(x, liftedY);
-      if (coord) {
-        options.onPreview(coord.q, coord.r);
-      } else {
-        options.onClearPreview();
-      }
+      updatePreview(x, y);
     },
     onPanResponderRelease: (evt: GestureResponderEvent, gestureState) => {
       const x = gestureState.moveX || evt.nativeEvent.pageX || lastX;
       const y = gestureState.moveY || evt.nativeEvent.pageY || lastY;
-      const liftedY = y - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const coord = options.resolveCoord(x, liftedY);
+      lastPreviewKey = null;
+      const coord = options.resolveCoord(x, y);
       if (coord) {
         options.onCommit(coord.q, coord.r);
       } else {
@@ -125,6 +149,7 @@ function createStableBoardTouchPreview(initial: BoardTouchPreviewOptions) {
       }
     },
     onPanResponderTerminate: () => {
+      lastPreviewKey = null;
       options.onClearPreview();
     },
   });

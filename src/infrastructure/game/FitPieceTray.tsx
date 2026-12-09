@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   PanResponder,
   Pressable,
@@ -34,6 +34,7 @@ const TRAY_SLOT_HEIGHT = 104;
 const TRAY_SLOT_WIDTH = 96;
 const TRAY_DEAL_STAGGER_MS = 40;
 const DRAG_ACTIVATION_DISTANCE = 8;
+const UPWARD_DRAG_ACTIVATION_DISTANCE = 5;
 const ROTATE_HIT_SLOP = { top: 14, right: 14, bottom: 16, left: 16 } as const;
 
 export function MiniFitPieceSvg({
@@ -87,8 +88,9 @@ export function MiniFitPieceSvg({
   );
 }
 
-interface FitDragCallbacks {
+export interface FitDragCallbacks {
   readonly piece: FitPieceViewDTO;
+  readonly canScrollTray: boolean;
   readonly onSelect: (pieceId: string) => void;
   readonly onRotate: (pieceId: string) => void;
   readonly onDragStart: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
@@ -96,12 +98,20 @@ interface FitDragCallbacks {
   readonly onDragEnd: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
 }
 
-function createStableFitDragController(initial: FitDragCallbacks) {
+export function createStableFitDragController(initial: FitDragCallbacks) {
   let callbacks = initial;
   let hasDragged = false;
   let wasSelectedOnGrant = false;
   let lastX = 0;
   let lastY = 0;
+
+  const isDragGesture = (dx: number, dy: number): boolean => {
+    const distance = Math.hypot(dx, dy);
+    if (dy <= -UPWARD_DRAG_ACTIVATION_DISTANCE && Math.abs(dy) >= Math.abs(dx) * 0.75) {
+      return true;
+    }
+    return distance >= DRAG_ACTIVATION_DISTANCE;
+  };
 
   const finishDrag = (fallbackX: number, fallbackY: number) => {
     if (!hasDragged) return;
@@ -114,8 +124,17 @@ function createStableFitDragController(initial: FitDragCallbacks) {
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_evt, gestureState) =>
-      Math.hypot(gestureState.dx, gestureState.dy) >= DRAG_ACTIVATION_DISTANCE,
-    onPanResponderTerminationRequest: () => !hasDragged,
+      isDragGesture(gestureState.dx, gestureState.dy),
+    onPanResponderTerminationRequest: (_evt, gestureState) => {
+      if (hasDragged || !callbacks.canScrollTray) {
+        return false;
+      }
+      // Allow horizontal tray scrolling only when the user clearly swipes sideways
+      return (
+        Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.35 &&
+        gestureState.dy > -UPWARD_DRAG_ACTIVATION_DISTANCE
+      );
+    },
     onPanResponderGrant: (evt) => {
       hasDragged = false;
       wasSelectedOnGrant = callbacks.piece.isSelected;
@@ -126,13 +145,13 @@ function createStableFitDragController(initial: FitDragCallbacks) {
       }
     },
     onPanResponderMove: (evt, gestureState) => {
-      const x = gestureState.moveX || evt.nativeEvent.pageX;
-      const y = gestureState.moveY || evt.nativeEvent.pageY;
+      const x = gestureState.moveX || evt.nativeEvent.pageX || lastX;
+      const y = gestureState.moveY || evt.nativeEvent.pageY || lastY;
       lastX = x;
       lastY = y;
 
       if (!hasDragged) {
-        if (Math.hypot(gestureState.dx, gestureState.dy) < DRAG_ACTIVATION_DISTANCE) {
+        if (!isDragGesture(gestureState.dx, gestureState.dy)) {
           return;
         }
         hasDragged = true;
@@ -175,6 +194,7 @@ function createStableFitDragController(initial: FitDragCallbacks) {
 interface FitPieceCardProps {
   readonly piece: FitPieceViewDTO;
   readonly index: number;
+  readonly canScrollTray: boolean;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly accentColor: string;
@@ -189,6 +209,7 @@ interface FitPieceCardProps {
 function FitPieceCard({
   piece,
   index,
+  canScrollTray,
   theme,
   isDark,
   accentColor,
@@ -205,6 +226,7 @@ function FitPieceCard({
   const [dragController] = useState(() =>
     createStableFitDragController({
       piece,
+      canScrollTray,
       onSelect,
       onRotate,
       onDragStart,
@@ -216,13 +238,23 @@ function FitPieceCard({
   useEffect(() => {
     dragController.setCallbacks({
       piece,
+      canScrollTray,
       onSelect,
       onRotate,
       onDragStart,
       onDragMove,
       onDragEnd,
     });
-  }, [dragController, piece, onSelect, onRotate, onDragStart, onDragMove, onDragEnd]);
+  }, [
+    dragController,
+    piece,
+    canScrollTray,
+    onSelect,
+    onRotate,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+  ]);
 
   const slotBorderWidth = piece.isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin;
 
@@ -306,78 +338,123 @@ interface FitPieceTrayProps {
   readonly onDragEnd: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
 }
 
-export function FitPieceTray({
-  pieces,
-  draggingPieceId = null,
-  canUndo,
-  canRedo,
-  undoLabel,
-  redoLabel,
-  theme,
-  isDark,
-  accentColor,
-  onSelectPiece,
-  onRotatePiece,
-  onUndo,
-  onRedo,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-}: FitPieceTrayProps) {
-  return (
-    <View style={styles.wrapper} testID="fit-piece-tray">
-      <GameActionBar
-        theme={theme}
-        isDark={isDark}
-        accentColor={accentColor}
-        actions={[
-          {
-            key: 'undo',
-            testID: 'fit-undo-button',
-            label: undoLabel,
-            disabled: !canUndo,
-            soundEffect: 'none',
-            leftIcon: ({ color, size }) => <UndoActionIcon color={color} size={size} />,
-            onPress: onUndo,
-          },
-          {
-            key: 'redo',
-            testID: 'fit-redo-button',
-            label: redoLabel,
-            disabled: !canRedo,
-            soundEffect: 'none',
-            leftIcon: ({ color, size }) => <RedoActionIcon color={color} size={size} />,
-            onPress: onRedo,
-          },
-        ]}
-      />
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.piecesRow}
-        style={styles.scrollView}
-      >
-        {pieces.map((piece, idx) => (
-          <FitPieceCard
-            key={piece.id}
-            piece={piece}
-            index={idx}
-            theme={theme}
-            isDark={isDark}
-            accentColor={accentColor}
-            isDragging={draggingPieceId === piece.id}
-            onSelect={onSelectPiece}
-            onRotate={onRotatePiece}
-            onDragStart={onDragStart}
-            onDragMove={onDragMove}
-            onDragEnd={onDragEnd}
-          />
-        ))}
-      </ScrollView>
-    </View>
-  );
+function areFitPiecesEqual(
+  a: readonly FitPieceViewDTO[],
+  b: readonly FitPieceViewDTO[],
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      left.id !== right.id ||
+      left.color !== right.color ||
+      left.rotationSteps !== right.rotationSteps ||
+      left.isSelected !== right.isSelected ||
+      left.cells.length !== right.cells.length
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
+
+export const FitPieceTray = memo(
+  function FitPieceTray({
+    pieces,
+    draggingPieceId = null,
+    canUndo,
+    canRedo,
+    undoLabel,
+    redoLabel,
+    theme,
+    isDark,
+    accentColor,
+    onSelectPiece,
+    onRotatePiece,
+    onUndo,
+    onRedo,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+  }: FitPieceTrayProps) {
+    const canScrollTray = pieces.length > 3;
+
+    return (
+      <View style={styles.wrapper} testID="fit-piece-tray">
+        <GameActionBar
+          theme={theme}
+          isDark={isDark}
+          accentColor={accentColor}
+          actions={[
+            {
+              key: 'undo',
+              testID: 'fit-undo-button',
+              label: undoLabel,
+              disabled: !canUndo,
+              soundEffect: 'none',
+              leftIcon: ({ color, size }) => <UndoActionIcon color={color} size={size} />,
+              onPress: onUndo,
+            },
+            {
+              key: 'redo',
+              testID: 'fit-redo-button',
+              label: redoLabel,
+              disabled: !canRedo,
+              soundEffect: 'none',
+              leftIcon: ({ color, size }) => <RedoActionIcon color={color} size={size} />,
+              onPress: onRedo,
+            },
+          ]}
+        />
+
+        <ScrollView
+          horizontal
+          scrollEnabled={draggingPieceId === null && canScrollTray}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.piecesRow}
+          style={styles.scrollView}
+        >
+          {pieces.map((piece, idx) => (
+            <FitPieceCard
+              key={piece.id}
+              piece={piece}
+              index={idx}
+              canScrollTray={canScrollTray}
+              theme={theme}
+              isDark={isDark}
+              accentColor={accentColor}
+              isDragging={draggingPieceId === piece.id}
+              onSelect={onSelectPiece}
+              onRotate={onRotatePiece}
+              onDragStart={onDragStart}
+              onDragMove={onDragMove}
+              onDragEnd={onDragEnd}
+            />
+          ))}
+        </ScrollView>
+      </View>
+    );
+  },
+  (prev, next) =>
+    prev.draggingPieceId === next.draggingPieceId &&
+    prev.canUndo === next.canUndo &&
+    prev.canRedo === next.canRedo &&
+    prev.undoLabel === next.undoLabel &&
+    prev.redoLabel === next.redoLabel &&
+    prev.theme === next.theme &&
+    prev.isDark === next.isDark &&
+    prev.accentColor === next.accentColor &&
+    prev.onSelectPiece === next.onSelectPiece &&
+    prev.onRotatePiece === next.onRotatePiece &&
+    prev.onUndo === next.onUndo &&
+    prev.onRedo === next.onRedo &&
+    prev.onDragStart === next.onDragStart &&
+    prev.onDragMove === next.onDragMove &&
+    prev.onDragEnd === next.onDragEnd &&
+    areFitPiecesEqual(prev.pieces, next.pieces),
+);
 
 const styles = StyleSheet.create({
   wrapper: {

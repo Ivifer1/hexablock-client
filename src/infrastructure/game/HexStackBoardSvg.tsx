@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 import type {
@@ -11,13 +11,15 @@ import {
   AnimatedArcFlight,
   AnimatedClearPop,
   AnimatedDropIn,
-  AnimatedFade,
   useReducedMotion,
 } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
+  LiveBoardPreviewOverlay,
+  type BoardPreviewController,
+} from './BoardPreviewGlideOverlay';
+import {
   HexEmptyCellSvg,
-  HexPreviewTileSvg,
   HexTileStackSvg,
   axialToPixel,
   pixelToAxial,
@@ -56,6 +58,7 @@ interface HexStackBoardSvgProps {
   readonly moveCount: number;
   readonly isDark: boolean;
   readonly theme?: Theme;
+  readonly previewController?: BoardPreviewController;
   readonly onCellPress: (q: number, r: number) => void;
 }
 
@@ -267,6 +270,84 @@ function PlacementDropOverlay({
   );
 }
 
+interface SortBaseBoardSvgProps {
+  readonly sortedCells: readonly SortCellViewDTO[];
+  readonly backStacks: readonly SortCellViewDTO[];
+  readonly baseSignature: string;
+  readonly centerX: number;
+  readonly centerY: number;
+  readonly flashActive: boolean;
+  readonly isDark: boolean;
+  readonly theme: Theme;
+  readonly onCellPress: (q: number, r: number) => void;
+}
+
+const SortBaseBoardSvg = memo(
+  function SortBaseBoardSvg({
+    sortedCells,
+    backStacks,
+    centerX,
+    centerY,
+    flashActive,
+    isDark,
+    theme,
+    onCellPress,
+  }: SortBaseBoardSvgProps) {
+    return (
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${SORT_BOARD_VIEW_SIZE} ${SORT_BOARD_VIEW_SIZE}`}
+        style={styles.svg}
+      >
+        {/* Layer 1: Base empty hexagonal cells using shared HexEmptyCellSvg */}
+        {sortedCells.map((cell) => {
+          const { x, y } = sortAxialToPixel(cell.q, cell.r);
+          return (
+            <HexEmptyCellSvg
+              key={`base-${cell.key}`}
+              cx={centerX + x}
+              cy={centerY + y}
+              radius={DRAW_RADIUS}
+              theme={theme}
+              isDark={isDark}
+              onPress={() => onCellPress(cell.q, cell.r)}
+            />
+          );
+        })}
+
+        {/* Layer 2: Stacks behind or level with any active placement */}
+        {backStacks.map((cell) => {
+          const { x, y } = sortAxialToPixel(cell.q, cell.r);
+          const isFlashing = flashActive && cell.justCleared;
+          return (
+            <HexTileStackSvg
+              key={`stack-${cell.key}`}
+              cx={centerX + x}
+              baseCy={centerY + y}
+              radius={DRAW_RADIUS}
+              tiles={cell.tiles}
+              layerStepY={STACK_LAYER_STEP_Y}
+              maxVisibleLayers={MAX_VISIBLE_LAYERS}
+              badgeText={String(countTopRun(cell.tiles))}
+              theme={theme}
+              isDark={isDark}
+              isFlashing={isFlashing}
+              onPress={() => onCellPress(cell.q, cell.r)}
+            />
+          );
+        })}
+      </Svg>
+    );
+  },
+  (prev, next) =>
+    prev.baseSignature === next.baseSignature &&
+    prev.flashActive === next.flashActive &&
+    prev.isDark === next.isDark &&
+    prev.theme === next.theme &&
+    prev.onCellPress === next.onCellPress,
+);
+
 export function HexStackBoardSvg({
   cells,
   activePlacement = null,
@@ -275,6 +356,7 @@ export function HexStackBoardSvg({
   moveCount,
   isDark,
   theme = LIGHT_THEME,
+  previewController,
   onCellPress,
 }: HexStackBoardSvgProps) {
   const reduceMotion = useReducedMotion();
@@ -345,9 +427,25 @@ export function HexStackBoardSvg({
     () => sortedCells.filter((c) => c.previewState !== 'NONE'),
     [sortedCells],
   );
-  const previewSignature = useMemo(
-    () => previewCells.map((c) => `${c.key}:${c.previewState}`).join('|'),
-    [previewCells],
+  const previewGlideCells = useMemo(
+    () =>
+      previewCells.map((cell) => {
+        const { x, y } = sortAxialToPixel(cell.q, cell.r);
+        return {
+          x: centerX + x,
+          y: centerY + y,
+          isValid: cell.previewState === 'VALID',
+        };
+      }),
+    [previewCells, centerX, centerY],
+  );
+  const previewScale = containerSize / SORT_BOARD_VIEW_SIZE;
+  const baseSignature = useMemo(
+    () =>
+      `${placementY ?? 'none'}|${sortedCells
+        .map((c) => `${c.key}:${c.tiles.join(',')}:${c.justCleared ? 1 : 0}`)
+        .join('|')}`,
+    [sortedCells, placementY],
   );
 
   return (
@@ -361,86 +459,27 @@ export function HexStackBoardSvg({
         }
       }}
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${SORT_BOARD_VIEW_SIZE} ${SORT_BOARD_VIEW_SIZE}`}
-        style={styles.svg}
-      >
-        {/* Layer 1: Base empty hexagonal cells using shared HexEmptyCellSvg */}
-        {sortedCells.map((cell) => {
-          const { x, y } = sortAxialToPixel(cell.q, cell.r);
-          return (
-            <HexEmptyCellSvg
-              key={`base-${cell.key}`}
-              cx={centerX + x}
-              cy={centerY + y}
-              radius={DRAW_RADIUS}
-              theme={theme}
-              isDark={isDark}
-              onPress={() => onCellPress(cell.q, cell.r)}
-            />
-          );
-        })}
+      <SortBaseBoardSvg
+        sortedCells={sortedCells}
+        backStacks={backStacks}
+        baseSignature={baseSignature}
+        centerX={centerX}
+        centerY={centerY}
+        flashActive={flashActive}
+        isDark={isDark}
+        theme={theme}
+        onCellPress={onCellPress}
+      />
 
-        {/* Layer 2: Stacks behind or level with any active placement */}
-        {backStacks.map((cell) => {
-          const { x, y } = sortAxialToPixel(cell.q, cell.r);
-          const isFlashing = flashActive && cell.justCleared;
-          return (
-            <HexTileStackSvg
-              key={`stack-${cell.key}`}
-              cx={centerX + x}
-              baseCy={centerY + y}
-              radius={DRAW_RADIUS}
-              tiles={cell.tiles}
-              layerStepY={STACK_LAYER_STEP_Y}
-              maxVisibleLayers={MAX_VISIBLE_LAYERS}
-              badgeText={String(countTopRun(cell.tiles))}
-              theme={theme}
-              isDark={isDark}
-              isFlashing={isFlashing}
-              onPress={() => onCellPress(cell.q, cell.r)}
-            />
-          );
-        })}
-      </Svg>
-
-      {/* Layer 3: Hover/drag placement preview using shared HexPreviewTileSvg */}
-      {previewCells.length > 0 ? (
-        <View pointerEvents="none" style={styles.overlayLayer}>
-          <AnimatedFade
-            key={`preview-${previewSignature}`}
-            triggerKey={`preview-${previewSignature}`}
-            animateOnMount
-            fromOpacity={0.35}
-            fromScale={0.97}
-            durationMs={reduceMotion ? 0 : 110}
-            style={styles.overlayLayer}
-          >
-            <Svg
-              width="100%"
-              height="100%"
-              viewBox={`0 0 ${SORT_BOARD_VIEW_SIZE} ${SORT_BOARD_VIEW_SIZE}`}
-              style={styles.svg}
-            >
-              {previewCells.map((cell) => {
-                const { x, y } = sortAxialToPixel(cell.q, cell.r);
-                return (
-                  <HexPreviewTileSvg
-                    key={`preview-${cell.key}`}
-                    cx={centerX + x}
-                    cy={centerY + y}
-                    radius={DRAW_RADIUS}
-                    isValid={cell.previewState === 'VALID'}
-                    theme={theme}
-                  />
-                );
-              })}
-            </Svg>
-          </AnimatedFade>
-        </View>
-      ) : null}
+      {/* Layer 3: Hover/drag placement preview gliding smoothly between hexes */}
+      <LiveBoardPreviewOverlay
+        controller={previewController}
+        fallbackCells={previewGlideCells}
+        drawRadius={DRAW_RADIUS}
+        scale={previewScale}
+        theme={theme}
+        reduceMotion={reduceMotion}
+      />
 
       {/* Layer 4: Smooth drop-in placement animation (sandwiched behind frontStacks) */}
       {activePlacement ? (

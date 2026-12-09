@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { G, Text as SvgText } from 'react-native-svg';
 import type { RoguelikeCellDTO } from '../../application/dtos';
 import { resolveEmptyHexStyle } from '../board/HexCellStyle';
+import {
+  LiveBoardPreviewOverlay,
+  type BoardPreviewController,
+} from '../game/BoardPreviewGlideOverlay';
 import {
   axialToPixel,
   CELL_COLOR_PALETTE,
@@ -29,7 +33,8 @@ const getRelicCellVisualSig = (cell: RoguelikeCellDTO): string =>
 
 interface RelicBoardViewProps {
   readonly cells: readonly RoguelikeCellDTO[];
-  readonly hoverKey: string | null;
+  readonly hoverKey?: string | null;
+  readonly previewController?: BoardPreviewController;
   readonly hideBoardTiles: boolean;
   readonly disabledColor: string | null;
   readonly theme: Theme;
@@ -115,50 +120,30 @@ function resolveCellVisuals(
   };
 }
 
-export function RelicBoardView({
-  cells,
-  hoverKey,
-  hideBoardTiles,
-  disabledColor,
-  theme,
-  isDark,
-  onCellPress,
-}: RelicBoardViewProps) {
-  const reduceMotion = useReducedMotion();
-  const [boardSize, setBoardSize] = useState({ width: RELIC_BOARD_VIEW_WIDTH, height: RELIC_BOARD_VIEW_HEIGHT });
-  const {
-    enteringCells,
-    enteringKeys,
-    exitingCells,
-    enterEpoch,
-    exitEpoch,
-  } = useBoardCellTransitions({
+interface RelicBaseBoardSvgProps {
+  readonly cells: readonly RoguelikeCellDTO[];
+  readonly baseSignature: string;
+  readonly enteringKeys: ReadonlySet<string>;
+  readonly hideBoardTiles: boolean;
+  readonly disabledColor: string | null;
+  readonly hexRadius: number;
+  readonly theme: Theme;
+  readonly isDark: boolean;
+  readonly onCellPress: (q: number, r: number) => void;
+}
+
+const RelicBaseBoardSvg = memo(
+  function RelicBaseBoardSvg({
     cells,
-    getKey: getRelicCellKey,
-    isOccupied: isRelicCellOccupied,
-    getVisualSignature: getRelicCellVisualSig,
-    enterDurationMs: TILE_ENTER_DURATION_MS,
-    exitDurationMs: TILE_EXIT_DURATION_MS,
-    reduceMotion,
-  });
-
-  const hexRadius = RELIC_BOARD_HEX_SIZE - 1.8;
-  const scaleX = boardSize.width / RELIC_BOARD_VIEW_WIDTH;
-  const scaleY = boardSize.height / RELIC_BOARD_VIEW_HEIGHT;
-  const popWidth = POP_BOX_SVG_SIZE * scaleX;
-  const popHeight = POP_BOX_SVG_SIZE * scaleY;
-
-  return (
-    <View
-      style={styles.container}
-      accessibilityLabel="hexa-relic-board"
-      onLayout={(evt) => {
-        const { width, height } = evt.nativeEvent.layout;
-        if (width > 0 && height > 0) {
-          setBoardSize({ width, height });
-        }
-      }}
-    >
+    enteringKeys,
+    hideBoardTiles,
+    disabledColor,
+    hexRadius,
+    theme,
+    isDark,
+    onCellPress,
+  }: RelicBaseBoardSvgProps) {
+    return (
       <Svg
         width="100%"
         height="100%"
@@ -171,7 +156,7 @@ export function RelicBoardView({
           const vis = isEntering
             ? null
             : resolveCellVisuals(cell, {
-                hoverKey,
+                hoverKey: null,
                 hideBoardTiles,
                 disabledColor,
                 theme,
@@ -217,6 +202,107 @@ export function RelicBoardView({
           );
         })}
       </Svg>
+    );
+  },
+  (prev, next) =>
+    prev.baseSignature === next.baseSignature &&
+    prev.hideBoardTiles === next.hideBoardTiles &&
+    prev.disabledColor === next.disabledColor &&
+    prev.theme === next.theme &&
+    prev.isDark === next.isDark &&
+    prev.onCellPress === next.onCellPress,
+);
+
+export function RelicBoardView({
+  cells,
+  hoverKey = null,
+  previewController,
+  hideBoardTiles,
+  disabledColor,
+  theme,
+  isDark,
+  onCellPress,
+}: RelicBoardViewProps) {
+  const reduceMotion = useReducedMotion();
+  const [boardSize, setBoardSize] = useState({ width: RELIC_BOARD_VIEW_WIDTH, height: RELIC_BOARD_VIEW_HEIGHT });
+  const {
+    enteringCells,
+    enteringKeys,
+    exitingCells,
+    enterEpoch,
+    exitEpoch,
+  } = useBoardCellTransitions({
+    cells,
+    getKey: getRelicCellKey,
+    isOccupied: isRelicCellOccupied,
+    getVisualSignature: getRelicCellVisualSig,
+    enterDurationMs: TILE_ENTER_DURATION_MS,
+    exitDurationMs: TILE_EXIT_DURATION_MS,
+    reduceMotion,
+  });
+
+  const hexRadius = RELIC_BOARD_HEX_SIZE - 1.8;
+  const scaleX = boardSize.width / RELIC_BOARD_VIEW_WIDTH;
+  const scaleY = boardSize.height / RELIC_BOARD_VIEW_HEIGHT;
+  const popWidth = POP_BOX_SVG_SIZE * scaleX;
+  const popHeight = POP_BOX_SVG_SIZE * scaleY;
+
+  const baseSignature = useMemo(
+    () =>
+      cells
+        .map(
+          (c) =>
+            `${c.key}:${c.color ?? ''}:${c.value ?? ''}:${c.frozen ? 1 : 0}:${c.isInPattern ? 1 : 0}:${enteringKeys.has(c.key) ? 1 : 0}`,
+        )
+        .join('|'),
+    [cells, enteringKeys],
+  );
+
+  const fallbackPreviewCells = useMemo(() => {
+    if (!hoverKey) return [];
+    const match = cells.find((c) => c.key === hoverKey);
+    if (!match) return [];
+    const { x, y } = axialToPixel(match.q, match.r, RELIC_BOARD_HEX_SIZE);
+    return [
+      {
+        x: RELIC_BOARD_VIEW_WIDTH / 2 + x,
+        y: RELIC_BOARD_VIEW_HEIGHT / 2 + y,
+        isValid: match.color === null && !match.frozen,
+      },
+    ];
+  }, [cells, hoverKey]);
+
+  return (
+    <View
+      style={styles.container}
+      accessibilityLabel="hexa-relic-board"
+      onLayout={(evt) => {
+        const { width, height } = evt.nativeEvent.layout;
+        if (width > 0 && height > 0) {
+          setBoardSize({ width, height });
+        }
+      }}
+    >
+      <RelicBaseBoardSvg
+        cells={cells}
+        baseSignature={baseSignature}
+        enteringKeys={enteringKeys}
+        hideBoardTiles={hideBoardTiles}
+        disabledColor={disabledColor}
+        hexRadius={hexRadius}
+        theme={theme}
+        isDark={isDark}
+        onCellPress={onCellPress}
+      />
+
+      <LiveBoardPreviewOverlay
+        controller={previewController}
+        fallbackCells={fallbackPreviewCells}
+        drawRadius={hexRadius}
+        scale={scaleX}
+        theme={theme}
+        reduceMotion={reduceMotion}
+      />
 
       {enteringCells.length > 0 ? (
         <View pointerEvents="none" style={styles.popOverlayRoot}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BackHandler,
   StyleSheet,
@@ -16,29 +16,21 @@ import {
 } from '../application/ports';
 import { useSoundEffects } from './audio';
 import {
-  STANDARD_DRAG_FINGER_OFFSET_Y,
   STANDARD_DRAG_GHOST_HALF_SIZE,
-  STANDARD_DRAG_GHOST_OPACITY,
   STANDARD_DRAG_GHOST_SIZE,
-  measureBoardNode,
   useBoardTouchPreview,
-  type BoardBounds,
-  type MeasurableBoardNode,
 } from './game/dragInteraction';
 import { EndlessFeedbackBanner } from './game/EndlessFeedbackBanner';
 import { GameScreenLayout } from './game/GameScreenLayout';
 import {
   HexStackBoardSvg,
+  SORT_BOARD_HEX_SIZE,
   SORT_BOARD_VIEW_SIZE,
-  sortPixelToAxial,
 } from './game/HexStackBoardSvg';
 import { MiniStackSvg, SortStackTray } from './game/SortStackTray';
+import { useHexDragAndDrop, type BoardGridLayout } from './game/useHexDragAndDrop';
 import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
-import {
-  AnimatedDragGhost,
-  useDragGhostController,
-  useReducedMotion,
-} from './motion';
+import { AnimatedDragGhost } from './motion';
 import {
   LETTER_SPACING,
   SPACING,
@@ -58,6 +50,17 @@ interface HexaSortPlayScreenProps {
   readonly onPause?: () => void;
 }
 
+const SORT_BOARD_LAYOUT: BoardGridLayout = {
+  viewWidth: SORT_BOARD_VIEW_SIZE,
+  viewHeight: SORT_BOARD_VIEW_SIZE,
+  hexSize: SORT_BOARD_HEX_SIZE,
+  offsetX: SORT_BOARD_VIEW_SIZE / 2,
+  offsetY: SORT_BOARD_VIEW_SIZE / 2 + 16,
+  edgeMarginPx: 24,
+};
+
+const SINGLE_STACK_CELLS = [{ q: 0, r: 0 }] as const;
+
 function formatElapsedTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
@@ -76,8 +79,6 @@ export function HexaSortPlayScreen({
 }: HexaSortPlayScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const resolvedAccent = resolveAccentColor(view.accentColor, theme);
-  const boardWrapperRef = useRef<ComponentRef<typeof View>>(null);
-  const boardBoundsRef = useRef<BoardBounds | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [trackedLevel, setTrackedLevel] = useState(view.levelNumber);
@@ -98,14 +99,33 @@ export function HexaSortPlayScreen({
   }, [view.isPaused, view.isWon, view.isLost]);
 
   const sfx = useSoundEffects();
-  const reduceMotion = useReducedMotion();
-  const dragGhost = useDragGhostController();
 
-  const measureBoard = useCallback(() => {
-    measureBoardNode(boardWrapperRef.current as MeasurableBoardNode | null, (bounds) => {
-      boardBoundsRef.current = bounds;
-    });
-  }, []);
+  const cellEmptyMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const cell of view.cells) {
+      map.set(cell.key, cell.tiles.length === 0);
+    }
+    return map;
+  }, [view.cells]);
+
+  const {
+    setBoardNode,
+    dragGhost,
+    previewController,
+    measureBoard,
+    resolveCoord,
+    previewAtCoord,
+    clearPreview,
+    startDrag,
+    moveDrag,
+    endDrag,
+  } = useHexDragAndDrop<null>({
+    layout: SORT_BOARD_LAYOUT,
+    getPieceCells: () => SINGLE_STACK_CELLS,
+    isCellOnBoard: (q, r) => cellEmptyMap.has(`${q},${r}`),
+    isCellAvailable: (q, r) => cellEmptyMap.get(`${q},${r}`) === true,
+    showOverhang: false,
+  });
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -119,86 +139,65 @@ export function HexaSortPlayScreen({
     return () => sub.remove();
   }, [sessionController, onPause]);
 
-  const pageToAxial = useCallback(
-    (pageX: number, targetPageY: number): { q: number; r: number } | null => {
-      const bounds = boardBoundsRef.current;
-      if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
-        return null;
-      }
-      const relX = pageX - bounds.x;
-      const relY = targetPageY - bounds.y;
-      if (relX < -24 || relY < -24 || relX > bounds.width + 24 || relY > bounds.height + 24) {
-        return null;
-      }
-      const svgX = (relX / bounds.width) * SORT_BOARD_VIEW_SIZE - SORT_BOARD_VIEW_SIZE / 2;
-      const svgY =
-        (relY / bounds.height) * SORT_BOARD_VIEW_SIZE - (SORT_BOARD_VIEW_SIZE / 2 + 16);
-      return sortPixelToAxial(svgX, svgY);
-    },
-    [],
-  );
-
   const handleDragStart = useCallback(
     (pageX: number, pageY: number) => {
-      measureBoard();
       setIsDragging(true);
       sfx?.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      dragGhost.start(pageX, liftedY, STANDARD_DRAG_GHOST_OPACITY, reduceMotion);
-      const coord = pageToAxial(pageX, liftedY);
-      if (coord) {
-        moveActions.previewCell(coord.q, coord.r);
-      }
+      startDrag(null, pageX, pageY, { previewImmediately: true });
     },
-    [moveActions, dragGhost, measureBoard, pageToAxial, reduceMotion, sfx],
+    [startDrag, sfx],
   );
 
   const handleDragMove = useCallback(
     (pageX: number, pageY: number) => {
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      dragGhost.move(pageX, liftedY, reduceMotion);
-      const coord = pageToAxial(pageX, liftedY);
-      if (coord) {
-        moveActions.previewCell(coord.q, coord.r);
-      } else {
-        moveActions.clearPreview();
-      }
+      moveDrag(null, pageX, pageY);
     },
-    [moveActions, dragGhost, pageToAxial, reduceMotion],
+    [moveDrag],
   );
 
   const handleDragEnd = useCallback(
     (pageX: number, pageY: number) => {
       setIsDragging(false);
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const coord = pageToAxial(pageX, liftedY);
+      const coord = endDrag(null, pageX, pageY);
       if (coord) {
         void moveActions.placeAt(coord.q, coord.r);
       } else {
         moveActions.clearPreview();
       }
     },
-    [moveActions, pageToAxial],
+    [endDrag, moveActions],
   );
 
   const handleDragCancel = useCallback(() => {
+    clearPreview();
     setIsDragging(false);
     moveActions.clearPreview();
-  }, [moveActions]);
+  }, [clearPreview, moveActions]);
 
   const handleCellPress = useCallback(
     (q: number, r: number) => {
+      clearPreview();
       void moveActions.placeAt(q, r);
     },
-    [moveActions],
+    [clearPreview, moveActions],
+  );
+
+  const resolveDirectCoord = useCallback(
+    (pageX: number, liftedPageY: number) => resolveCoord(null, pageX, liftedPageY),
+    [resolveCoord],
+  );
+
+  const handleDirectPreview = useCallback(
+    (q: number, r: number) => previewAtCoord(null, q, r),
+    [previewAtCoord],
   );
 
   const boardTouchResponder = useBoardTouchPreview({
     enabled: !view.isPaused && !view.isAnimating && !view.isWon && !view.isLost,
     onMeasureBoard: measureBoard,
-    resolveCoord: pageToAxial,
-    onPreview: useCallback((q: number, r: number) => moveActions.previewCell(q, r), [moveActions]),
-    onClearPreview: useCallback(() => moveActions.clearPreview(), [moveActions]),
+    resolveCoord: resolveDirectCoord,
+    onPreview: handleDirectPreview,
+    onClearPreview: clearPreview,
     onCommit: handleCellPress,
   });
 
@@ -318,8 +317,9 @@ export function HexaSortPlayScreen({
       ]}
       board={
         <View
-          ref={boardWrapperRef}
+          ref={setBoardNode}
           onLayout={measureBoard}
+          collapsable={false}
           style={styles.boardBox}
           {...boardTouchResponder.panHandlers}
         >
@@ -331,6 +331,7 @@ export function HexaSortPlayScreen({
             moveCount={view.moveCount}
             isDark={isDark}
             theme={theme}
+            previewController={previewController}
             onCellPress={handleCellPress}
           />
         </View>
@@ -343,6 +344,7 @@ export function HexaSortPlayScreen({
           undoLabel={t('sort.undo')}
           canUndo={view.canUndo}
           isAnimating={view.isAnimating}
+          isDragging={isDragging}
           isDark={isDark}
           theme={theme}
           accentColor={resolvedAccent}

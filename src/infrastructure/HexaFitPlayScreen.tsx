@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, PanResponder, StyleSheet, Text, View } from 'react-native';
 import type { FitCellViewDTO, FitPieceViewDTO, FitPlayViewDTO } from '../application/dtos';
 import {
@@ -12,30 +12,20 @@ import {
 } from '../application/ports';
 import { useSoundEffects } from './audio';
 import {
-  STANDARD_DRAG_FINGER_OFFSET_Y,
-  STANDARD_DRAG_GHOST_HALF_SIZE,
-  STANDARD_DRAG_GHOST_OPACITY,
-  STANDARD_DRAG_GHOST_SIZE,
-  measureBoardNode,
-  type BoardBounds,
-  type MeasurableBoardNode,
-} from './game/dragInteraction';
+  BoardScaledPieceGhostSvg,
+  computeBoardGhostMetrics,
+} from './game/BoardScaledPieceGhost';
 import { EndlessFeedbackBanner } from './game/EndlessFeedbackBanner';
-import { FitPieceTray, MiniFitPieceSvg } from './game/FitPieceTray';
+import { FitPieceTray } from './game/FitPieceTray';
 import { GameScreenLayout } from './game/GameScreenLayout';
 import {
   FIT_BOARD_VIEW_SIZE,
   HexFitBoardSvg,
   computeFitBoardLayout,
-  fitPixelToAxial,
 } from './game/HexFitBoardSvg';
-import { axialToPixel } from './game/HexTileSvg';
+import { useHexDragAndDrop, type BoardGridLayout } from './game/useHexDragAndDrop';
 import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
-import {
-  AnimatedDragGhost,
-  useDragGhostController,
-  useReducedMotion,
-} from './motion';
+import { AnimatedDragGhost } from './motion';
 import {
   LETTER_SPACING,
   SPACING,
@@ -100,10 +90,10 @@ function computeCurrentAchievableStars(
   return 1;
 }
 
-const BOARD_DRAG_ACTIVATION_DISTANCE = 8;
+const BOARD_DRAG_ACTIVATION_DISTANCE = 5;
 
 interface BoardDragControllerCallbacks {
-  readonly hasPressedPiece: () => boolean;
+  readonly canStartDrag: () => boolean;
   readonly onStart: (pageX: number, pageY: number) => void;
   readonly onMove: (pageX: number, pageY: number) => void;
   readonly onEnd: (pageX: number, pageY: number) => void;
@@ -114,7 +104,7 @@ function createStableBoardDragController(initial: BoardDragControllerCallbacks) 
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponderCapture: (_evt, gestureState) =>
-      callbacks.hasPressedPiece() &&
+      callbacks.canStartDrag() &&
       Math.hypot(gestureState.dx, gestureState.dy) >= BOARD_DRAG_ACTIVATION_DISTANCE,
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: (evt, gestureState) => {
@@ -167,24 +157,6 @@ function buildPlacedPieceSnapshot(
   };
 }
 
-function computePieceCentroidOffset(
-  piece: FitPieceViewDTO,
-  hexSize: number,
-): { readonly x: number; readonly y: number } {
-  if (piece.cells.length === 0) {
-    return { x: 0, y: 0 };
-  }
-  const pixels = piece.cells.map((c) => axialToPixel(c.q, c.r, hexSize));
-  const minX = Math.min(...pixels.map((p) => p.x));
-  const maxX = Math.max(...pixels.map((p) => p.x));
-  const minY = Math.min(...pixels.map((p) => p.y));
-  const maxY = Math.max(...pixels.map((p) => p.y));
-  return {
-    x: (minX + maxX) / 2,
-    y: (minY + maxY) / 2,
-  };
-}
-
 export function HexaFitPlayScreen({
   view,
   sessionController,
@@ -199,11 +171,9 @@ export function HexaFitPlayScreen({
   const { theme, isDark } = useTheme(themeController);
   const resolvedAccent = resolveAccentColor(view.accentColor, theme);
   const sfx = useSoundEffects();
-  const boardWrapperRef = useRef<ComponentRef<typeof View>>(null);
-  const boardBoundsRef = useRef<BoardBounds | null>(null);
-  const lastPreviewKeyRef = useRef<string | null>(null);
   const pressedBoardPieceIdRef = useRef<string | null>(null);
   const pressedEmptyBoardRef = useRef<boolean>(false);
+  const suppressBoardPressUntilRef = useRef<number>(0);
   const activeBoardDragRef = useRef<
     | {
         readonly mode: 'placed';
@@ -223,6 +193,8 @@ export function HexaFitPlayScreen({
   const pendingBoardRemoveRef = useRef<Promise<boolean> | null>(null);
   const cellsRef = useRef(view.cells);
   const trayPiecesRef = useRef(view.trayPieces);
+  const selectedPieceIdRef = useRef(view.selectedPieceId);
+  const isBoardInteractiveRef = useRef(!view.isPaused && !view.isWon);
   const [draggingPiece, setDraggingPiece] = useState<FitPieceViewDTO | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [trackedLevel, setTrackedLevel] = useState(view.levelNumber);
@@ -230,7 +202,9 @@ export function HexaFitPlayScreen({
   useEffect(() => {
     cellsRef.current = view.cells;
     trayPiecesRef.current = view.trayPieces;
-  }, [view.cells, view.trayPieces]);
+    selectedPieceIdRef.current = view.selectedPieceId;
+    isBoardInteractiveRef.current = !view.isPaused && !view.isWon;
+  }, [view.cells, view.trayPieces, view.selectedPieceId, view.isPaused, view.isWon]);
 
   const t = useCallback(
     (key: string, parameters?: Readonly<Record<string, string | number>>) =>
@@ -303,94 +277,99 @@ export function HexaFitPlayScreen({
     }, [historyController]),
   });
 
-  const reduceMotion = useReducedMotion();
-  const dragGhost = useDragGhostController();
   const boardLayout = useMemo(() => computeFitBoardLayout(view.cells), [view.cells]);
-
-  const measureBoard = useCallback(() => {
-    measureBoardNode(boardWrapperRef.current as MeasurableBoardNode | null, (bounds) => {
-      boardBoundsRef.current = bounds;
-    });
-  }, []);
-
-  const pageToAxial = useCallback(
-    (
-      piece: FitPieceViewDTO,
-      pageX: number,
-      liftedPageY: number,
-    ): { readonly q: number; readonly r: number } | null => {
-      const bounds = boardBoundsRef.current;
-      if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
-        return null;
-      }
-      const inside =
-        pageX >= bounds.x - 16 &&
-        pageX <= bounds.x + bounds.width + 16 &&
-        liftedPageY >= bounds.y - 16 &&
-        liftedPageY <= bounds.y + bounds.height + 16;
-      if (!inside) {
-        return null;
-      }
-      const localX = ((pageX - bounds.x) / bounds.width) * FIT_BOARD_VIEW_SIZE;
-      const localY = ((liftedPageY - bounds.y) / bounds.height) * FIT_BOARD_VIEW_SIZE;
-      const centroid = computePieceCentroidOffset(piece, boardLayout.hexSize);
-      return fitPixelToAxial(localX - centroid.x, localY - centroid.y, boardLayout);
-    },
+  const fitGridLayout = useMemo<BoardGridLayout>(
+    () => ({
+      viewWidth: FIT_BOARD_VIEW_SIZE,
+      viewHeight: FIT_BOARD_VIEW_SIZE,
+      hexSize: boardLayout.hexSize,
+      offsetX: boardLayout.offsetX,
+      offsetY: boardLayout.offsetY,
+      edgeMarginPx: 16,
+    }),
     [boardLayout],
   );
 
+  const cellOwnerMap = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const cell of view.cells) {
+      map.set(cell.key, cell.pieceId);
+    }
+    return map;
+  }, [view.cells]);
+
+  const {
+    setBoardNode,
+    boardWidth,
+    dragGhost,
+    previewController,
+    measureBoard,
+    startDrag,
+    moveDrag,
+    endDrag,
+  } = useHexDragAndDrop<FitPieceViewDTO>({
+    layout: fitGridLayout,
+    getPieceCells: (piece) => piece.cells,
+    isCellOnBoard: (q, r) => cellOwnerMap.has(`${q},${r}`),
+    isCellAvailable: (q, r, piece) => {
+      const owner = cellOwnerMap.get(`${q},${r}`);
+      return owner === null || owner === piece.id;
+    },
+  });
+
   const handleDragStart = useCallback(
     (piece: FitPieceViewDTO, pageX: number, pageY: number) => {
-      measureBoard();
-      lastPreviewKeyRef.current = null;
       moveActions.selectPiece(piece.id);
       setDraggingPiece(piece);
-      dragGhost.start(
-        pageX,
-        pageY - STANDARD_DRAG_FINGER_OFFSET_Y,
-        STANDARD_DRAG_GHOST_OPACITY,
-        reduceMotion,
-      );
+      startDrag(piece, pageX, pageY);
     },
-    [measureBoard, moveActions, dragGhost, reduceMotion],
+    [startDrag, moveActions],
   );
 
   const handleDragMove = useCallback(
     (piece: FitPieceViewDTO, pageX: number, pageY: number) => {
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      dragGhost.move(pageX, liftedY, reduceMotion);
-      const axial = pageToAxial(piece, pageX, liftedY);
-      const nextPreviewKey = axial ? `${axial.q},${axial.r}` : null;
-      if (nextPreviewKey === lastPreviewKeyRef.current) {
-        return;
-      }
-      lastPreviewKeyRef.current = nextPreviewKey;
-      if (axial) {
-        moveActions.previewPlacement(piece.id, axial.q, axial.r);
-      } else {
-        moveActions.clearPreview();
-      }
+      moveDrag(piece, pageX, pageY);
     },
-    [dragGhost, pageToAxial, moveActions, reduceMotion],
+    [moveDrag],
   );
 
   const handleDragEnd = useCallback(
     (piece: FitPieceViewDTO, pageX: number, pageY: number) => {
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const axial = pageToAxial(piece, pageX, liftedY);
-      lastPreviewKeyRef.current = null;
+      const axial = endDrag(piece, pageX, pageY);
+      suppressBoardPressUntilRef.current = Date.now() + 250;
       setDraggingPiece(null);
-      moveActions.clearPreview();
       if (axial) {
         void moveActions.placePiece(piece.id, axial.q, axial.r);
       }
     },
-    [pageToAxial, moveActions],
+    [endDrag, moveActions],
   );
+
+  const handleSelectPiece = useCallback(
+    (pieceId: string) => {
+      moveActions.selectPiece(pieceId);
+    },
+    [moveActions],
+  );
+
+  const handleRotatePiece = useCallback(
+    (pieceId: string) => {
+      void moveActions.rotatePiece(pieceId, 1);
+    },
+    [moveActions],
+  );
+
+  const handleUndo = useCallback(() => {
+    void historyController.undo();
+  }, [historyController]);
+
+  const handleRedo = useCallback(() => {
+    void historyController.redo();
+  }, [historyController]);
 
   const handleCellPressIn = useCallback(
     (cell: FitCellViewDTO) => {
-      if (view.isPaused || view.isWon) {
+      if (!isBoardInteractiveRef.current) {
         pressedBoardPieceIdRef.current = null;
         pressedEmptyBoardRef.current = false;
         return;
@@ -402,18 +381,16 @@ export function HexaFitPlayScreen({
         return;
       }
       pressedBoardPieceIdRef.current = null;
-      if (view.selectedPieceId) {
-        pressedEmptyBoardRef.current = true;
-        moveActions.previewPlacement(view.selectedPieceId, cell.q, cell.r);
-      } else {
-        pressedEmptyBoardRef.current = false;
-      }
+      pressedEmptyBoardRef.current = selectedPieceIdRef.current !== null;
     },
-    [measureBoard, moveActions, view.isPaused, view.isWon, view.selectedPieceId],
+    [measureBoard],
   );
 
   const handleCellPress = useCallback(
     (cell: FitCellViewDTO) => {
+      if (Date.now() < suppressBoardPressUntilRef.current) {
+        return;
+      }
       pressedBoardPieceIdRef.current = null;
       pressedEmptyBoardRef.current = false;
       moveActions.clearPreview();
@@ -421,16 +398,17 @@ export function HexaFitPlayScreen({
         void moveActions.removePlacedPiece(cell.pieceId);
         return;
       }
-      if (view.selectedPieceId) {
-        void moveActions.placePiece(view.selectedPieceId, cell.q, cell.r);
+      const selectedId = selectedPieceIdRef.current;
+      if (selectedId) {
+        void moveActions.placePiece(selectedId, cell.q, cell.r);
       }
     },
-    [moveActions, view.selectedPieceId],
+    [moveActions],
   );
 
   const [boardDragController] = useState(() =>
     createStableBoardDragController({
-      hasPressedPiece: () => false,
+      canStartDrag: () => false,
       onStart: () => {},
       onMove: () => {},
       onEnd: () => {},
@@ -439,15 +417,15 @@ export function HexaFitPlayScreen({
 
   useEffect(() => {
     boardDragController.setCallbacks({
-      hasPressedPiece: () =>
-        pressedBoardPieceIdRef.current !== null || pressedEmptyBoardRef.current,
+      canStartDrag: () =>
+        isBoardInteractiveRef.current &&
+        (pressedBoardPieceIdRef.current !== null ||
+          pressedEmptyBoardRef.current ||
+          selectedPieceIdRef.current !== null),
       onStart: (pageX: number, pageY: number) => {
         const pieceId = pressedBoardPieceIdRef.current;
-        const isEmptySlide = pressedEmptyBoardRef.current;
         pressedBoardPieceIdRef.current = null;
         pressedEmptyBoardRef.current = false;
-        measureBoard();
-        lastPreviewKeyRef.current = null;
 
         if (pieceId) {
           const snapshot = buildPlacedPieceSnapshot(cellsRef.current, pieceId);
@@ -460,18 +438,14 @@ export function HexaFitPlayScreen({
             lastY: pageY,
           };
           setDraggingPiece(snapshot);
-          dragGhost.start(
-            pageX,
-            pageY - STANDARD_DRAG_FINGER_OFFSET_Y,
-            STANDARD_DRAG_GHOST_OPACITY,
-            reduceMotion,
-          );
+          startDrag(snapshot, pageX, pageY, { previewImmediately: true });
           pendingBoardRemoveRef.current = moveActions.removePlacedPiece(pieceId);
           return;
         }
 
-        if (isEmptySlide && view.selectedPieceId) {
-          const selected = trayPiecesRef.current.find((p) => p.id === view.selectedPieceId);
+        const selectedId = selectedPieceIdRef.current;
+        if (selectedId) {
+          const selected = trayPiecesRef.current.find((p) => p.id === selectedId);
           if (!selected) return;
           activeBoardDragRef.current = {
             mode: 'selected',
@@ -479,14 +453,8 @@ export function HexaFitPlayScreen({
             lastX: pageX,
             lastY: pageY,
           };
-          const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-          const axial = pageToAxial(selected, pageX, liftedY);
-          if (axial) {
-            lastPreviewKeyRef.current = `${axial.q},${axial.r}`;
-            moveActions.previewPlacement(selected.id, axial.q, axial.r);
-          } else {
-            moveActions.clearPreview();
-          }
+          setDraggingPiece(selected);
+          startDrag(selected, pageX, pageY, { previewImmediately: true });
         }
       },
       onMove: (pageX: number, pageY: number) => {
@@ -494,57 +462,33 @@ export function HexaFitPlayScreen({
         if (!active) return;
         active.lastX = pageX;
         active.lastY = pageY;
-        const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-
-        if (active.mode === 'placed') {
-          dragGhost.move(pageX, liftedY, reduceMotion);
-          const piece =
-            trayPiecesRef.current.find((item) => item.id === active.pieceId) ??
-            active.fallbackPiece;
-          const axial = pageToAxial(piece, pageX, liftedY);
-          const nextPreviewKey = axial ? `${axial.q},${axial.r}` : null;
-          if (nextPreviewKey === lastPreviewKeyRef.current) return;
-          lastPreviewKeyRef.current = nextPreviewKey;
-          if (axial) {
-            moveActions.previewPlacement(active.pieceId, axial.q, axial.r);
-          } else {
-            moveActions.clearPreview();
-          }
-          return;
-        }
-
-        const axial = pageToAxial(active.piece, pageX, liftedY);
-        const nextPreviewKey = axial ? `${axial.q},${axial.r}` : null;
-        if (nextPreviewKey === lastPreviewKeyRef.current) return;
-        lastPreviewKeyRef.current = nextPreviewKey;
-        if (axial) {
-          moveActions.previewPlacement(active.piece.id, axial.q, axial.r);
-        } else {
-          moveActions.clearPreview();
-        }
+        const piece =
+          active.mode === 'placed'
+            ? (trayPiecesRef.current.find((item) => item.id === active.pieceId) ??
+              active.fallbackPiece)
+            : active.piece;
+        moveDrag(piece, pageX, pageY);
       },
       onEnd: (pageX: number, pageY: number) => {
         const active = activeBoardDragRef.current;
         if (!active) return;
         activeBoardDragRef.current = null;
+        suppressBoardPressUntilRef.current = Date.now() + 250;
         const dropX = pageX || active.lastX;
         const dropY = pageY || active.lastY;
-        const liftedY = dropY - STANDARD_DRAG_FINGER_OFFSET_Y;
-        lastPreviewKeyRef.current = null;
-        moveActions.clearPreview();
+        setDraggingPiece(null);
 
         if (active.mode === 'placed') {
           const pendingRemove = pendingBoardRemoveRef.current;
           pendingBoardRemoveRef.current = null;
-          setDraggingPiece(null);
+          const initialPiece =
+            trayPiecesRef.current.find((item) => item.id === active.pieceId) ??
+            active.fallbackPiece;
+          const axial = endDrag(initialPiece, dropX, dropY);
           void (async () => {
             if (pendingRemove) {
               await pendingRemove;
             }
-            const piece =
-              trayPiecesRef.current.find((item) => item.id === active.pieceId) ??
-              active.fallbackPiece;
-            const axial = pageToAxial(piece, dropX, liftedY);
             if (axial) {
               await moveActions.placePiece(active.pieceId, axial.q, axial.r);
             }
@@ -552,21 +496,13 @@ export function HexaFitPlayScreen({
           return;
         }
 
-        const axial = pageToAxial(active.piece, dropX, liftedY);
+        const axial = endDrag(active.piece, dropX, dropY);
         if (axial) {
           void moveActions.placePiece(active.piece.id, axial.q, axial.r);
         }
       },
     });
-  }, [
-    boardDragController,
-    dragGhost,
-    measureBoard,
-    moveActions,
-    pageToAxial,
-    reduceMotion,
-    view.selectedPieceId,
-  ]);
+  }, [boardDragController, startDrag, moveDrag, endDrag, moveActions]);
 
   const levelName = locale === 'es' ? view.levelNameEs : view.levelNameEn;
   const levelHeaderLabel = `${t('fit.level_label', { n: view.levelNumber })} · ${levelName}`;
@@ -616,6 +552,13 @@ export function HexaFitPlayScreen({
       testID: 'fit-hud-pieces',
     },
   ];
+
+  const boardScale = boardWidth / FIT_BOARD_VIEW_SIZE;
+  const ghostHexSizePx = boardLayout.hexSize * boardScale;
+  const ghostDrawRadiusPx = boardLayout.hexSize * 0.91 * boardScale;
+  const draggedGhostMetrics = draggingPiece
+    ? computeBoardGhostMetrics(draggingPiece.cells, ghostHexSizePx, ghostDrawRadiusPx)
+    : null;
 
   return (
     <GameScreenLayout
@@ -689,7 +632,7 @@ export function HexaFitPlayScreen({
       stats={stats}
       board={
         <View
-          ref={boardWrapperRef}
+          ref={setBoardNode}
           onLayout={measureBoard}
           collapsable={false}
           style={styles.boardBox}
@@ -700,6 +643,7 @@ export function HexaFitPlayScreen({
             moveCount={view.moveCount}
             theme={theme}
             isDark={isDark}
+            previewController={previewController}
             onCellPress={handleCellPress}
             onCellPressIn={handleCellPressIn}
           />
@@ -716,34 +660,35 @@ export function HexaFitPlayScreen({
           theme={theme}
           isDark={isDark}
           accentColor={resolvedAccent}
-          onSelectPiece={(pieceId) => moveActions.selectPiece(pieceId)}
-          onRotatePiece={(pieceId) => {
-            void moveActions.rotatePiece(pieceId, 1);
-          }}
-          onUndo={() => {
-            void historyController.undo();
-          }}
-          onRedo={() => {
-            void historyController.redo();
-          }}
+          onSelectPiece={handleSelectPiece}
+          onRotatePiece={handleRotatePiece}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
           onDragStart={handleDragStart}
           onDragMove={handleDragMove}
           onDragEnd={handleDragEnd}
         />
       }
       overlay={
-        draggingPiece ? (
+        draggingPiece && draggedGhostMetrics ? (
           <AnimatedDragGhost
             controller={dragGhost}
-            offsetX={STANDARD_DRAG_GHOST_HALF_SIZE}
-            offsetY={STANDARD_DRAG_GHOST_HALF_SIZE}
-            style={styles.floatingGhost}
+            offsetX={draggedGhostMetrics.halfWidth}
+            offsetY={draggedGhostMetrics.halfHeight}
+            style={[
+              styles.floatingGhost,
+              { width: draggedGhostMetrics.width, height: draggedGhostMetrics.height },
+            ]}
           >
-            <MiniFitPieceSvg
-              piece={draggingPiece}
-              size={STANDARD_DRAG_GHOST_SIZE}
-              isDark={isDark}
+            <BoardScaledPieceGhostSvg
+              pieceId={draggingPiece.id}
+              cells={draggingPiece.cells}
+              colorKey={draggingPiece.color}
+              hexSizePx={ghostHexSizePx}
+              drawRadiusPx={ghostDrawRadiusPx}
+              metrics={draggedGhostMetrics}
               theme={theme}
+              isDark={isDark}
             />
           </AnimatedDragGhost>
         ) : null
@@ -790,8 +735,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
-    width: STANDARD_DRAG_GHOST_SIZE,
-    height: STANDARD_DRAG_GHOST_SIZE,
     zIndex: 50,
   },
 });
