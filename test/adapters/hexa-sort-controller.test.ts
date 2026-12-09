@@ -1,0 +1,183 @@
+import {
+  CompositeGameEventSoundPolicy,
+  GameAudioEventListener,
+  SortEventSoundPolicy,
+} from '../../src/adapters/audio';
+import { GameModeRegistry } from '../../src/adapters/GameModeRegistry';
+import { HexaSortGameController } from '../../src/adapters/presentation/HexaSortGameController';
+import type { SortPlayViewDTO } from '../../src/application/dtos';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type ISortGamePlayOutputPort,
+  type ISoundEffectPlayer,
+  type SoundEffectId,
+} from '../../src/application/ports';
+import { SORT_EVENT_TYPES } from '../../src/domain/variants/hexa-sort';
+
+class RecordingSortOutput implements ISortGamePlayOutputPort {
+  public current?: SortPlayViewDTO;
+  public readonly history: SortPlayViewDTO[] = [];
+
+  public present(view: SortPlayViewDTO): void {
+    this.current = view;
+    this.history.push(view);
+  }
+}
+
+class RecordingSfxPlayer implements ISoundEffectPlayer {
+  public readonly played: SoundEffectId[] = [];
+  public enabled = true;
+
+  public playSfx(soundId: SoundEffectId): void {
+    this.played.push(soundId);
+  }
+
+  public isSfxEnabled(): boolean {
+    return this.enabled;
+  }
+}
+
+function createRegistry(): GameModeRegistry {
+  return new GameModeRegistry([
+    {
+      id: 'sort',
+      nameKey: 'game.sort.name',
+      descriptionKey: 'game.sort.description',
+      entryKind: 'LEVELS',
+      progressDescriptor: 'levels',
+      totalLevels: 10,
+      showsStars: false,
+      iconKey: 'sort',
+      previewKey: 'sort',
+      accentColor: 'emerald',
+      hudComponents: [],
+      controls: [],
+    },
+  ]);
+}
+
+describe('HexaSortGameController & SortEventSoundPolicy', () => {
+  it('should_start_level_present_19_cells_and_offer_one_stack', () => {
+    const output = new RecordingSortOutput();
+    const sfx = new RecordingSfxPlayer();
+    const controller = new HexaSortGameController({
+      output,
+      catalog: createRegistry(),
+      sfxPlayer: sfx,
+      onExitHome: jest.fn(),
+    });
+
+    controller.startLevel(1);
+
+    expect(output.current).toBeDefined();
+    expect(output.current?.levelNumber).toBe(1);
+    expect(output.current?.goalTarget).toBe(4);
+    expect(output.current?.clearThreshold).toBe(10);
+    expect(output.current?.cells).toHaveLength(19);
+    expect(output.current?.nextStack.height).toBeGreaterThanOrEqual(3);
+    expect(output.current?.canUndo).toBe(false);
+    expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
+  });
+
+  it('should_emit_sort_sound_events_through_audio_decorator_when_move_resolves', async () => {
+    const output = new RecordingSortOutput();
+    const sfx = new RecordingSfxPlayer();
+    const policy = new CompositeGameEventSoundPolicy([new SortEventSoundPolicy()]);
+    const audioListener = new GameAudioEventListener({
+      sfxPlayer: sfx,
+      eventSoundPolicy: policy,
+    });
+
+    const controller = new HexaSortGameController({
+      output,
+      catalog: createRegistry(),
+      audioListener,
+      sfxPlayer: sfx,
+      animationStepDelayMs: 0,
+      onExitHome: jest.fn(),
+    });
+
+    controller.startLevel(1);
+    const offeredBefore = [...output.current!.nextStack.tiles];
+
+    const placed = await controller.placeAt(0, 0);
+
+    expect(placed).toBe(true);
+    const centerCell = output.current?.cells.find((c) => c.q === 0 && c.r === 0);
+    expect(centerCell?.tiles).toEqual(offeredBefore);
+    expect(output.current?.canUndo).toBe(false);
+    expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
+
+    // Per specification Table 1.5, Hexa Sort disables undo
+    expect(await controller.undo()).toBe(false);
+  });
+
+  it('should_publish_level_specific_clear_threshold_and_holes_in_sort_view_dto', () => {
+    const output = new RecordingSortOutput();
+    const sfx = new RecordingSfxPlayer();
+    const controller = new HexaSortGameController({
+      output,
+      catalog: createRegistry(),
+      sfxPlayer: sfx,
+      onExitHome: jest.fn(),
+    });
+
+    controller.startLevel(10);
+
+    expect(output.current).toBeDefined();
+    expect(output.current?.levelNumber).toBe(10);
+    expect(output.current?.clearThreshold).toBe(15);
+    expect(output.current?.cells.length).toBeLessThan(19);
+  });
+
+  it('should_map_sort_domain_events_to_sound_effects_via_SortEventSoundPolicy', () => {
+    const policy = new SortEventSoundPolicy();
+
+    expect(policy.supports(SORT_EVENT_TYPES.CASCADE_TRANSFER)).toBe(true);
+    expect(policy.supports(SORT_EVENT_TYPES.STACK_CLEARED)).toBe(true);
+    expect(policy.supports('unknown:event')).toBe(false);
+
+    expect(policy.resolveSounds({ type: SORT_EVENT_TYPES.STACK_CLEARED })).toEqual([
+      STANDARD_SOUND_EFFECTS.CLEAR,
+    ]);
+    expect(
+      policy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 3 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+
+    const tieredPolicy = new SortEventSoundPolicy({
+      transferSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
+      comboSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      superComboSoundId: 'game.combo.super',
+      megaComboSoundId: 'game.combo.mega',
+      clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+    });
+
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 1 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.PIECE_ROTATE]);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 2 },
+      }),
+    ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 3 },
+      }),
+    ).toEqual(['game.combo.super']);
+    expect(
+      tieredPolicy.resolveSounds({
+        type: SORT_EVENT_TYPES.CASCADE_TRANSFER,
+        payload: { cascadeDepth: 4 },
+      }),
+    ).toEqual(['game.combo.mega']);
+  });
+});

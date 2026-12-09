@@ -1,14 +1,24 @@
 {
   "name": "hexablock-client",
-  "version": "1.0.0",
+  "version": "0.5.0",
   "main": "index.ts",
   "dependencies": {
+    "@react-native-async-storage/async-storage": "^3.1.1",
     "expo": "~58.0.22",
+    "expo-audio": "~58.0.12",
+    "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.4",
     "react": "19.3.0",
-    "react-native": "0.88.1"
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
@@ -18,16 +28,26 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
+    "start": "node scripts/start-with-backend.mjs",
+    "start:expo": "expo start",
+    "android": "node scripts/start-with-backend.mjs --android",
+    "ios": "node scripts/start-with-backend.mjs --ios",
+    "web": "node scripts/start-with-backend.mjs --web",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "npm run test:startup && jest",
+    "test:arch": "jest test/architecture",
+    "check:solid": "npm run lint && npm run typecheck && npm run test:arch",
+    "guard:edits": "node .agents/hooks/guard-edits.mjs",
+    "lint:edit": "node .agents/hooks/lint-on-edit.mjs",
+    "test:startup": "node --experimental-vm-modules --test test/tooling/start-with-backend.node.mjs"
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "resolver": "react-native-reanimated/jest/resolver",
+    "setupFilesAfterEnv": [
+      "./jest.setup.js"
+    ]
   }
 }
