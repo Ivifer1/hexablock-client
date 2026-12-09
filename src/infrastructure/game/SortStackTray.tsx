@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import {
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -19,6 +18,8 @@ import {
   blendHex,
   type Theme,
 } from '../theme';
+import { UndoActionIcon } from '../ui-icons/GameActionIcons';
+import { GameActionBar } from './GameActionBar';
 import { HexTileStackSvg } from './HexTileSvg';
 
 const PREVIEW_SVG_SIZE = 96;
@@ -120,24 +121,23 @@ export function SortStackTray({
 
   return (
     <View style={styles.wrapper}>
-      <View style={styles.controlsRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="sort-undo-button"
-          accessibilityState={{ disabled: !canUndo }}
-          disabled={!canUndo}
-          onPress={onUndo}
-          style={({ pressed }) => [
-            styles.historyButton,
-            !canUndo && styles.historyButtonDisabled,
-            pressed && canUndo && styles.historyButtonPressed,
-          ]}
-        >
-          <Text style={[styles.historyButtonText, !canUndo && styles.historyButtonTextDisabled]}>
-            ↩ {undoLabel}
-          </Text>
-        </Pressable>
-      </View>
+      <GameActionBar
+        theme={theme}
+        isDark={isDark}
+        accentColor={accentColor}
+        actions={[
+          {
+            key: 'undo',
+            testID: 'sort-undo-button',
+            accessibilityLabel: 'sort-undo-button',
+            label: undoLabel,
+            disabled: !canUndo,
+            soundEffect: 'none',
+            leftIcon: ({ color, size }) => <UndoActionIcon color={color} size={size} />,
+            onPress: onUndo,
+          },
+        ]}
+      />
 
       <View
         style={styles.trayCard}
@@ -158,35 +158,8 @@ function createStyles(theme: Theme, accentColor: string) {
   return StyleSheet.create({
     wrapper: {
       width: '100%',
-      gap: SPACING.s2,
-    },
-    controlsRow: {
-      flexDirection: 'row',
-      justifyContent: 'center',
-    },
-    historyButton: {
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.borderDefault, accentColor, 0.35),
-    },
-    historyButtonPressed: {
-      opacity: 0.78,
-    },
-    historyButtonDisabled: {
-      opacity: 0.42,
-      borderColor: theme.borderDefault,
-    },
-    historyButtonText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      fontWeight: '700',
-      color: theme.textPrimary,
-      letterSpacing: LETTER_SPACING.wide,
-    },
-    historyButtonTextDisabled: {
-      color: theme.textSecondary,
+      alignItems: 'center',
+      gap: SPACING.s3,
     },
     trayCard: {
       width: '100%',

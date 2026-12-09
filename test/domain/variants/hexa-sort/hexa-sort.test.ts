@@ -460,7 +460,7 @@ describe('Hexa Sort domain', () => {
       expect(outcome.success).toBe(false);
     });
 
-    it('should_increment_move_count_and_disable_undo_per_specification', () => {
+    it('should_increment_move_count_and_support_single_move_undo', () => {
       const level = HEXA_SORT_LEVELS[0];
       const factory = new HexaSortVariantFactory({ level });
       const random = new SeededRandom(level.seed);
@@ -475,19 +475,24 @@ describe('Hexa Sort domain', () => {
       const initialState = factory.createInitialState(pieceSource);
       engine.start(initialState);
       expect(engine.getState().moveCount).toBe(0);
+      expect(engine.canUndo()).toBe(false);
 
       const move1 = engine.applyMove({ target: new HexCoord(0, 0) });
       expect(move1.success).toBe(true);
       expect(engine.getState().moveCount).toBe(1);
+      expect(engine.canUndo()).toBe(true);
 
       const move2 = engine.applyMove({ target: new HexCoord(2, 0) });
       expect(move2.success).toBe(true);
       expect(engine.getState().moveCount).toBe(2);
+      expect(engine.canUndo()).toBe(true);
 
-      // Hexa Sort disables undo per Table 1.5 of the specification
-      expect(engine.canUndo()).toBe(false);
+      // Single-move undo restores move 1 and clears remaining undo capacity
       const undoAttempt = engine.undo();
-      expect(undoAttempt.success).toBe(false);
+      expect(undoAttempt.success).toBe(true);
+      expect(engine.getState().moveCount).toBe(1);
+      expect(engine.canUndo()).toBe(false);
+      expect(engine.undo().success).toBe(false);
     });
   });
 });

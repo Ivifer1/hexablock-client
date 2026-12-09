@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import {
   BackHandler,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import type { SortPlayViewDTO } from '../application/dtos';
@@ -32,12 +33,19 @@ import {
   sortPixelToAxial,
 } from './game/HexStackBoardSvg';
 import { MiniStackSvg, SortStackTray } from './game/SortStackTray';
+import { useUndoKeyboardShortcut } from './game/useUndoKeyboardShortcut';
 import {
   AnimatedDragGhost,
   useDragGhostController,
   useReducedMotion,
 } from './motion';
-import { resolveAccentColor, useTheme } from './theme';
+import {
+  LETTER_SPACING,
+  SPACING,
+  TYPOGRAPHY,
+  resolveAccentColor,
+  useTheme,
+} from './theme';
 
 interface HexaSortPlayScreenProps {
   readonly view: SortPlayViewDTO;
@@ -212,7 +220,26 @@ export function HexaSortPlayScreen({
     }
   }, [sessionController, onPause, sfx]);
 
-  const t = (key: string) => textCatalog.resolve(key, locale);
+  const handleUndo = useCallback(() => {
+    if (!view.canUndo || view.isPaused || view.isAnimating || view.isWon || view.isLost) {
+      return;
+    }
+    void moveActions.undo();
+  }, [moveActions, view.canUndo, view.isPaused, view.isAnimating, view.isWon, view.isLost]);
+
+  useUndoKeyboardShortcut({
+    enabled: view.canUndo && !view.isPaused && !view.isAnimating && !view.isWon && !view.isLost,
+    onUndo: handleUndo,
+  });
+
+  const t = useCallback(
+    (key: string, parameters?: Readonly<Record<string, string | number>>) =>
+      parameters
+        ? textCatalog.resolve({ key, parameters }, locale)
+        : textCatalog.resolve(key, locale),
+    [textCatalog, locale],
+  );
+  const levelHeaderLabel = `${t('sort.level_badge', { n: view.levelNumber })} / ${view.totalLevels}`;
   const hasTurnPoints = view.lastPointsEarned !== null && view.lastPointsEarned > 0;
   const sortComboMultiplier = hasTurnPoints
     ? Math.max(1, view.lastCascadeDepth, view.lastStacksCleared)
@@ -231,6 +258,17 @@ export function HexaSortPlayScreen({
       accentColor={resolvedAccent}
       onBackPress={handleBackPress}
       onPausePress={handlePausePress}
+      metricsHeader={
+        <View style={styles.levelHeaderRow}>
+          <Text
+            testID="sort-level-value"
+            style={[styles.levelHeaderText, { color: theme.textSecondary }]}
+            numberOfLines={1}
+          >
+            {levelHeaderLabel}
+          </Text>
+        </View>
+      }
       primaryMetrics={[
         {
           key: 'score',
@@ -265,12 +303,6 @@ export function HexaSortPlayScreen({
         />
       }
       stats={[
-        {
-          key: 'level',
-          label: t('sort.level_short'),
-          value: String(view.levelNumber),
-          testID: 'sort-level-value',
-        },
         {
           key: 'moves',
           label: t('common.moves'),
@@ -314,9 +346,7 @@ export function HexaSortPlayScreen({
           isDark={isDark}
           theme={theme}
           accentColor={resolvedAccent}
-          onUndo={() => {
-            void moveActions.undo();
-          }}
+          onUndo={handleUndo}
           onDragStart={handleDragStart}
           onDragMove={handleDragMove}
           onDragEnd={handleDragEnd}
@@ -345,6 +375,20 @@ export function HexaSortPlayScreen({
 }
 
 const styles = StyleSheet.create({
+  levelHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.s2,
+  },
+  levelHeaderText: {
+    flexShrink: 1,
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+    textTransform: 'uppercase',
+  },
   boardBox: {
     width: '100%',
     maxWidth: 380,

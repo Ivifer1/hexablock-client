@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   PanResponder,
   Pressable,
@@ -19,14 +19,13 @@ import {
 } from '../motion';
 import {
   BORDER_WIDTH,
-  LETTER_SPACING,
   LIGHT_THEME,
   RADIUS,
   SPACING,
-  TYPOGRAPHY,
-  blendHex,
   type Theme,
 } from '../theme';
+import { RedoActionIcon, UndoActionIcon } from '../ui-icons/GameActionIcons';
+import { GameActionBar } from './GameActionBar';
 import { HexFilledTileSvg, axialToPixel } from './HexTileSvg';
 
 const MINI_PIECE_VIEW_SIZE = 74;
@@ -325,45 +324,33 @@ export function FitPieceTray({
   onDragMove,
   onDragEnd,
 }: FitPieceTrayProps) {
-  const pillStyles = useMemo(() => createPillStyles(theme, accentColor), [theme, accentColor]);
-
   return (
     <View style={styles.wrapper} testID="fit-piece-tray">
-      <View style={pillStyles.actionsRow}>
-        <Pressable
-          testID="fit-undo-button"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canUndo }}
-          disabled={!canUndo}
-          onPress={onUndo}
-          style={({ pressed }) => [
-            pillStyles.secondaryPill,
-            !canUndo && pillStyles.pillDisabled,
-            pressed && canUndo && pillStyles.secondaryPillPressed,
-          ]}
-        >
-          <Text style={[pillStyles.secondaryPillText, !canUndo && pillStyles.pillTextDisabled]}>
-            {`↩ ${undoLabel}`}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          testID="fit-redo-button"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canRedo }}
-          disabled={!canRedo}
-          onPress={onRedo}
-          style={({ pressed }) => [
-            pillStyles.secondaryPill,
-            !canRedo && pillStyles.pillDisabled,
-            pressed && canRedo && pillStyles.secondaryPillPressed,
-          ]}
-        >
-          <Text style={[pillStyles.secondaryPillText, !canRedo && pillStyles.pillTextDisabled]}>
-            {`↪ ${redoLabel}`}
-          </Text>
-        </Pressable>
-      </View>
+      <GameActionBar
+        theme={theme}
+        isDark={isDark}
+        accentColor={accentColor}
+        actions={[
+          {
+            key: 'undo',
+            testID: 'fit-undo-button',
+            label: undoLabel,
+            disabled: !canUndo,
+            soundEffect: 'none',
+            leftIcon: ({ color, size }) => <UndoActionIcon color={color} size={size} />,
+            onPress: onUndo,
+          },
+          {
+            key: 'redo',
+            testID: 'fit-redo-button',
+            label: redoLabel,
+            disabled: !canRedo,
+            soundEffect: 'none',
+            leftIcon: ({ color, size }) => <RedoActionIcon color={color} size={size} />,
+            onPress: onRedo,
+          },
+        ]}
+      />
 
       <ScrollView
         horizontal
@@ -390,45 +377,6 @@ export function FitPieceTray({
       </ScrollView>
     </View>
   );
-}
-
-function createPillStyles(theme: Theme, accentColor: string) {
-  return StyleSheet.create({
-    actionsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: SPACING.s3,
-    },
-    secondaryPill: {
-      height: 36,
-      paddingHorizontal: SPACING.s4,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.borderDefault, accentColor, 0.35),
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    secondaryPillPressed: {
-      opacity: 0.78,
-    },
-    secondaryPillText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
-      fontWeight: '700',
-      color: theme.textPrimary,
-      letterSpacing: LETTER_SPACING.wide,
-    },
-    pillDisabled: {
-      opacity: 0.4,
-      borderColor: theme.borderDefault,
-    },
-    pillTextDisabled: {
-      color: theme.textSecondary,
-    },
-  });
 }
 
 const styles = StyleSheet.create({

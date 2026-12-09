@@ -35,6 +35,7 @@ import {
   type BoardBounds,
   type MeasurableBoardNode,
 } from '../game/dragInteraction';
+import { GameActionBar } from '../game/GameActionBar';
 import { GameScreenLayout } from '../game/GameScreenLayout';
 import {
   CELL_COLOR_PALETTE,
@@ -56,7 +57,7 @@ import {
   TYPOGRAPHY,
   useTheme,
 } from '../theme';
-import { AppButton } from '../ui';
+import { DiscardTileIcon, PlayHandIcon } from '../ui-icons/GameActionIcons';
 import {
   RELIC_BOARD_HEX_SIZE,
   RELIC_BOARD_VIEW_HEIGHT,
@@ -553,6 +554,36 @@ export function RoguelikeGameScreen({
       ]}
       tray={
         <View style={styles.trayWrap}>
+          <GameActionBar
+            theme={theme}
+            isDark={isDark}
+            accentColor={accentColor}
+            actions={[
+              {
+                key: 'discard',
+                testID: 'relic-discard-button',
+                label: t('relic.discard_tile'),
+                tone: 'secondary',
+                flex: 1,
+                disabled: !view.canDiscard || isScoreOverlayOpen,
+                soundEffect: 'none',
+                leftIcon: ({ color, size }) => <DiscardTileIcon color={color} size={size} />,
+                onPress: handleDiscard,
+              },
+              {
+                key: 'play-hand',
+                testID: 'relic-play-hand-button',
+                label: playButtonLabel,
+                tone: 'primary',
+                flex: 1.35,
+                disabled: !view.canPlayHand || isScoreOverlayOpen,
+                soundEffect: 'none',
+                leftIcon: ({ color, size }) => <PlayHandIcon color={color} size={size} />,
+                onPress: handlePlayHand,
+              },
+            ]}
+          />
+
           <RelicHandTray
             hand={view.hand}
             hideHandColors={view.hideHandColors}
@@ -566,33 +597,6 @@ export function RoguelikeGameScreen({
             onDragMove={handleDragMove}
             onDragEnd={handleDragEnd}
           />
-
-          <View style={styles.actionsRow}>
-            <View style={styles.discardWrap}>
-              <AppButton
-                label={t('relic.discard_tile')}
-                size="m"
-                variant="secondary"
-                fullWidth
-                theme={theme}
-                isDark={isDark}
-                disabled={!view.canDiscard || isScoreOverlayOpen}
-                onPress={handleDiscard}
-              />
-            </View>
-            <View style={styles.playWrap}>
-              <AppButton
-                label={playButtonLabel}
-                size="m"
-                variant="primary"
-                fullWidth
-                theme={theme}
-                isDark={isDark}
-                disabled={!view.canPlayHand || isScoreOverlayOpen}
-                onPress={handlePlayHand}
-              />
-            </View>
-          </View>
         </View>
       }
       overlay={
@@ -783,17 +787,8 @@ const styles = StyleSheet.create({
   },
   trayWrap: {
     width: '100%',
+    alignItems: 'center',
     gap: SPACING.s3,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.s2,
-  },
-  discardWrap: {
-    flex: 1,
-  },
-  playWrap: {
-    flex: 1.35,
   },
   floatingGhost: {
     position: 'absolute',

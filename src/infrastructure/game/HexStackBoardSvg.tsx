@@ -157,8 +157,13 @@ function ClearPopOverlay({
   const centerY = SORT_BOARD_VIEW_SIZE / 2 + BOARD_CENTER_Y_OFFSET;
   const cellPx = sortAxialToPixel(clearAnim.q, clearAnim.r);
 
-  const visibleCount = Math.min(MAX_VISIBLE_LAYERS, Math.max(1, clearAnim.count));
-  const tiles = Array.from({ length: visibleCount }, () => clearAnim.color);
+  const visibleCount = Math.min(
+    MAX_VISIBLE_LAYERS,
+    Math.max(1, clearAnim.tiles ? clearAnim.tiles.length : clearAnim.count),
+  );
+  const tiles = clearAnim.tiles
+    ? clearAnim.tiles.slice(-visibleCount)
+    : Array.from({ length: visibleCount }, () => clearAnim.color);
   const stackSpan = (visibleCount - 1) * STACK_LAYER_STEP_Y;
 
   const boxSize = CLEAR_SVG_SIZE * scale;
@@ -193,7 +198,7 @@ function ClearPopOverlay({
           tiles={tiles}
           layerStepY={STACK_LAYER_STEP_Y}
           maxVisibleLayers={MAX_VISIBLE_LAYERS}
-          badgeText="+1"
+          badgeText={clearAnim.badgeText !== undefined ? (clearAnim.badgeText || undefined) : '+1'}
           theme={theme}
           isDark={isDark}
         />

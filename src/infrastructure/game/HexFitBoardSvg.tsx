@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 import type { FitCellViewDTO } from '../../application/dtos';
-import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
+import { AnimatedClearPop, AnimatedFade, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
   HexEmptyCellSvg,
@@ -11,13 +11,20 @@ import {
   axialToPixel,
   pixelToAxial,
 } from './HexTileSvg';
+import { useBoardCellTransitions } from './useBoardCellTransitions';
 
 export const FIT_BOARD_VIEW_SIZE = 360;
 const FIT_BOARD_PADDING = 22;
 const MAX_FIT_HEX_SIZE = 36;
 const MIN_FIT_HEX_SIZE = 15;
-const CELL_POP_DURATION_MS = 135;
-const RESTART_VANISH_DURATION_MS = 260;
+const CELL_ENTER_DURATION_MS = 155;
+const CELL_EXIT_DURATION_MS = 210;
+const CELL_EXIT_LIFT_DISTANCE = 10;
+
+const getFitCellKey = (cell: FitCellViewDTO): string => cell.key;
+const isFitCellOccupied = (cell: FitCellViewDTO): boolean => cell.color !== null;
+const getFitCellVisualSig = (cell: FitCellViewDTO): string =>
+  `${cell.pieceId ?? ''}:${cell.color ?? ''}`;
 
 export interface FitBoardLayout {
   readonly hexSize: number;
@@ -84,7 +91,6 @@ interface HexFitBoardSvgProps {
 
 export function HexFitBoardSvg({
   cells,
-  moveCount = 0,
   theme = LIGHT_THEME,
   isDark = false,
   onCellPress,
@@ -92,50 +98,21 @@ export function HexFitBoardSvg({
 }: HexFitBoardSvgProps) {
   const reduceMotion = useReducedMotion();
   const [boardSize, setBoardSize] = useState<number>(FIT_BOARD_VIEW_SIZE);
-  const [trackedMoveCount, setTrackedMoveCount] = useState<number>(moveCount);
-  const [prevOccupiedKeys, setPrevOccupiedKeys] = useState<ReadonlySet<string>>(
-    () => new Set(cells.filter((c) => c.color !== null).map((c) => c.key)),
-  );
-  const [prevOccupiedSnapshot, setPrevOccupiedSnapshot] = useState<readonly FitCellViewDTO[]>(
-    () => cells.filter((c) => c.color !== null),
-  );
-  const [poppingCells, setPoppingCells] = useState<readonly FitCellViewDTO[]>([]);
-  const [vanishingCells, setVanishingCells] = useState<readonly FitCellViewDTO[]>([]);
-  const [vanishEpoch, setVanishEpoch] = useState<number>(0);
-
-  if (moveCount !== trackedMoveCount) {
-    const isRestart = moveCount === 0 && trackedMoveCount > 0;
-    const nextOccupied = new Set(cells.filter((c) => c.color !== null).map((c) => c.key));
-    const newlyPlaced =
-      moveCount > trackedMoveCount
-        ? cells.filter((c) => c.color !== null && !prevOccupiedKeys.has(c.key))
-        : [];
-    if (isRestart && prevOccupiedSnapshot.length > 0) {
-      setVanishingCells(prevOccupiedSnapshot);
-      setVanishEpoch((prev) => prev + 1);
-    }
-    setTrackedMoveCount(moveCount);
-    setPrevOccupiedKeys(nextOccupied);
-    setPrevOccupiedSnapshot(cells.filter((c) => c.color !== null));
-    setPoppingCells(newlyPlaced);
-  }
-
-  const poppingKeys = useMemo(
-    () => new Set(poppingCells.map((c) => c.key)),
-    [poppingCells],
-  );
-
-  useEffect(() => {
-    if (poppingCells.length === 0) return;
-    const timer = setTimeout(() => setPoppingCells([]), CELL_POP_DURATION_MS + 15);
-    return () => clearTimeout(timer);
-  }, [poppingCells]);
-
-  useEffect(() => {
-    if (vanishingCells.length === 0) return;
-    const timer = setTimeout(() => setVanishingCells([]), RESTART_VANISH_DURATION_MS + 20);
-    return () => clearTimeout(timer);
-  }, [vanishingCells]);
+  const {
+    enteringCells,
+    enteringKeys,
+    exitingCells,
+    enterEpoch,
+    exitEpoch,
+  } = useBoardCellTransitions({
+    cells,
+    getKey: getFitCellKey,
+    isOccupied: isFitCellOccupied,
+    getVisualSignature: getFitCellVisualSig,
+    enterDurationMs: CELL_ENTER_DURATION_MS,
+    exitDurationMs: CELL_EXIT_DURATION_MS,
+    reduceMotion,
+  });
 
   const layout = useMemo(() => computeFitBoardLayout(cells), [cells]);
   const drawRadius = layout.hexSize * 0.91;
@@ -176,7 +153,7 @@ export function HexFitBoardSvg({
           const cx = layout.offsetX + x;
           const cy = layout.offsetY + y;
 
-          if (!cell.color || poppingKeys.has(cell.key)) {
+          if (!cell.color || enteringKeys.has(cell.key)) {
             return (
               <HexEmptyCellSvg
                 key={cell.key}
@@ -203,20 +180,21 @@ export function HexFitBoardSvg({
         })}
       </Svg>
 
-      {poppingCells.length > 0 ? (
+      {enteringCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
-          {poppingCells.map((cell) => {
+          {enteringCells.map((cell) => {
             const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
             const left = (layout.offsetX + x) * scale - halfPopBox;
             const top = (layout.offsetY + y) * scale - halfPopBox;
             return (
               <AnimatedFade
-                key={`fit-pop-${moveCount}-${cell.key}`}
-                triggerKey={`fit-pop-${moveCount}-${cell.key}`}
+                key={`fit-enter-${enterEpoch}-${cell.key}`}
+                triggerKey={`fit-enter-${enterEpoch}-${cell.key}`}
                 animateOnMount
-                fromOpacity={0.35}
-                fromScale={0.76}
-                durationMs={CELL_POP_DURATION_MS}
+                fromOpacity={0.3}
+                fromScale={0.72}
+                spring={MOTION_SPRINGS.snappy}
+                durationMs={CELL_ENTER_DURATION_MS}
                 reduceMotion={reduceMotion}
                 style={[styles.cellPopBox, { left, top, width: popBoxSize, height: popBoxSize }]}
               >
@@ -236,22 +214,22 @@ export function HexFitBoardSvg({
         </View>
       ) : null}
 
-      {vanishingCells.length > 0 ? (
+      {exitingCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
-          {vanishingCells.map((cell) => {
+          {exitingCells.map((cell) => {
             const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
             const left = (layout.offsetX + x) * scale - halfPopBox;
             const top = (layout.offsetY + y) * scale - halfPopBox;
             return (
               <AnimatedClearPop
-                key={`fit-vanish-${vanishEpoch}-${cell.key}`}
-                triggerKey={`fit-vanish-${vanishEpoch}-${cell.key}`}
+                key={`fit-exit-${exitEpoch}-${cell.key}`}
+                triggerKey={`fit-exit-${exitEpoch}-${cell.key}`}
                 originX={left}
                 originY={top}
-                liftDistance={0}
-                durationMs={RESTART_VANISH_DURATION_MS}
+                liftDistance={CELL_EXIT_LIFT_DISTANCE * scale}
+                durationMs={CELL_EXIT_DURATION_MS}
                 reduceMotion={reduceMotion}
-                accessibilityLabel="fit-restart-vanish"
+                accessibilityLabel="fit-tile-exit"
                 style={[styles.cellPopBox, { width: popBoxSize, height: popBoxSize }]}
               >
                 <Svg width="100%" height="100%" viewBox={`0 0 ${popSvgSize} ${popSvgSize}`}>

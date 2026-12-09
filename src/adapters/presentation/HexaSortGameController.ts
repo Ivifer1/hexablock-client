@@ -31,8 +31,10 @@ import {
 import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
 import { UndoRedoUseCase } from '../../application/use-cases/undo-redo.use-case';
+import type { IBoard } from '../../domain/board/iboard';
 import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { SeededRandom } from '../../domain/random/seeded-random';
+import type { GameEvent } from '../../domain/rules/game-event';
 import { GameStatus } from '../../domain/rules/game-status';
 import { HexCoord } from '../../domain/topology/hex-coord';
 import type { HexDirection } from '../../domain/topology/hex-direction';
@@ -49,6 +51,7 @@ import {
   playSortCascadeAnimation,
   type CascadeAnimationFrame,
 } from './sort-cascade-animator';
+import { playSortUndoAnimation } from './sort-undo-animator';
 
 export interface SortLevelCompletedSummary {
   readonly gameId: GameId;
@@ -79,6 +82,15 @@ export interface HexaSortGameControllerConfig {
 interface PreviewTarget {
   readonly key: string;
   readonly isValid: boolean;
+}
+
+interface SortTurnTrace {
+  readonly placedCoord: HexCoord;
+  readonly placedTiles: readonly string[];
+  readonly events: readonly GameEvent[];
+  readonly moveNumber: number;
+  readonly afterBoard: IBoard<ColorStack, HexCoord, HexDirection>;
+  readonly afterGoalsCompleted: number;
 }
 
 const SORT_GAME_ID: GameId = 'sort';
@@ -137,6 +149,7 @@ export class HexaSortGameController
   private preview: PreviewTarget | null = null;
   private lastPointsEarned: number | null = null;
   private outcomeNotified = false;
+  private lastTurnTrace: SortTurnTrace | null = null;
 
   public constructor(config: HexaSortGameControllerConfig) {
     this.output = config.output;
@@ -220,6 +233,7 @@ export class HexaSortGameController
     this.preview = null;
     this.lastPointsEarned = null;
     this.outcomeNotified = false;
+    this.lastTurnTrace = null;
 
     const factory = new HexaSortVariantFactory({ level });
     const random = new SeededRandom(level.seed);
@@ -309,6 +323,14 @@ export class HexaSortGameController
     }
 
     this.recordTurnScore(outcome);
+    this.lastTurnTrace = {
+      placedCoord: coord,
+      placedTiles: [...beforeState.currentStack.tiles],
+      events: outcome.events,
+      moveNumber: outcome.state.moveCount,
+      afterBoard: outcome.state.board,
+      afterGoalsCompleted: outcome.state.goalsCompleted,
+    };
     const completed = await this.runCascadeAnimation(beforeState, coord, outcome, generation);
     if (!completed) {
       return true;
@@ -401,16 +423,43 @@ export class HexaSortGameController
     if (!this.undoRedoUseCase || !this.engine || this.isPaused || this.isAnimating) {
       return false;
     }
+    const trace = this.lastTurnTrace;
+    const generation = this.sessionGeneration;
     const response = await this.undoRedoUseCase.execute({
       direction: HistoryDirection.UNDO,
     });
     if (!response.outcome.success) {
       return false;
     }
+    this.lastTurnTrace = null;
     this.preview = null;
     this.lastPointsEarned = null;
     this.outcomeNotified = false;
     this.sfxPlayer?.playSfx(STANDARD_SOUND_EFFECTS.UNDO);
+
+    if (trace && this.animationStepDelayMs > 0) {
+      this.isAnimating = true;
+      this.animationBaseGoals = trace.afterGoalsCompleted;
+      await playSortUndoAnimation({
+        afterBoard: trace.afterBoard,
+        placedCoord: trace.placedCoord,
+        placedTiles: trace.placedTiles,
+        events: trace.events,
+        moveNumber: trace.moveNumber,
+        stepDelayMs: this.animationStepDelayMs,
+        isCancelled: () => this.sessionGeneration !== generation,
+        onFrame: (frame) => {
+          this.animationFrame = frame;
+          this.publishView();
+        },
+      });
+      if (this.sessionGeneration !== generation) {
+        return true;
+      }
+      this.isAnimating = false;
+      this.animationFrame = null;
+    }
+
     this.publishView();
     return true;
   }

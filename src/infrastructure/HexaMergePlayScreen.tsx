@@ -191,17 +191,11 @@ export function HexaMergePlayScreen({
     return () => clearTimeout(timer);
   }, [vanishingBoard]);
 
-  const reservedVerticalSpace = showDirectionPad
-    ? layout.compact
-      ? 395
-      : 425
-    : layout.compact
-      ? 260
-      : 290;
+  const reservedVerticalSpace = layout.compact ? 360 : 390;
   const maxBoardSize = Math.max(
     180,
     Math.min(
-      showDirectionPad ? 340 : 360,
+      340,
       viewportWidth - layout.horizontalPadding * 2,
       viewportHeight - reservedVerticalSpace,
     ),
@@ -513,6 +507,7 @@ export function HexaMergePlayScreen({
         <HexDirectionPad
           accentColor={resolvedAccent}
           theme={theme}
+          isDark={isDark}
           canUndo={view.canUndo}
           disabled={isInteractionDisabled}
           showDirections={showDirectionPad}
