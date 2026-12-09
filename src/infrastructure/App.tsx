@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, AppState } from 'react-native';
 import type {
   IAuthNavigationPort,
   IDefeatNavigationPort,
@@ -488,6 +488,46 @@ export default function App() {
       unsubscribeMergeGame();
       unsubscribeSortGame();
       unsubscribePause();
+    };
+  }, []);
+
+  const isPauseOpen = pauseView?.isOpen ?? false;
+  const pauseOpenRef = useRef(isPauseOpen);
+
+  useEffect(() => {
+    pauseOpenRef.current = isPauseOpen;
+  }, [isPauseOpen]);
+
+  useEffect(() => {
+    if (isBooting) return;
+    const trackId = compositionRoot.screenMusicPolicy.resolveTrack(activeScreen);
+    if (trackId === null) {
+      compositionRoot.musicPlayer.stopMusic();
+      return;
+    }
+    compositionRoot.musicPlayer.playMusic(trackId);
+  }, [activeScreen, isBooting]);
+
+  useEffect(() => {
+    if (isBooting) return;
+    if (isPauseOpen) {
+      compositionRoot.musicPlayer.pauseMusic();
+    } else {
+      compositionRoot.musicPlayer.resumeMusic();
+    }
+  }, [isPauseOpen, isBooting]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        compositionRoot.musicPlayer.pauseMusic();
+      } else if (!pauseOpenRef.current) {
+        compositionRoot.musicPlayer.resumeMusic();
+      }
+    });
+    return () => {
+      subscription.remove();
+      compositionRoot.musicPlayer.stopMusic();
     };
   }, []);
 
