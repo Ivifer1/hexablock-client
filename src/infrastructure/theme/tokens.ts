@@ -70,7 +70,7 @@ export const LETTER_SPACING = {
 } as const;
 
 export const BRAND_COLOR = {
-  suiteMark: '#13968A',
+  suiteMark: '#0891B2',
 } as const;
 
 export const MODE_PALETTE = {
@@ -239,24 +239,24 @@ export const LIGHT_THEME = {
 
   shadowLow: {
     shadowColor: '#1E2229',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
   shadowMedium: {
     shadowColor: '#1E2229',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   shadowGlowPrimary: {
     shadowColor: '#0891B2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.30,
-    shadowRadius: 16,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.20,
+    shadowRadius: 10,
+    elevation: 3,
   },
   /** Soft-UI emboss for interactive surfaces on cream backgrounds. */
   shadowSoftUp: {
@@ -302,24 +302,24 @@ export const DARK_THEME = {
 
   shadowLow: {
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.16,
+    shadowRadius: 3,
+    elevation: 1,
   },
   shadowMedium: {
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.55,
-    shadowRadius: 24,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 4,
   },
   shadowGlowPrimary: {
     shadowColor: '#0891B2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 20,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.30,
+    shadowRadius: 12,
+    elevation: 3,
   },
   shadowSoftUp: {
     shadowColor: '#3A4158',

@@ -138,6 +138,7 @@ export function HomeModeCard({
               {
                 minHeight: layout.progressBadgeMinHeight,
                 backgroundColor: withAlpha(accent, isDark ? '2B' : '1A'),
+                borderColor: withAlpha(accent, isDark ? '66' : '4D'),
               },
             ]}
           >
@@ -208,6 +209,7 @@ function createStyles(theme: Theme) {
     },
     progressBadge: {
       borderRadius: RADIUS.full,
+      borderWidth: BORDER_WIDTH.thin,
       paddingHorizontal: SPACING.s3,
       paddingVertical: 2,
       justifyContent: 'center',

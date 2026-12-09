@@ -92,7 +92,6 @@ function createStyles(theme: Theme) {
       borderColor: theme.borderDefault,
       padding: SPACING.s5,
       gap: SPACING.s4,
-      ...theme.shadowLow,
     },
     profileRow: {
       flexDirection: 'row',
