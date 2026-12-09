@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   GestureDetector,
@@ -7,6 +7,7 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -810,8 +811,8 @@ const ORBITAL_WHEEL_SPRING = {
   mass: 0.78,
 } as const;
 
-const ORBITAL_VELOCITY_PROJECTION = 0.14;
-const ORBITAL_MAX_VELOCITY_STEPS = 2.5;
+const ORBITAL_VELOCITY_PROJECTION = 0.08;
+const ORBITAL_MAX_VELOCITY_STEPS = 1.25;
 
 function normalizeWheelIndex(value: number, count: number): number {
   if (count <= 0) return 0;
@@ -862,8 +863,8 @@ function OrbitalSlot({
     const depth = (Math.cos(angle) + 1) / 2; // C∞ smooth: 1 at front, 0 at back
 
     const translateX = Math.sin(angle) * orbitRadius;
-    const scale = 0.16 + 0.84 * Math.pow(depth, 2.9);
-    const opacity = depth < 0.08 ? 0 : Math.pow(depth, 1.5);
+    const scale = 0.12 + 0.88 * Math.pow(depth, 3.05);
+    const opacity = depth < 0.14 ? 0 : Math.pow(depth, 2.55);
     const zIndex = Math.round(depth * 100);
     const elevation = Math.round(depth * 12);
 
@@ -904,6 +905,7 @@ export function OrbitalCarousel({
 }: OrbitalCarouselProps) {
   const wheelPos = useSharedValue(selectedIndex);
   const dragStartPos = useSharedValue(selectedIndex);
+  const dragStartTranslationX = useSharedValue(0);
   const lastReportedNormRef = useRef(selectedIndex);
   const isDraggingRef = useRef(false);
   const onSelectIndexRef = useRef(onSelectIndex);
@@ -913,20 +915,12 @@ export function OrbitalCarousel({
   }, [onSelectIndex]);
 
   const reportIndex = useCallback(
-    (rawIndex: number, isMidDrag: boolean) => {
+    (rawIndex: number) => {
       if (count <= 1) return;
       const norm = normalizeWheelIndex(rawIndex, count);
       if (norm !== lastReportedNormRef.current) {
         lastReportedNormRef.current = norm;
-        const callback = onSelectIndexRef.current;
-        if (!callback) return;
-        if (isMidDrag) {
-          startTransition(() => {
-            callback(norm);
-          });
-        } else {
-          callback(norm);
-        }
+        onSelectIndexRef.current?.(norm);
       }
     },
     [count],
@@ -951,14 +945,16 @@ export function OrbitalCarousel({
     enabled: count > 1,
     activeOffsetX: [-PAN_ACTIVATION_OFFSET_PX, PAN_ACTIVATION_OFFSET_PX],
     runOnJS: true,
-    onActivate: () => {
+    onActivate: (event) => {
       isDraggingRef.current = true;
+      cancelAnimation(wheelPos);
       dragStartPos.set(wheelPos.value);
+      dragStartTranslationX.set(event.translationX);
     },
     onUpdate: (event) => {
-      const nextPos = dragStartPos.value - event.translationX / stepPx;
+      const deltaX = event.translationX - dragStartTranslationX.value;
+      const nextPos = dragStartPos.value - deltaX / stepPx;
       wheelPos.set(nextPos);
-      reportIndex(Math.round(nextPos), true);
     },
     onDeactivate: (event) => {
       isDraggingRef.current = false;
@@ -973,7 +969,7 @@ export function OrbitalCarousel({
           );
       const target = Math.round(wheelPos.value + velocitySteps);
       wheelPos.set(reduceMotion ? target : withSpring(target, ORBITAL_WHEEL_SPRING));
-      reportIndex(target, false);
+      reportIndex(target);
     },
     onFinalize: () => {
       isDraggingRef.current = false;

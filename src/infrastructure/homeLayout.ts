@@ -124,7 +124,7 @@ export function computeHomeLayoutMetrics(
     8;
 
   const maxShowcaseByHeight = availableBodyHeight - Math.ceil(fixedVerticalHeight);
-  const targetShowcase = wide ? 256 : compact ? 186 : narrow ? 168 : 230;
+  const targetShowcase = wide ? 276 : compact ? 200 : narrow ? 182 : 248;
   const showcaseSize = Math.max(
     104,
     Math.min(targetShowcase, maxShowcaseByWidth, maxShowcaseByHeight),

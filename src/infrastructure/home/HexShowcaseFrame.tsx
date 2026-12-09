@@ -250,8 +250,8 @@ export function HexShowcaseFrame({
 
   const activeIdx = items && items.length > 0 ? selectedIndex : 0;
   const count = wheelItems.length;
-  const orbitRadius = Math.round(showcaseSize * 0.57);
-  const stepPx = Math.max(82, Math.round(showcaseSize * 0.42));
+  const orbitRadius = Math.round(showcaseSize * 0.52);
+  const stepPx = Math.max(120, Math.round(showcaseSize * 0.65));
 
   const handleSelectIndex = (targetIdx: number) => {
     if (onSelectIndex) {
