@@ -3,7 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SoundEffectId } from '../../application/ports';
 import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
 import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
-import { RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  withAlpha,
+  type Theme,
+} from '../theme';
 
 export interface SettingsToggleRowProps {
   readonly testID: string;
@@ -14,11 +21,6 @@ export interface SettingsToggleRowProps {
   readonly isDark: boolean;
   readonly soundEffect?: SoundEffectId | 'none';
   readonly onToggle: (nextValue: boolean) => void;
-}
-
-function withAlpha(hex: string, alphaHex: string): string {
-  if (/^#[0-9A-Fa-f]{6}$/.test(hex)) return `${hex}${alphaHex}`;
-  return hex;
 }
 
 export function SettingsToggleRow({
@@ -121,16 +123,19 @@ function createStyles(theme: Theme, isDark: boolean) {
       width: 56,
       height: 32,
       borderRadius: RADIUS.full,
-      padding: 4,
+      borderWidth: BORDER_WIDTH.thin,
+      padding: 3,
       justifyContent: 'center',
       flexShrink: 0,
     },
     trackActive: {
       backgroundColor: theme.primary,
+      borderColor: 'transparent',
       alignItems: 'flex-start',
     },
     trackInactive: {
       backgroundColor: theme.surfaceSubdued,
+      borderColor: theme.borderDefault,
       alignItems: 'flex-start',
     },
     knob: {

@@ -1,17 +1,19 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import {
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  withAlpha,
+  type Theme,
+} from '../theme';
 import { AlertCircleIcon } from '../ui-icons/SettingsIcons';
 
 export interface SettingsErrorBannerProps {
   readonly message: string;
   readonly theme: Theme;
   readonly isDark: boolean;
-}
-
-function withAlpha(hex: string, alphaHex: string): string {
-  if (/^#[0-9A-Fa-f]{6}$/.test(hex)) return `${hex}${alphaHex}`;
-  return hex;
 }
 
 export function SettingsErrorBanner({

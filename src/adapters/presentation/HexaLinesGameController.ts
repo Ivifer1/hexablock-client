@@ -16,7 +16,10 @@ import {
   type IUseCase,
 } from '../../application/ports';
 import type { IGamePlayOutputPort } from '../../application/ports/output/IGamePlayOutputPort';
-import { AudioFeedbackUseCaseDecorator } from '../../application/aspects/audio-feedback-use-case.decorator';
+import {
+  AudioFeedbackUseCaseDecorator,
+  type IUseCaseAspectPipeline,
+} from '../../application/aspects';
 import {
   ApplyMoveUseCase,
   type ApplyMoveRequest,
@@ -58,6 +61,7 @@ export interface HexaLinesGameControllerConfig {
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
   readonly seedProvider?: () => number;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
 }
 
 interface PreviewSnapshot {
@@ -89,6 +93,7 @@ export class HexaLinesGameController
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
   private readonly seedProvider: () => number;
+  private readonly aspectPipeline?: IUseCaseAspectPipeline;
 
   private engine?: GameEngine<
     HexaLinesColor,
@@ -129,6 +134,7 @@ export class HexaLinesGameController
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.onMatchCompleted = config.onMatchCompleted;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
+    this.aspectPipeline = config.aspectPipeline;
   }
 
   public async start(gameId: GameId): Promise<void> {
@@ -302,14 +308,20 @@ export class HexaLinesGameController
       random,
       undoLimit: this.factory.createUndoLimit(),
     });
-    const startUseCase = new StartGameUseCase(this.engine);
+    const baseStart = new StartGameUseCase(this.engine);
+    const startUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseStart, 'lines.start_game')
+      : baseStart;
     const baseApplyMove = new ApplyMoveUseCase(this.engine);
-    this.applyMoveUseCase = this.audioListener
+    const withAudio = this.audioListener
       ? new AudioFeedbackUseCaseDecorator({
           inner: baseApplyMove,
           audioListener: this.audioListener,
         })
       : baseApplyMove;
+    this.applyMoveUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(withAudio, 'lines.apply_move')
+      : withAudio;
 
     const initialState = this.factory.createInitialState(pieceSource);
     await startUseCase.execute({ initialState });

@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { SettingsSessionDTO } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   RADIUS,
   SPACING,
   TYPOGRAPHY,
-  withAlpha,
   type Theme,
 } from '../theme';
 import { AppButton, UserAvatar } from '../ui';
@@ -66,19 +65,18 @@ export function SettingsAccountCard({
             </View>
           </View>
 
-          <Pressable
+          <AppButton
             testID="settings-logout-button"
-            accessibilityRole="button"
-            accessibilityLabel={logoutLabel}
+            label={logoutLabel}
             onPress={onPressLogout}
-            style={({ pressed }) => [
-              styles.logoutButton,
-              pressed && styles.buttonPressed,
-            ]}
-          >
-            <LogoutIcon color={theme.danger} size={18} />
-            <Text style={styles.logoutLabel}>{logoutLabel}</Text>
-          </Pressable>
+            theme={theme}
+            isDark={isDark}
+            variant="dangerOutline"
+            size="m"
+            shape="pill"
+            fullWidth
+            leftIcon={({ color, size }) => <LogoutIcon color={color} size={size} />}
+          />
         </View>
       ) : (
         <View style={styles.authenticatedContent}>
@@ -125,7 +123,6 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       gap: SPACING.s3,
-      ...theme.shadowLow,
     },
     eyebrow: {
       fontSize: TYPOGRAPHY.overline.fontSize + 1,
@@ -158,29 +155,6 @@ function createStyles(theme: Theme) {
       fontSize: TYPOGRAPHY.caption.fontSize,
       lineHeight: TYPOGRAPHY.caption.lineHeight,
       color: theme.textSecondary,
-    },
-    logoutButton: {
-      minHeight: SPACING.touchTargetMin,
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surfaceSubdued,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: withAlpha(theme.danger, '38'),
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: SPACING.s2,
-    },
-    logoutLabel: {
-      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
-      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
-      fontWeight: '700',
-      color: theme.danger,
-    },
-    buttonPressed: {
-      opacity: 0.9,
-      transform: [{ scale: 0.98 }],
     },
   });
 }

@@ -275,7 +275,7 @@ describe('SettingsScreen UI (02 · Ajustes & UC-007)', () => {
 
   it('should_confirm_before_signing_out_when_authenticated', async () => {
     // Arrange
-    const { getByTestId, getByText, queryByTestId, queryByText, rerenderLatest } =
+    const { getByTestId, getByText, queryByTestId, rerenderLatest } =
       await renderSettings({
         isAuthenticated: true,
         displayName: 'Leo',

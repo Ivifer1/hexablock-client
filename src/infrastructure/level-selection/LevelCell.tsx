@@ -182,13 +182,10 @@ function createStyles(theme: Theme, accentColor: string, isDark: boolean) {
       borderColor: theme.borderDefault,
       padding: SPACING.s3,
       justifyContent: 'space-between',
-      ...theme.shadowLow,
     },
     cellLocked: {
       backgroundColor: theme.surfaceSubdued,
       borderColor: theme.borderDefault,
-      shadowOpacity: 0,
-      elevation: 0,
     },
     cellAvailable: {
       backgroundColor: blendHex(theme.surface, accentColor, isDark ? 0.16 : 0.08),

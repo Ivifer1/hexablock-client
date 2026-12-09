@@ -4,6 +4,7 @@ import {
   AudioCatalog,
   AudioManager,
   CompositeGameEventSoundPolicy,
+  FitEventSoundPolicy,
   GameAudioEventListener,
   GameEventSoundMapPolicy,
   MapScreenMusicPolicy,
@@ -37,7 +38,9 @@ import {
   HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
+  LocalFitLevelSource,
   LocalSortLevelSource,
+  mapRemoteFitLevel,
   PersistentTokenStore,
   mapRemoteSortLevel,
   type HttpFetch,
@@ -45,8 +48,23 @@ import {
 } from '../adapters/http';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
+  HybridProgressRepository,
+  InMemoryKeyValueStorage,
+  LocalProgressRepository,
+  PersistentAudioSettingsPreference,
+  PersistentHomeSelectionPreference,
+  PersistentLocalePreference,
+  PersistentThemePreference,
+} from '../adapters/persistence';
+import {
+  LoggerErrorReporterAdapter,
+  StructuredLoggerAdapter,
+  SystemClockAdapter,
+} from '../adapters/system';
+import {
   AuthOutputStore,
   DefeatOutputStore,
+  FitPlayOutputStore,
   GameControlsOutputStore,
   GameHudOutputStore,
   GamePlayOutputStore,
@@ -72,6 +90,7 @@ import {
   DefaultOutcomeMetricsPolicy,
   DefeatController,
   DefeatPresenter,
+  HexaFitGameController,
   HexaLinesGameController,
   HexaRelicGameController,
   HexaMergeGameController,
@@ -79,7 +98,6 @@ import {
   HomeController,
   type MatchCompletedSummary,
   HomePresenter,
-  HomeSelectionPreference,
   InMemoryAudioSettingsPreference,
   InMemoryHomeSessionReader,
   InMemoryLocalePreference,
@@ -115,6 +133,10 @@ import {
   type IVictoryPresenter,
   type OutcomeFixtureCatalog,
 } from '../adapters/presentation';
+import {
+  StandardUseCaseAspectPipeline,
+  type IUseCaseAspectPipeline,
+} from '../application/aspects';
 import type { GameModeDescriptor } from '../application/modes';
 import {
   STANDARD_MUSIC_TRACKS,
@@ -130,8 +152,13 @@ import {
   type IAuthMockModeController,
   type IAuthNavigationPort,
   type IAuthValidationPolicy,
+  type IClockPort,
   type IDefeatController,
   type IDefeatNavigationPort,
+  type IErrorReporterPort,
+  type IFitHistoryController,
+  type IFitMoveActionsController,
+  type IFitSessionController,
   type IGameAudioEventListener,
   type IGameEventSoundPolicy,
   type IGameModeRegistry,
@@ -143,18 +170,21 @@ import {
   type IHomeProgressProvider,
   type IHomeSelectionPreference,
   type IHomeSessionReader,
+  type IKeyValueStoragePort,
   type ILevelCatalogProvider,
   type ILevelSelectionController,
   type ILevelSelectionNavigationPort,
   type ILocaleCatalog,
   type ILocaleController,
   type ILocalePreference,
+  type ILoggerPort,
   type IMusicPlayer,
   type IOutcomeFixtureProvider,
   type IOutcomeMetricsPolicy,
   type IOutcomeMetricsPolicyRegistry,
   type IPauseController,
   type IPauseNavigationPort,
+  type IProgressRepository,
   type IRoguelikeActionsController,
   type IRoguelikeController,
   type IRoguelikePackController,
@@ -179,6 +209,7 @@ import { LINES_EVENT_TYPES } from '../domain/variants/hexa-lines';
 import type {
   AuthEntryOrigin,
   AuthScreenMode,
+  FitPlayViewDTO,
   GameId,
   LevelSelectionItemDTO,
   ScreenLoadState,
@@ -189,7 +220,7 @@ import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
 import type { ModeIconComponent } from './mode-icons';
-import { ExpoTokenStorage } from './storage';
+import { AsyncStorageKeyValueStore, ExpoTokenStorage } from './storage';
 
 const NOOP_NAVIGATOR: IHomeNavigationPort = {
   navigate: () => undefined,
@@ -269,6 +300,11 @@ export interface CompositionRootOptions {
   readonly apiBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
   readonly tokenStorage?: ITokenStoragePort;
+  readonly keyValueStorage?: IKeyValueStoragePort;
+  readonly logger?: ILoggerPort;
+  readonly clock?: IClockPort;
+  readonly errorReporter?: IErrorReporterPort;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -309,6 +345,7 @@ export class CompositionRoot {
   public readonly roguelikeOutput: RoguelikeOutputStore;
   public readonly mergePlayOutput: MergePlayOutputStore;
   public readonly sortPlayOutput: SortPlayOutputStore;
+  public readonly fitPlayOutput: FitPlayOutputStore;
   public readonly levelSelectionOutput: LevelSelectionOutputStore;
   public readonly victoryOutput: VictoryOutputStore;
   public readonly defeatOutput: DefeatOutputStore;
@@ -363,10 +400,17 @@ export class CompositionRoot {
   public readonly mergeGamePlayController: IMergeGamePlayController;
   public readonly sortSessionController: ISortSessionController;
   public readonly sortMoveActions: ISortMoveActionsController;
+  public readonly fitSessionController: IFitSessionController;
+  public readonly fitMoveActions: IFitMoveActionsController;
+  public readonly fitHistoryController: IFitHistoryController;
   public readonly pauseNavigator: IPauseNavigationPort;
   public readonly pausePresenter: IPausePresenter;
   public readonly pauseController: IPauseController;
   public readonly textCatalog: ITextCatalog;
+  public readonly logger: ILoggerPort;
+  public readonly clock: IClockPort;
+  public readonly errorReporter: IErrorReporterPort;
+  public readonly aspectPipeline: IUseCaseAspectPipeline;
 
   private readonly settingsState: SettingsStateHolder;
   private readonly authState: AuthStateHolder;
@@ -374,7 +418,12 @@ export class CompositionRoot {
   private readonly sessionBestScores = new Map<GameId, number>();
   private readonly sessionCompletedLevels = new Map<GameId, number>();
   private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
-  private readonly progressRepository?: HttpProgressRepository;
+  private readonly progressRepository: IProgressRepository;
+  private readonly keyValueStorage: IKeyValueStoragePort;
+  private readonly persistentAudioPreference?: PersistentAudioSettingsPreference;
+  private readonly persistentLocalePreference?: PersistentLocalePreference;
+  private readonly persistentThemePreference?: PersistentThemePreference;
+  private readonly persistentHomeSelectionPreference?: PersistentHomeSelectionPreference;
   private readonly liveAuthGateway?: HttpAuthGateway;
   private readonly pauseState: PauseStateHolder;
 
@@ -412,6 +461,17 @@ export class CompositionRoot {
     }
 
     this.modeRegistry = new GameModeRegistry(descriptors);
+    this.logger = options.logger ?? new StructuredLoggerAdapter();
+    this.clock = options.clock ?? new SystemClockAdapter();
+    this.errorReporter =
+      options.errorReporter ?? new LoggerErrorReporterAdapter(this.logger);
+    this.aspectPipeline =
+      options.aspectPipeline ??
+      new StandardUseCaseAspectPipeline({
+        logger: this.logger,
+        clock: this.clock,
+        errorReporter: this.errorReporter,
+      });
     this.modeIconResolver = new StaticAssetResolver(iconEntries);
     this.previewAssetResolver = new StaticAssetResolver(previewEntries);
     this.homeOutput = new HomeOutputStore();
@@ -423,14 +483,25 @@ export class CompositionRoot {
     this.roguelikeOutput = new RoguelikeOutputStore();
     this.mergePlayOutput = new MergePlayOutputStore();
     this.sortPlayOutput = new SortPlayOutputStore();
+    this.fitPlayOutput = new FitPlayOutputStore();
     this.levelSelectionOutput = new LevelSelectionOutputStore();
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
     this.pauseOutput = new PauseOutputStore();
-    this.homeSelectionPreference = new HomeSelectionPreference();
+    this.keyValueStorage =
+      options.keyValueStorage ??
+      (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
+    this.persistentHomeSelectionPreference = new PersistentHomeSelectionPreference(
+      this.keyValueStorage,
+    );
+    this.homeSelectionPreference = this.persistentHomeSelectionPreference;
     this.progressProvider =
       options.progressProvider ??
       new DefaultHomeProgressProvider({
+        bestScore: (descriptor) => ({
+          kind: 'BEST_SCORE',
+          bestScore: this.sessionBestScores.get(descriptor.id) ?? 0,
+        }),
         levels: (descriptor) => ({
           kind: 'LEVELS',
           completed: this.sessionCompletedLevels.get(descriptor.id) ?? 0,
@@ -464,12 +535,21 @@ export class CompositionRoot {
     this.sessionActions =
       options.sessionActions ??
       new InMemorySessionActions(mutableSession, () => tokenStore.clear());
-    this.themePreference = options.themePreference ?? new InMemoryThemePreference();
+    this.persistentThemePreference = options.themePreference
+      ? undefined
+      : new PersistentThemePreference(this.keyValueStorage);
+    this.themePreference =
+      options.themePreference ?? this.persistentThemePreference ?? new InMemoryThemePreference();
     this.themeController =
       options.themeController ??
       new ThemeController(this.themePreference, options.initialThemeMode ?? 'light');
+    this.persistentAudioPreference = options.audioSettingsPreference
+      ? undefined
+      : new PersistentAudioSettingsPreference(this.keyValueStorage);
     this.audioSettingsPreference =
-      options.audioSettingsPreference ?? new InMemoryAudioSettingsPreference();
+      options.audioSettingsPreference ??
+      this.persistentAudioPreference ??
+      new InMemoryAudioSettingsPreference();
     const useWebAudio = hasWebAudioSupport();
     const useNativeAudio = !useWebAudio && !isTestRuntime();
     const nativeDriver = useNativeAudio ? new ExpoAudioOutputDriver() : null;
@@ -553,12 +633,22 @@ export class CompositionRoot {
       powerUpSoundId: STANDARD_SOUND_EFFECTS.UI_CONFIRM,
       relicActionSoundId: STANDARD_SOUND_EFFECTS.UI_CONFIRM,
     });
+    const fitSoundPolicy = new FitEventSoundPolicy({
+      placeSoundId: STANDARD_SOUND_EFFECTS.PIECE_PLACE,
+      rotateSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
+      removeSoundId: UI_SOUND_EFFECTS.UI_TOGGLE,
+      seamFitSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      halfMilestoneSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      nearCompleteSoundId: UI_SOUND_EFFECTS.COMBO_SUPER,
+      completeSoundId: STANDARD_SOUND_EFFECTS.VICTORY,
+    });
     const compositeEventSoundPolicy = new CompositeGameEventSoundPolicy([
       tieredLinesClearSoundPolicy,
       defaultLinesSoundPolicy,
       mergeSoundPolicy,
       sortSoundPolicy,
       relicSoundPolicy,
+      fitSoundPolicy,
       ...(options.gameEventSoundPolicies ?? []),
     ]);
     this.gameAudioListener = new GameAudioEventListener({
@@ -566,7 +656,13 @@ export class CompositionRoot {
       eventSoundPolicy: compositeEventSoundPolicy,
     });
     this.localeCatalog = options.localeCatalog ?? new StaticLocaleCatalog(DEFAULT_LOCALES);
-    this.localePreference = options.localePreference ?? new InMemoryLocalePreference();
+    this.persistentLocalePreference = options.localePreference
+      ? undefined
+      : new PersistentLocalePreference(this.keyValueStorage);
+    this.localePreference =
+      options.localePreference ??
+      this.persistentLocalePreference ??
+      new InMemoryLocalePreference();
     this.localeController =
       options.localeController ??
       new LocaleController(
@@ -673,7 +769,8 @@ export class CompositionRoot {
         maxStarsByVariant[desc.id] = desc.showsStars === false ? 0 : 3;
       }
     }
-    const progressRepository = httpClient
+    const localProgressRepository = new LocalProgressRepository(this.keyValueStorage);
+    const remoteProgressRepository = httpClient
       ? new HttpProgressRepository({
           httpClient,
           remoteGameIdMap,
@@ -682,6 +779,10 @@ export class CompositionRoot {
           levelIdRegistry,
         })
       : undefined;
+    const progressRepository: IProgressRepository = new HybridProgressRepository(
+      localProgressRepository,
+      remoteProgressRepository,
+    );
     this.progressRepository = progressRepository;
     const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
@@ -742,6 +843,7 @@ export class CompositionRoot {
       progressRepository,
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
+      aspectPipeline: this.aspectPipeline,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -780,6 +882,7 @@ export class CompositionRoot {
       progressRepository,
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
+      aspectPipeline: this.aspectPipeline,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -811,6 +914,7 @@ export class CompositionRoot {
       progressRepository,
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
+      aspectPipeline: this.aspectPipeline,
       onExitHome: () => options.onExitGameToHome?.(),
       onLevelCompleted: (summary) => {
         const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
@@ -840,6 +944,56 @@ export class CompositionRoot {
     });
     this.sortSessionController = sortController;
     this.sortMoveActions = sortController;
+    const localFitLevelSource = new LocalFitLevelSource();
+    const fitRemoteGameId = remoteGameIdMap.fit ?? 'hexa-fit';
+    const fitLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'fit',
+          remoteGameId: fitRemoteGameId,
+          mapRemoteLevel: mapRemoteFitLevel,
+          fallback: localFitLevelSource,
+          levelIdRegistry,
+        })
+      : localFitLevelSource;
+    const fitController = new HexaFitGameController({
+      output: this.fitPlayOutput,
+      catalog: this.modeRegistry,
+      levelSource: fitLevelSource,
+      progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
+      aspectPipeline: this.aspectPipeline,
+      onExitHome: () => options.onExitGameToHome?.(),
+      onLevelCompleted: (summary) => {
+        const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
+        if (summary.score > prev) {
+          this.sessionBestScores.set(summary.gameId, summary.score);
+        }
+        const prevCompleted = this.sessionCompletedLevels.get(summary.gameId) ?? 0;
+        if (summary.levelNumber > prevCompleted) {
+          this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
+        }
+        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
+        this.matchHistoryByGameId.set(
+          summary.gameId,
+          [
+            {
+              gameId: summary.gameId,
+              score: summary.score,
+              moves: summary.moves,
+              linesCleared: summary.stars,
+              maxStreak: 0,
+              finishedAtIso: summary.finishedAtIso,
+            },
+            ...list,
+          ].slice(0, 20),
+        );
+      },
+    });
+    this.fitSessionController = fitController;
+    this.fitMoveActions = fitController;
+    this.fitHistoryController = fitController;
     this.pauseState = new PauseStateHolder({
       isOpen: false,
       gameId: descriptors[0]?.id ?? 'lines',
@@ -855,6 +1009,51 @@ export class CompositionRoot {
       this.pauseNavigator,
     );
     this.textCatalog = textCatalog;
+  }
+
+  public async restorePreferences(): Promise<void> {
+    const [audio, locale, themeMode] = await Promise.all([
+      this.persistentAudioPreference?.hydrate(),
+      this.persistentLocalePreference?.hydrate(),
+      this.persistentThemePreference?.hydrate(),
+      this.persistentHomeSelectionPreference?.hydrate(),
+    ]);
+
+    if (audio) {
+      this.audioEngine.setMusicEnabled(audio.musicEnabled);
+      this.audioEngine.setSfxEnabled(audio.sfxEnabled);
+    }
+    if (locale) {
+      this.localeController.setLocale(locale);
+    }
+    if (themeMode) {
+      this.themeController.setMode(themeMode);
+    }
+
+    const modes = this.modeRegistry.findAll();
+    await Promise.all(
+      modes.map(async (mode) => {
+        try {
+          const stored = await this.progressRepository.findByVariant(mode.id);
+          if (!stored) return;
+          const prevBest = this.sessionBestScores.get(mode.id) ?? 0;
+          if (stored.bestScore > prevBest) {
+            this.sessionBestScores.set(mode.id, stored.bestScore);
+          }
+          const prevCompleted = this.sessionCompletedLevels.get(mode.id) ?? 0;
+          if (stored.completedCount > prevCompleted) {
+            this.sessionCompletedLevels.set(mode.id, stored.completedCount);
+          }
+        } catch {
+          // Ignore storage read failures during hydration.
+        }
+      }),
+    );
+
+    this.initializeHome();
+    if (this.settingsOutput.current) {
+      this.initializeSettings(this.settingsState.getSnapshot().origin);
+    }
   }
 
   public async restoreSession(): Promise<boolean> {
@@ -964,6 +1163,36 @@ export class CompositionRoot {
     this.roguelikeController.startRun(gameId);
   }
 
+  public presentRoguelikeDefeat(view: {
+    readonly gameId: GameId;
+    readonly totalScore: number;
+    readonly bestScore: number;
+    readonly ante: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_relic' },
+      reasonLabel: { key: 'defeat.reason_relic' },
+      score: view.totalScore,
+      reason: 'NO_VALID_MOVES',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.totalScore > 0 && view.totalScore >= view.bestScore,
+      secondaryStats: [
+        {
+          key: 'ante',
+          icon: 'GRID',
+          label: { key: 'relic.level_short' },
+          value: view.ante,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
+  }
+
   public initializeMergeGame(gameId: GameId): void {
     void this.mergeGamePlayController.start(gameId);
   }
@@ -1001,6 +1230,34 @@ export class CompositionRoot {
 
   public initializeSortLevel(levelNumber: number): void {
     this.sortSessionController.startLevel(levelNumber);
+  }
+
+  public initializeFitLevel(levelNumber: number): void {
+    this.fitSessionController.startLevel(levelNumber);
+  }
+
+  public presentFitVictory(view: FitPlayViewDTO, elapsedSeconds = 0): void {
+    const hasNextLevel = view.levelNumber < view.totalLevels;
+    const bestScore = this.sessionBestScores.get(view.gameId) ?? 0;
+    this.victoryPresenter.present({
+      gameId: view.gameId,
+      levelNumber: view.levelNumber,
+      title: { key: 'victory.title_level' },
+      score: view.score,
+      result: {
+        kind: 'LEVEL_STARS',
+        stars: view.starsEarned ?? 1,
+        maxStars: 3,
+        moves: view.moveCount,
+        elapsedSeconds,
+      },
+      isNewBest: view.score > 0 && view.score >= bestScore,
+      hasNextLevel,
+      canKeepPlaying: false,
+      availableActions: hasNextLevel
+        ? ['NEXT_LEVEL', 'REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME']
+        : ['REPLAY_LEVEL', 'GO_TO_LEVELS', 'GO_HOME'],
+    });
   }
 
   public presentSortVictory(view: SortPlayViewDTO): void {

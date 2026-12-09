@@ -29,7 +29,7 @@ export interface GameEngineConfig<
 }
 
 /**
- * GameEngine<TCell, TMove, TState> (Facade, Template Method & Strategy - GoF)
+ * GameEngine<TCell, TMove, TState> (Facade, Strategy & Memento - GoF)
  *
  * Generic, variant-agnostic orchestrator for any hexagonal puzzle game session.
  * Enforces session preconditions, delegates turn transformation phases to

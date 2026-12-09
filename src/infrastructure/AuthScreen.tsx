@@ -357,7 +357,6 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       gap: SPACING.s4,
-      ...theme.shadowLow,
     },
     actions: {
       gap: SPACING.s2,

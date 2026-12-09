@@ -10,8 +10,8 @@ export const HOME_TEXT_CATALOG: Readonly<
   'home.session_user': { es: 'Hola, {name}', en: 'Hi, {name}' },
   'home.hero_title': { es: '¿A qué jugamos hoy?', en: 'What shall we play today?' },
   'home.hero_subtitle': {
-    es: 'Cuatro juegos. Una aventura mental.',
-    en: 'Four games. One mental adventure.',
+    es: 'Cinco juegos. Una aventura mental.',
+    en: 'Five games. One mental adventure.',
   },
   'home.entry_direct': { es: 'Partida directa', en: 'Direct play' },
   'home.entry_levels': { es: 'Por niveles', en: 'Level mode' },

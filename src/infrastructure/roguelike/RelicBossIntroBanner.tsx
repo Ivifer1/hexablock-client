@@ -1,8 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { useReducedMotion } from '../motion';
+import {
+  blendHex,
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  TYPOGRAPHY,
+  type Theme,
+} from '../theme';
 import { AppButton } from '../ui';
 import { RelicEmblem } from './RelicSvgIcons';
+
+type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 interface RelicBossIntroBannerProps {
   readonly level: number;
@@ -11,6 +23,7 @@ interface RelicBossIntroBannerProps {
   readonly targetScore: number;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly t: TranslateFn;
   readonly onDismiss: () => void;
 }
 
@@ -23,23 +36,32 @@ export function RelicBossIntroBanner({
   targetScore,
   theme,
   isDark,
+  t,
   onDismiss,
 }: RelicBossIntroBannerProps) {
-  const [scale] = useState(() => new Animated.Value(0.75));
-  const [opacity] = useState(() => new Animated.Value(0));
+  const reduceMotion = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.85));
+  const [opacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   const [pulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
+    if (reduceMotion) {
+      scale.setValue(1);
+      opacity.setValue(1);
+      pulse.setValue(1);
+      return undefined;
+    }
+
     Animated.parallel([
       Animated.spring(scale, {
         toValue: 1,
         stiffness: 200,
-        damping: 14,
+        damping: 16,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 240,
+        duration: 220,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
@@ -47,7 +69,7 @@ export function RelicBossIntroBanner({
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
-          toValue: 1.08,
+          toValue: 1.06,
           duration: 650,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
@@ -60,7 +82,7 @@ export function RelicBossIntroBanner({
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity, pulse, scale]);
+  }, [opacity, pulse, reduceMotion, scale]);
 
   return (
     <Animated.View
@@ -80,11 +102,14 @@ export function RelicBossIntroBanner({
           <View
             style={[
               styles.alertBadge,
-              { backgroundColor: `${theme.danger}22`, borderColor: theme.danger },
+              {
+                backgroundColor: blendHex(theme.surface, theme.danger, TINT_RATIO.subtle),
+                borderColor: theme.danger,
+              },
             ]}
           >
             <Text style={[styles.alertText, { color: theme.danger }]}>
-              JEFE · NIVEL {level}
+              {t('relic.boss_badge', { n: level })}
             </Text>
           </View>
 
@@ -104,11 +129,14 @@ export function RelicBossIntroBanner({
           <View
             style={[
               styles.ruleBox,
-              { backgroundColor: `${theme.danger}14`, borderColor: `${theme.danger}44` },
+              {
+                backgroundColor: blendHex(theme.surface, theme.danger, TINT_RATIO.subtle),
+                borderColor: blendHex(theme.borderDefault, theme.danger, TINT_RATIO.strong),
+              },
             ]}
           >
             <Text style={[styles.ruleLabel, { color: theme.danger }]}>
-              CONDICION DEL JEFE
+              {t('relic.boss_condition')}
             </Text>
             <Text
               style={[
@@ -121,11 +149,11 @@ export function RelicBossIntroBanner({
           </View>
 
           <Text style={[styles.targetText, { color: theme.textSecondary }]}>
-            Objetivo: <Text style={{ color: theme.danger, fontWeight: '800' }}>{targetScore} pts</Text>
+            {t('relic.stage_target', { score: targetScore })}
           </Text>
 
           <AppButton
-            label="Enfrentar Jefe"
+            label={t('relic.boss_face')}
             size="l"
             fullWidth
             theme={theme}
@@ -152,28 +180,43 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 290,
+    maxWidth: 300,
     borderRadius: RADIUS.xl,
     borderWidth: BORDER_WIDTH.thick,
-    padding: SPACING.s4,
+    padding: SPACING.s5,
     alignItems: 'center',
-    gap: SPACING.s2,
+    gap: SPACING.s3,
   },
   alertBadge: {
-    paddingHorizontal: 14,
-    paddingVertical: 5,
+    paddingHorizontal: SPACING.s3,
+    paddingVertical: SPACING.s1,
     borderRadius: RADIUS.full,
     borderWidth: BORDER_WIDTH.thin,
   },
-  alertText: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  alertText: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.wide,
+  },
   ruleBox: {
     width: '100%',
     borderRadius: RADIUS.lg,
     borderWidth: BORDER_WIDTH.thin,
     padding: SPACING.s3,
     alignItems: 'center',
-    gap: 4,
+    gap: SPACING.s1,
   },
-  ruleLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  targetText: { fontSize: 13, fontWeight: '600' },
+  ruleLabel: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+  },
+  targetText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
 });

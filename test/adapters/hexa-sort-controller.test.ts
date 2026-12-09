@@ -105,18 +105,11 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     expect(placed).toBe(true);
     const centerCell = output.current?.cells.find((c) => c.q === 0 && c.r === 0);
     expect(centerCell?.tiles).toEqual(offeredBefore);
-    expect(output.current?.canUndo).toBe(true);
+    expect(output.current?.canUndo).toBe(false);
     expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
 
-    // Single-move undo via Memento restores empty center cell and disables further undo
-    const undone = await controller.undo();
-    expect(undone).toBe(true);
-    const restoredCenter = output.current?.cells.find((c) => c.q === 0 && c.r === 0);
-    expect(restoredCenter?.tiles).toEqual([]);
-    expect(output.current?.nextStack.tiles).toEqual(offeredBefore);
-    expect(output.current?.canUndo).toBe(false);
+    // Per specification Table 1.5, Hexa Sort disables undo
     expect(await controller.undo()).toBe(false);
-    expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.UNDO);
   });
 
   it('should_publish_level_specific_clear_threshold_and_holes_in_sort_view_dto', () => {

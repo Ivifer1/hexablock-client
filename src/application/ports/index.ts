@@ -48,6 +48,7 @@ export type { HomeDestination, IHomeNavigationPort } from './IHomeNavigationPort
 export type { IHomeProgressProvider } from './IHomeProgressProvider';
 export type { IHomeSelectionPreference } from './IHomeSelectionPreference';
 export type { HomeSessionSnapshot, IHomeSessionReader } from './IHomeSessionReader';
+export type { IKeyValueStoragePort } from './IKeyValueStoragePort';
 export type { ILevelCatalogProvider, LevelCatalogResult } from './ILevelCatalogProvider';
 export type { ILevelSelectionController } from './ILevelSelectionController';
 export type { ILevelSelectionNavigationPort } from './ILevelSelectionNavigationPort';
@@ -74,6 +75,10 @@ export type { ISessionActionsPort } from './ISessionActionsPort';
 export type { ISettingsAccountController } from './ISettingsAccountController';
 export type { ISettingsNavigationPort } from './ISettingsNavigationPort';
 export type { ISettingsPreferencesController } from './ISettingsPreferencesController';
+export type { IFitHistoryController } from './IFitHistoryController';
+export type { IFitSessionController } from './IFitSessionController';
+export type { IFitMoveActionsController } from './IFitMoveActionsController';
+export type { IFitGamePlayOutputPort } from './output/IFitGamePlayOutputPort';
 export type { ISortSessionController } from './ISortGamePlayController';
 export type { ISortMoveActionsController } from './ISortMoveActionsController';
 export type { ISortGamePlayOutputPort } from './output/ISortGamePlayOutputPort';
