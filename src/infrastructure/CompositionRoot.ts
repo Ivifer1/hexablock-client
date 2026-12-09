@@ -26,6 +26,7 @@ import {
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
+  HttpBackendStatusAdapter,
   HttpClient,
   HttpLevelCatalogProvider,
   HttpProgressRepository,
@@ -145,6 +146,7 @@ import {
   type IAuthMockModeController,
   type IAuthNavigationPort,
   type IAuthValidationPolicy,
+  type IBackendStatusPort,
   type IClockPort,
   type IDefeatController,
   type IDefeatNavigationPort,
@@ -291,6 +293,7 @@ export interface CompositionRootOptions {
   readonly isAccountSectionEnabled?: boolean;
   readonly apiBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
+  readonly backendStatusPort?: IBackendStatusPort;
   readonly tokenStorage?: ITokenStoragePort;
   readonly keyValueStorage?: IKeyValueStoragePort;
   readonly logger?: ILoggerPort;
@@ -346,6 +349,7 @@ export class CompositionRoot {
   public readonly progressProvider: IHomeProgressProvider;
   public readonly sessionReader: IHomeSessionReader;
   public readonly sessionActions: ISessionActionsPort;
+  public readonly backendStatusPort: IBackendStatusPort;
   public readonly themePreference: IThemePreference;
   public readonly themeController: IThemeController;
   public readonly audioSettingsPreference: IAudioSettingsPreference;
@@ -517,6 +521,13 @@ export class CompositionRoot {
             fetchFn: options.fetchFn,
           })
         : undefined;
+    const allowLiveStatusCheck = !isTestRuntime() || options.fetchFn !== undefined;
+    this.backendStatusPort =
+      options.backendStatusPort ??
+      new HttpBackendStatusAdapter({
+        baseUrl: allowLiveStatusCheck ? resolvedApiBaseUrl : '',
+        httpClient: allowLiveStatusCheck ? httpClient : undefined,
+      });
     this.sessionReader = options.sessionReader ?? defaultSessionReader;
     const mutableSession = isMutableSessionReader(this.sessionReader)
       ? this.sessionReader
@@ -633,6 +644,7 @@ export class CompositionRoot {
       this.modeRegistry,
       this.progressProvider,
       this.sessionReader,
+      { backendStatusReader: this.backendStatusPort },
     );
     this.homeController = new HomeController(
       this.modeRegistry,
@@ -1037,6 +1049,31 @@ export class CompositionRoot {
     });
     if (state === 'NORMAL') {
       void this.hydrateHomeProgress(isPointsAvailable);
+    }
+    void this.refreshBackendStatus(state, isPointsAvailable);
+  }
+
+  private async refreshBackendStatus(
+    state: ScreenLoadState,
+    isPointsAvailable: boolean,
+  ): Promise<void> {
+    const previous = this.backendStatusPort.getStatus();
+    const checkPromise = this.backendStatusPort.checkHealth();
+    const whileChecking = this.backendStatusPort.getStatus();
+    if (whileChecking !== previous) {
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state,
+        isPointsAvailable,
+      });
+    }
+    const next = await checkPromise;
+    if (next !== whileChecking) {
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state,
+        isPointsAvailable,
+      });
     }
   }
 

@@ -1,5 +1,6 @@
 import type { GameEntryKind, GameModeDescriptor } from '../../application/modes';
 import type {
+  IBackendStatusReader,
   IGameModeCatalog,
   IHomeProgressProvider,
   IHomeSessionReader,
@@ -31,20 +32,27 @@ const DEFAULT_ENTRY_KIND_LABEL_KEYS: Readonly<Record<GameEntryKind, string>> = {
   ROGUELIKE: 'home.entry_roguelike',
 };
 
+export interface HomePresenterOptions {
+  readonly entryKindLabelKeys?: Readonly<Record<string, string>>;
+  readonly backendStatusReader?: IBackendStatusReader;
+}
+
 export class HomePresenter implements IHomePresenter {
   private readonly entryKindLabelKeys: Readonly<Record<string, string>>;
+  private readonly backendStatusReader?: IBackendStatusReader;
 
   public constructor(
     private readonly output: IHomeOutputPort,
     private readonly catalog: IGameModeCatalog,
     private readonly progressProvider: IHomeProgressProvider = new DefaultHomeProgressProvider(),
     private readonly sessionReader: IHomeSessionReader = new InMemoryHomeSessionReader(),
-    entryKindLabelKeys: Readonly<Record<string, string>> = {},
+    options: HomePresenterOptions = {},
   ) {
     this.entryKindLabelKeys = {
       ...DEFAULT_ENTRY_KIND_LABEL_KEYS,
-      ...entryKindLabelKeys,
+      ...options.entryKindLabelKeys,
     };
+    this.backendStatusReader = options.backendStatusReader;
   }
 
   public present(input: HomePresentationInput): void {
@@ -73,6 +81,7 @@ export class HomePresenter implements IHomePresenter {
       sessionLabel: session.label,
       hasSession: session.hasSession,
       isPointsAvailable,
+      backendStatus: this.backendStatusReader?.getStatus() ?? 'OFFLINE',
     });
   }
 
@@ -148,6 +157,7 @@ export class HomePresenter implements IHomePresenter {
       sessionLabel: session.label,
       hasSession: session.hasSession,
       isPointsAvailable,
+      backendStatus: this.backendStatusReader?.getStatus() ?? 'OFFLINE',
     };
   }
 }

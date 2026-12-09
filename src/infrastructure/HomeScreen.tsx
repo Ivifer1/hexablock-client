@@ -151,6 +151,7 @@ export function HomeScreen({
         <HomeHeader
           sessionLabel={textCatalog.resolve(view.sessionLabel, locale)}
           hasSession={view.hasSession}
+          backendStatus={view.backendStatus}
           fontScale={layout.fontScale}
           theme={theme}
           isDark={isDark}

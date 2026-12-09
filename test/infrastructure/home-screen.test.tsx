@@ -3,7 +3,11 @@ import { AccessibilityInfo, View as mockRNView } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { StaticTextCatalog } from '../../src/adapters/i18n';
 import { InMemoryHomeSessionReader } from '../../src/adapters/presentation';
-import type { HomeDestination, SupportedLocale } from '../../src/application/ports';
+import type {
+  HomeDestination,
+  IBackendStatusPort,
+  SupportedLocale,
+} from '../../src/application/ports';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 import { HomeScreen } from '../../src/infrastructure/HomeScreen';
 import {
@@ -48,6 +52,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     readonly isPointsAvailable?: boolean;
     readonly isAuthenticated?: boolean;
     readonly displayName?: string | null;
+    readonly backendStatusPort?: IBackendStatusPort;
   } = {}) {
     const navigated: HomeDestination[] = [];
     const sessionReader = new InMemoryHomeSessionReader({
@@ -58,7 +63,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
       options.registrations ?? DEFAULT_HOME_MODE_REGISTRATIONS,
       { navigate: (destination) => navigated.push(destination) },
       new StaticTextCatalog(HOME_TEXT_CATALOG, options.locale ?? 'es'),
-      { sessionReader },
+      { sessionReader, backendStatusPort: options.backendStatusPort },
     );
     root.initializeHome(options.state ?? 'NORMAL', options.isPointsAvailable ?? true);
 
@@ -224,20 +229,83 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
   it('should_open_login_when_session_indicator_is_tapped_without_session', async () => {
     // Arrange
-    const { getByLabelText, getByTestId, getByText, queryByTestId, navigated } = await renderHome({
+    const { getByLabelText, getByTestId, getByText, navigated } = await renderHome({
       isAuthenticated: false,
     });
 
     // Assert & Act
     expect(getByText('Iniciar sesión')).toBeTruthy();
     expect(getByLabelText('Iniciar sesión')).toBeTruthy();
-    expect(queryByTestId('home-session-active-dot')).toBeNull();
+    expect(getByTestId('home-session-active-dot')).toBeTruthy();
     await fireEvent.press(getByTestId('home-session-button'));
 
     // Assert
     await waitFor(() => {
       expect(navigated).toEqual(['LOGIN']);
     });
+  });
+
+  it('should_show_yellow_dot_while_connecting_and_green_when_remote_backend_responds', async () => {
+    // Arrange
+    let resolveHealth!: (status: 'ONLINE') => void;
+    let currentStatus: 'CONNECTING' | 'ONLINE' = 'CONNECTING';
+    const backendStatusPort: IBackendStatusPort = {
+      getStatus: () => currentStatus,
+      checkHealth: () =>
+        new Promise((resolve) => {
+          resolveHealth = (status) => {
+            currentStatus = status;
+            resolve(status);
+          };
+        }),
+    };
+    const { getByTestId, rerenderLatest } = await renderHome({
+      isAuthenticated: false,
+      backendStatusPort,
+    });
+
+    // Assert connecting state (yellow)
+    const connectingDot = getByTestId('home-session-active-dot');
+    expect(connectingDot.props.accessibilityLabel).toBe('backend-status-connecting');
+    expect(connectingDot.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ backgroundColor: LIGHT_THEME.warning })]),
+    );
+
+    // Act: backend wakes up and responds OK
+    await act(async () => {
+      resolveHealth('ONLINE');
+      await Promise.resolve();
+    });
+    await rerenderLatest();
+
+    // Assert online state (green)
+    const onlineDot = getByTestId('home-session-active-dot');
+    expect(onlineDot.props.accessibilityLabel).toBe('backend-status-online');
+    expect(onlineDot.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ backgroundColor: LIGHT_THEME.success })]),
+    );
+  });
+
+  it('should_show_gray_dot_when_backend_is_local_or_offline', async () => {
+    // Arrange
+    const localPort: IBackendStatusPort = {
+      getStatus: () => 'LOCAL',
+      checkHealth: () => Promise.resolve('LOCAL'),
+    };
+    const { getByTestId } = await renderHome({
+      isAuthenticated: true,
+      displayName: 'Leonardo',
+      backendStatusPort: localPort,
+    });
+
+    // Assert
+    const dot = getByTestId('home-session-active-dot');
+    expect(dot.props.accessibilityLabel).toBe('backend-status-local');
+    expect(dot.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: LIGHT_THEME.textTertiary }),
+      ]),
+    );
   });
 
   it('should_open_ranking_when_session_indicator_is_tapped_with_session', async () => {
