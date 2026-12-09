@@ -17,6 +17,7 @@ import {
   screenPointToBoardPoint,
 } from '../board/BoardViewportMath';
 import { GameBoardView } from '../board/GameBoardView';
+import { EMPTY_CELL_CONTENT_RENDERER } from '../board/renderers/EmptyCellContentRenderer';
 import type { CellVisualSurface } from '../board/PolygonCellShapeRenderer';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
@@ -168,6 +169,7 @@ export function HexFitBoardSvg({
         paddingRatio={FIT_BOARD_PADDING_RATIO}
         theme={theme}
         accentColor={accentColor}
+        contentRenderer={EMPTY_CELL_CONTENT_RENDERER}
         accessibilityLabel="hexa-fit-board"
         onCellPress={
           onCellPress

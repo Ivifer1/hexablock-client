@@ -13,6 +13,7 @@ import {
   pointyHexAxialToCenter,
 } from '../board/BoardViewportMath';
 import { GameBoardView } from '../board/GameBoardView';
+import { EMPTY_CELL_CONTENT_RENDERER } from '../board/renderers/EmptyCellContentRenderer';
 import type { CellVisualSurface } from '../board/PolygonCellShapeRenderer';
 import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
@@ -317,6 +318,7 @@ export function HexBoardSvg({
         height={boardSize}
         paddingRatio={0}
         theme={theme}
+        contentRenderer={EMPTY_CELL_CONTENT_RENDERER}
         accessibilityLabel="game-board"
         onCellPress={(coordKey) => {
           const target = cellByKey.get(coordKey);

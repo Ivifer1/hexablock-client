@@ -4,6 +4,10 @@ export type {
   ConnectedPieceOverlayRendererOptions,
 } from './ConnectedPieceOverlayRenderer';
 export {
+  EMPTY_CELL_CONTENT_RENDERER,
+  EmptyCellContentRenderer,
+} from './EmptyCellContentRenderer';
+export {
   NUMERIC_TILE_PALETTE,
   NumericTileContentRenderer,
   createNumericTileVisual,

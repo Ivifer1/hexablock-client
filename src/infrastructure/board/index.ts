@@ -34,6 +34,8 @@ export type {
 } from './PolygonCellShapeRenderer';
 export {
   ConnectedPieceOverlayRenderer,
+  EMPTY_CELL_CONTENT_RENDERER,
+  EmptyCellContentRenderer,
   NUMERIC_TILE_PALETTE,
   NumericTileContentRenderer,
   SolidTileContentRenderer,
