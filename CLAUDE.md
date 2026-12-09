@@ -29,7 +29,7 @@ Stack: Expo + React Native + TypeScript (strict), Jest (jest-expo), ESLint. Node
    around the generic use case. Never put `console.log` or try/catch-retry logic inside business code.
 7. **Tests:** `.agents/rules/testing.md` is the authoritative policy for the four pillars, public behaviour,
    three-layer test architecture, Testing API/Builder, Object Mothers, Given/When/Then and isolated runners.
-8. **Git:** feature branch per change, Conventional Commits in English (`feat(hexa-sort): implement cascade transfer`), PR to `main`.
+8. **Git:** feature branch per change, Conventional Commits in English (`feat(hexa-sort): implement cascade transfer`), PR to `dev` first; promote `dev` → `main` for releases. Whenever a release is requested, include the version bump (`package.json`, `package-lock.json`, and `app.json` `expo.version` + `expo.android.versionCode`) as a commit inside that same `dev` → `main` release PR — never open a separate `chore` PR just for the version bump.
 9. **AI transparency:** every significant AI contribution is recorded (change record + `AI_USAGE.md`). The team must be able to
    explain every line in the defence, so prefer clear code over clever code.
 
