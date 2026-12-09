@@ -15,6 +15,10 @@ function resolveNumberLocale(locale: SupportedLocale): string {
   return descriptor?.numberLocale ?? locale;
 }
 
+export function formatHomeNumber(value: number, locale: SupportedLocale): string {
+  return value.toLocaleString(resolveNumberLocale(locale));
+}
+
 export const DEFAULT_HOME_PROGRESS_FORMATTERS: HomeProgressFormatterMap = {
   LEVELS: (progress, textCatalog, locale) => {
     const p = progress as { readonly completed?: unknown; readonly total?: unknown };

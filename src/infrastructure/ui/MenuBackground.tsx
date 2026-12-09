@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { buildRoundedHexPath } from '../board/BoardViewportMath';
@@ -34,7 +34,7 @@ export function buildMenuHexPatternSvg(color: string, isDark: boolean): string {
  * Standardized decorative background shared across primary menu screens
  * (radial atmosphere blobs plus subtle hexagonal vector overlay).
  */
-export function MenuBackground({
+export const MenuBackground = memo(function MenuBackground({
   theme,
   isDark,
   testID = 'menu-background',
@@ -70,7 +70,7 @@ export function MenuBackground({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   atmosphere: {

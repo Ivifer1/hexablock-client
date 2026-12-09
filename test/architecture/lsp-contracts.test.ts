@@ -198,6 +198,7 @@ describe('LSP contract suites', () => {
         sessionLabel: { key: 'common.sign_in' },
         hasSession: false,
         isPointsAvailable: true,
+        backendStatus: 'OFFLINE',
       } satisfies HomeViewDTO,
     },
     {

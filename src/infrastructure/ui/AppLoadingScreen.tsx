@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import type { IThemeController } from '../../application/ports';
+import { useReducedMotion } from '../motion';
 import { SPACING, TYPOGRAPHY, useTheme, type Theme } from '../theme';
 import { AppLogo } from './AppLogo';
 import { MenuBackground } from './MenuBackground';
@@ -22,12 +23,18 @@ export function AppLoadingScreen({
   themeController,
 }: AppLoadingScreenProps) {
   const { theme, isDark } = useTheme(themeController);
+  const reduceMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const [opacity] = useState(() => new Animated.Value(0));
-  const [scale] = useState(() => new Animated.Value(0.92));
+  const [opacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+  const [scale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.92));
 
   useEffect(() => {
-    Animated.parallel([
+    if (reduceMotion) {
+      opacity.setValue(1);
+      scale.setValue(1);
+      return undefined;
+    }
+    const anim = Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
         duration: 260,
@@ -39,8 +46,10 @@ export function AppLoadingScreen({
         tension: 60,
         useNativeDriver: true,
       }),
-    ]).start();
-  }, [opacity, scale]);
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [opacity, reduceMotion, scale]);
 
   return (
     <SafeAreaView testID="app-loading-screen" style={styles.page}>

@@ -94,8 +94,8 @@ describe('PauseOverlay UI (08a · Pausa & 08b · Confirmación)', () => {
         kind: 'EXIT',
         title: { key: 'pause.exit' },
         message: { key: 'pause.exit_confirm' },
-        cancelLabel: { key: 'common.cancel' },
-        confirmLabel: { key: 'common.confirm' },
+        cancelLabel: { key: 'pause.keep_playing' },
+        confirmLabel: { key: 'pause.exit_action' },
       },
     });
     const { screen, calls } = await renderOverlay(view);
@@ -161,5 +161,25 @@ describe('PauseOverlay UI (08a · Pausa & 08b · Confirmación)', () => {
 
     // Then (Assert)
     expect(calls).toEqual(['handleBack']);
+  });
+
+  it('should_render_back_to_levels_confirmation_dialog_when_kind_is_exit_to_levels', async () => {
+    // Given (Arrange) & When (Act)
+    const { screen } = await renderOverlay(
+      createOpenPauseView({
+        confirmation: {
+          kind: 'EXIT_TO_LEVELS',
+          title: { key: 'pause.exit_levels' },
+          message: { key: 'pause.exit_levels_confirm' },
+          cancelLabel: { key: 'pause.keep_playing' },
+          confirmLabel: { key: 'pause.exit_levels_action' },
+        },
+      }),
+      'es',
+    );
+
+    // Then (Assert)
+    expect(screen.getByText('Volver a niveles')).toBeTruthy();
+    expect(screen.getByText('¿Volver a niveles? Perderás el avance actual.')).toBeTruthy();
   });
 });

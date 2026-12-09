@@ -1,23 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 import type { FitCellViewDTO } from '../../application/dtos';
-import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
+import { AnimatedClearPop, AnimatedFade, MOTION_SPRINGS, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
+import {
+  LiveBoardPreviewOverlay,
+  type BoardPreviewController,
+} from './BoardPreviewGlideOverlay';
 import {
   HexEmptyCellSvg,
   HexFilledTileSvg,
-  HexPreviewTileSvg,
   axialToPixel,
   pixelToAxial,
 } from './HexTileSvg';
+import { useBoardCellTransitions } from './useBoardCellTransitions';
 
 export const FIT_BOARD_VIEW_SIZE = 360;
 const FIT_BOARD_PADDING = 22;
 const MAX_FIT_HEX_SIZE = 36;
 const MIN_FIT_HEX_SIZE = 15;
-const CELL_POP_DURATION_MS = 135;
-const RESTART_VANISH_DURATION_MS = 260;
+const CELL_ENTER_DURATION_MS = 280;
+const CELL_EXIT_DURATION_MS = 210;
+const CELL_EXIT_LIFT_DISTANCE = 10;
+
+const getFitCellKey = (cell: FitCellViewDTO): string => cell.key;
+const isFitCellOccupied = (cell: FitCellViewDTO): boolean => cell.color !== null;
+const getFitCellVisualSig = (cell: FitCellViewDTO): string =>
+  `${cell.pieceId ?? ''}:${cell.color ?? ''}`;
 
 export interface FitBoardLayout {
   readonly hexSize: number;
@@ -73,98 +83,30 @@ export function fitPixelToAxial(
   return pixelToAxial(localX - layout.offsetX, localY - layout.offsetY, layout.hexSize);
 }
 
-interface HexFitBoardSvgProps {
+interface FitBaseBoardSvgProps {
   readonly cells: readonly FitCellViewDTO[];
-  readonly moveCount?: number;
-  readonly theme?: Theme;
-  readonly isDark?: boolean;
-  readonly onCellPress?: (cell: FitCellViewDTO) => void;
-  readonly onCellPressIn?: (cell: FitCellViewDTO) => void;
+  readonly baseSignature: string;
+  readonly enteringKeys: ReadonlySet<string>;
+  readonly hexSize: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly drawRadius: number;
+  readonly theme: Theme;
+  readonly isDark: boolean;
 }
 
-export function HexFitBoardSvg({
-  cells,
-  moveCount = 0,
-  theme = LIGHT_THEME,
-  isDark = false,
-  onCellPress,
-  onCellPressIn,
-}: HexFitBoardSvgProps) {
-  const reduceMotion = useReducedMotion();
-  const [boardSize, setBoardSize] = useState<number>(FIT_BOARD_VIEW_SIZE);
-  const [trackedMoveCount, setTrackedMoveCount] = useState<number>(moveCount);
-  const [prevOccupiedKeys, setPrevOccupiedKeys] = useState<ReadonlySet<string>>(
-    () => new Set(cells.filter((c) => c.color !== null).map((c) => c.key)),
-  );
-  const [prevOccupiedSnapshot, setPrevOccupiedSnapshot] = useState<readonly FitCellViewDTO[]>(
-    () => cells.filter((c) => c.color !== null),
-  );
-  const [poppingCells, setPoppingCells] = useState<readonly FitCellViewDTO[]>([]);
-  const [vanishingCells, setVanishingCells] = useState<readonly FitCellViewDTO[]>([]);
-  const [vanishEpoch, setVanishEpoch] = useState<number>(0);
-
-  if (moveCount !== trackedMoveCount) {
-    const isRestart = moveCount === 0 && trackedMoveCount > 0;
-    const nextOccupied = new Set(cells.filter((c) => c.color !== null).map((c) => c.key));
-    const newlyPlaced =
-      moveCount > trackedMoveCount
-        ? cells.filter((c) => c.color !== null && !prevOccupiedKeys.has(c.key))
-        : [];
-    if (isRestart && prevOccupiedSnapshot.length > 0) {
-      setVanishingCells(prevOccupiedSnapshot);
-      setVanishEpoch((prev) => prev + 1);
-    }
-    setTrackedMoveCount(moveCount);
-    setPrevOccupiedKeys(nextOccupied);
-    setPrevOccupiedSnapshot(cells.filter((c) => c.color !== null));
-    setPoppingCells(newlyPlaced);
-  }
-
-  const poppingKeys = useMemo(
-    () => new Set(poppingCells.map((c) => c.key)),
-    [poppingCells],
-  );
-
-  useEffect(() => {
-    if (poppingCells.length === 0) return;
-    const timer = setTimeout(() => setPoppingCells([]), CELL_POP_DURATION_MS + 15);
-    return () => clearTimeout(timer);
-  }, [poppingCells]);
-
-  useEffect(() => {
-    if (vanishingCells.length === 0) return;
-    const timer = setTimeout(() => setVanishingCells([]), RESTART_VANISH_DURATION_MS + 20);
-    return () => clearTimeout(timer);
-  }, [vanishingCells]);
-
-  const layout = useMemo(() => computeFitBoardLayout(cells), [cells]);
-  const drawRadius = layout.hexSize * 0.91;
-  const scale = boardSize / FIT_BOARD_VIEW_SIZE;
-  const popSvgSize = Math.ceil(drawRadius * 2.4);
-  const popBoxSize = popSvgSize * scale;
-  const halfPopBox = popBoxSize / 2;
-
-  const previewCells = useMemo(
-    () => cells.filter((c) => c.preview !== 'NONE'),
-    [cells],
-  );
-  const previewSignature = useMemo(
-    () => previewCells.map((c) => `${c.key}:${c.preview}`).join('|'),
-    [previewCells],
-  );
-
-  return (
-    <View
-      style={styles.container}
-      testID="fit-board-svg"
-      accessibilityLabel="game-board"
-      onLayout={(evt) => {
-        const nextWidth = evt.nativeEvent.layout.width;
-        if (nextWidth > 0) {
-          setBoardSize(nextWidth);
-        }
-      }}
-    >
+const FitBaseBoardSvg = memo(
+  function FitBaseBoardSvg({
+    cells,
+    enteringKeys,
+    hexSize,
+    offsetX,
+    offsetY,
+    drawRadius,
+    theme,
+    isDark,
+  }: FitBaseBoardSvgProps) {
+    return (
       <Svg
         width="100%"
         height="100%"
@@ -172,11 +114,11 @@ export function HexFitBoardSvg({
         style={styles.svg}
       >
         {cells.map((cell) => {
-          const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
-          const cx = layout.offsetX + x;
-          const cy = layout.offsetY + y;
+          const { x, y } = axialToPixel(cell.q, cell.r, hexSize);
+          const cx = offsetX + x;
+          const cy = offsetY + y;
 
-          if (!cell.color || poppingKeys.has(cell.key)) {
+          if (!cell.color || enteringKeys.has(cell.key)) {
             return (
               <HexEmptyCellSvg
                 key={cell.key}
@@ -202,21 +144,192 @@ export function HexFitBoardSvg({
           );
         })}
       </Svg>
+    );
+  },
+  (prev, next) =>
+    prev.baseSignature === next.baseSignature &&
+    prev.hexSize === next.hexSize &&
+    prev.offsetX === next.offsetX &&
+    prev.offsetY === next.offsetY &&
+    prev.drawRadius === next.drawRadius &&
+    prev.theme === next.theme &&
+    prev.isDark === next.isDark,
+);
 
-      {poppingCells.length > 0 ? (
+interface FitBoardHitTargetsProps {
+  readonly cells: readonly FitCellViewDTO[];
+  readonly hitSignature: string;
+  readonly hexSize: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly scale: number;
+  readonly onCellPress: (cell: FitCellViewDTO) => void;
+  readonly onCellPressIn?: (cell: FitCellViewDTO) => void;
+}
+
+const FitBoardHitTargets = memo(
+  function FitBoardHitTargets({
+    cells,
+    hexSize,
+    offsetX,
+    offsetY,
+    scale,
+    onCellPress,
+    onCellPressIn,
+  }: FitBoardHitTargetsProps) {
+    const hitSize = hexSize * 1.5 * scale;
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {cells.map((cell) => {
+          const { x, y } = axialToPixel(cell.q, cell.r, hexSize);
+          const cx = (offsetX + x) * scale;
+          const cy = (offsetY + y) * scale;
+          return (
+            <Pressable
+              key={`hit-${cell.key}`}
+              testID={`fit-cell-${cell.q}-${cell.r}`}
+              onPressIn={onCellPressIn ? () => onCellPressIn(cell) : undefined}
+              onPress={() => onCellPress(cell)}
+              accessibilityRole="button"
+              accessibilityLabel={`Hex cell ${cell.q}, ${cell.r}`}
+              style={[
+                styles.hitTarget,
+                cell.pieceId ? styles.placedHitTarget : null,
+                {
+                  width: hitSize,
+                  height: hitSize,
+                  left: cx - hitSize / 2,
+                  top: cy - hitSize / 2,
+                },
+              ]}
+            />
+          );
+        })}
+      </View>
+    );
+  },
+  (prev, next) =>
+    prev.hitSignature === next.hitSignature &&
+    prev.hexSize === next.hexSize &&
+    prev.offsetX === next.offsetX &&
+    prev.offsetY === next.offsetY &&
+    prev.scale === next.scale &&
+    prev.onCellPress === next.onCellPress &&
+    prev.onCellPressIn === next.onCellPressIn,
+);
+
+interface HexFitBoardSvgProps {
+  readonly cells: readonly FitCellViewDTO[];
+  readonly moveCount?: number;
+  readonly theme?: Theme;
+  readonly isDark?: boolean;
+  readonly previewController?: BoardPreviewController;
+  readonly suppressedExitPieceId?: string | null;
+  readonly onCellPress?: (cell: FitCellViewDTO) => void;
+  readonly onCellPressIn?: (cell: FitCellViewDTO) => void;
+}
+
+export function HexFitBoardSvg({
+  cells,
+  theme = LIGHT_THEME,
+  isDark = false,
+  previewController,
+  suppressedExitPieceId = null,
+  onCellPress,
+  onCellPressIn,
+}: HexFitBoardSvgProps) {
+  const reduceMotion = useReducedMotion();
+  const [boardSize, setBoardSize] = useState<number>(FIT_BOARD_VIEW_SIZE);
+  const {
+    enteringCells,
+    enteringKeys,
+    exitingCells,
+    enterEpoch,
+    exitEpoch,
+  } = useBoardCellTransitions({
+    cells,
+    getKey: getFitCellKey,
+    isOccupied: isFitCellOccupied,
+    getVisualSignature: getFitCellVisualSig,
+    enterDurationMs: CELL_ENTER_DURATION_MS,
+    exitDurationMs: CELL_EXIT_DURATION_MS,
+    reduceMotion,
+  });
+
+  const layout = useMemo(() => computeFitBoardLayout(cells), [cells]);
+  const drawRadius = layout.hexSize * 0.91;
+  const scale = boardSize / FIT_BOARD_VIEW_SIZE;
+  const popSvgSize = Math.ceil(drawRadius * 2.4);
+  const popBoxSize = popSvgSize * scale;
+  const halfPopBox = popBoxSize / 2;
+
+  const previewCells = useMemo(
+    () => cells.filter((c) => c.preview !== 'NONE'),
+    [cells],
+  );
+  const previewGlideCells = useMemo(
+    () =>
+      previewCells.map((cell) => {
+        const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
+        return {
+          x: layout.offsetX + x,
+          y: layout.offsetY + y,
+          isValid: cell.preview === 'VALID',
+        };
+      }),
+    [previewCells, layout.hexSize, layout.offsetX, layout.offsetY],
+  );
+  const baseSignature = useMemo(
+    () =>
+      cells
+        .map((c) => `${c.key}:${c.color ?? ''}:${c.pieceId ?? ''}:${enteringKeys.has(c.key) ? 1 : 0}`)
+        .join('|'),
+    [cells, enteringKeys],
+  );
+  const hitSignature = useMemo(
+    () => cells.map((c) => `${c.key}:${c.pieceId ?? ''}`).join('|'),
+    [cells],
+  );
+
+  return (
+    <View
+      style={styles.container}
+      testID="fit-board-svg"
+      accessibilityLabel="game-board"
+      onLayout={(evt) => {
+        const nextWidth = evt.nativeEvent.layout.width;
+        if (nextWidth > 0) {
+          setBoardSize(nextWidth);
+        }
+      }}
+    >
+      <FitBaseBoardSvg
+        cells={cells}
+        baseSignature={baseSignature}
+        enteringKeys={enteringKeys}
+        hexSize={layout.hexSize}
+        offsetX={layout.offsetX}
+        offsetY={layout.offsetY}
+        drawRadius={drawRadius}
+        theme={theme}
+        isDark={isDark}
+      />
+
+      {enteringCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
-          {poppingCells.map((cell) => {
+          {enteringCells.map((cell) => {
             const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
             const left = (layout.offsetX + x) * scale - halfPopBox;
             const top = (layout.offsetY + y) * scale - halfPopBox;
             return (
               <AnimatedFade
-                key={`fit-pop-${moveCount}-${cell.key}`}
-                triggerKey={`fit-pop-${moveCount}-${cell.key}`}
+                key={`fit-enter-${enterEpoch}-${cell.key}`}
+                triggerKey={`fit-enter-${enterEpoch}-${cell.key}`}
                 animateOnMount
-                fromOpacity={0.35}
-                fromScale={0.76}
-                durationMs={CELL_POP_DURATION_MS}
+                fromOpacity={0.3}
+                fromScale={0.72}
+                spring={MOTION_SPRINGS.snappy}
+                durationMs={CELL_ENTER_DURATION_MS}
                 reduceMotion={reduceMotion}
                 style={[styles.cellPopBox, { left, top, width: popBoxSize, height: popBoxSize }]}
               >
@@ -236,22 +349,24 @@ export function HexFitBoardSvg({
         </View>
       ) : null}
 
-      {vanishingCells.length > 0 ? (
+      {exitingCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
-          {vanishingCells.map((cell) => {
+          {exitingCells
+            .filter((cell) => !suppressedExitPieceId || cell.pieceId !== suppressedExitPieceId)
+            .map((cell) => {
             const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
             const left = (layout.offsetX + x) * scale - halfPopBox;
             const top = (layout.offsetY + y) * scale - halfPopBox;
             return (
               <AnimatedClearPop
-                key={`fit-vanish-${vanishEpoch}-${cell.key}`}
-                triggerKey={`fit-vanish-${vanishEpoch}-${cell.key}`}
+                key={`fit-exit-${exitEpoch}-${cell.key}`}
+                triggerKey={`fit-exit-${exitEpoch}-${cell.key}`}
                 originX={left}
                 originY={top}
-                liftDistance={0}
-                durationMs={RESTART_VANISH_DURATION_MS}
+                liftDistance={CELL_EXIT_LIFT_DISTANCE * scale}
+                durationMs={CELL_EXIT_DURATION_MS}
                 reduceMotion={reduceMotion}
-                accessibilityLabel="fit-restart-vanish"
+                accessibilityLabel="fit-tile-exit"
                 style={[styles.cellPopBox, { width: popBoxSize, height: popBoxSize }]}
               >
                 <Svg width="100%" height="100%" viewBox={`0 0 ${popSvgSize} ${popSvgSize}`}>
@@ -270,70 +385,26 @@ export function HexFitBoardSvg({
         </View>
       ) : null}
 
-      {previewCells.length > 0 ? (
-        <View pointerEvents="none" style={styles.previewOverlay}>
-          <AnimatedFade
-            triggerKey={previewSignature}
-            animateOnMount
-            fromOpacity={0.35}
-            fromScale={0.97}
-            durationMs={110}
-            reduceMotion={reduceMotion}
-            style={styles.previewOverlay}
-          >
-            <Svg
-              width="100%"
-              height="100%"
-              viewBox={`0 0 ${FIT_BOARD_VIEW_SIZE} ${FIT_BOARD_VIEW_SIZE}`}
-              style={styles.svg}
-            >
-              {previewCells.map((cell) => {
-                const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
-                return (
-                  <HexPreviewTileSvg
-                    key={`fit-preview-${cell.key}`}
-                    cx={layout.offsetX + x}
-                    cy={layout.offsetY + y}
-                    radius={drawRadius}
-                    isValid={cell.preview === 'VALID'}
-                    theme={theme}
-                  />
-                );
-              })}
-            </Svg>
-          </AnimatedFade>
-        </View>
-      ) : null}
+      <LiveBoardPreviewOverlay
+        controller={previewController}
+        fallbackCells={previewGlideCells}
+        drawRadius={drawRadius}
+        scale={scale}
+        theme={theme}
+        reduceMotion={reduceMotion}
+      />
 
       {onCellPress ? (
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {cells.map((cell) => {
-            const { x, y } = axialToPixel(cell.q, cell.r, layout.hexSize);
-            const cx = (layout.offsetX + x) * scale;
-            const cy = (layout.offsetY + y) * scale;
-            const hitSize = layout.hexSize * 1.5 * scale;
-            return (
-              <Pressable
-                key={`hit-${cell.key}`}
-                testID={`fit-cell-${cell.q}-${cell.r}`}
-                onPressIn={onCellPressIn ? () => onCellPressIn(cell) : undefined}
-                onPress={() => onCellPress(cell)}
-                accessibilityRole="button"
-                accessibilityLabel={`Hex cell ${cell.q}, ${cell.r}`}
-                style={[
-                  styles.hitTarget,
-                  cell.pieceId ? styles.placedHitTarget : null,
-                  {
-                    width: hitSize,
-                    height: hitSize,
-                    left: cx - hitSize / 2,
-                    top: cy - hitSize / 2,
-                  },
-                ]}
-              />
-            );
-          })}
-        </View>
+        <FitBoardHitTargets
+          cells={cells}
+          hitSignature={hitSignature}
+          hexSize={layout.hexSize}
+          offsetX={layout.offsetX}
+          offsetY={layout.offsetY}
+          scale={scale}
+          onCellPress={onCellPress}
+          onCellPressIn={onCellPressIn}
+        />
       ) : null}
     </View>
   );

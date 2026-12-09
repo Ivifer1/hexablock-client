@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import type { GamePlayCellDTO } from '../../application/dtos';
 import { AnimatedClearPop, AnimatedFade, useReducedMotion } from '../motion';
 import { LIGHT_THEME, type Theme } from '../theme';
 import {
+  LiveBoardPreviewOverlay,
+  type BoardPreviewController,
+} from './BoardPreviewGlideOverlay';
+import {
   CELL_COLOR_PALETTE,
   HexEmptyCellSvg,
   HexFilledTileSvg,
-  HexPreviewTileSvg,
   axialToPixel,
   hexPolygonPoints,
   pickRandomLinesTealShade,
@@ -114,13 +117,87 @@ function extractClearedLineSegments(
   return segments;
 }
 
+interface LinesBaseBoardSvgProps {
+  readonly cells: readonly GamePlayCellDTO[];
+  readonly baseSignature: string;
+  readonly cellColors?: Readonly<Record<string, string>>;
+  readonly poppingKeys: ReadonlySet<string>;
+  readonly center: number;
+  readonly drawRadius: number;
+  readonly isDark: boolean;
+  readonly theme: Theme;
+  readonly onCellPress?: (q: number, r: number) => void;
+}
+
+const LinesBaseBoardSvg = memo(
+  function LinesBaseBoardSvg({
+    cells,
+    cellColors,
+    poppingKeys,
+    center,
+    drawRadius,
+    isDark,
+    theme,
+    onCellPress,
+  }: LinesBaseBoardSvgProps) {
+    return (
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
+        style={styles.svg}
+      >
+        {cells.map((cell) => {
+          const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+          const cx = center + x;
+          const cy = center + y;
+
+          if (!cell.color || poppingKeys.has(cell.key)) {
+            return (
+              <HexEmptyCellSvg
+                key={cell.key}
+                cx={cx}
+                cy={cy}
+                radius={drawRadius}
+                theme={theme}
+                isDark={isDark}
+                onPress={onCellPress ? () => onCellPress(cell.q, cell.r) : undefined}
+              />
+            );
+          }
+
+          return (
+            <HexFilledTileSvg
+              key={cell.key}
+              cx={cx}
+              cy={cy}
+              radius={drawRadius}
+              colorKey={cell.color}
+              fillOverride={cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color, theme)}
+              theme={theme}
+              isDark={isDark}
+              onPress={onCellPress ? () => onCellPress(cell.q, cell.r) : undefined}
+            />
+          );
+        })}
+      </Svg>
+    );
+  },
+  (prev, next) =>
+    prev.baseSignature === next.baseSignature &&
+    prev.theme === next.theme &&
+    prev.isDark === next.isDark &&
+    prev.onCellPress === next.onCellPress,
+);
+
 interface HexBoardSvgProps {
   readonly cells: readonly GamePlayCellDTO[];
   readonly cellColors?: Readonly<Record<string, string>>;
   readonly moveCount: number;
   readonly isDark: boolean;
   readonly theme?: Theme;
-  readonly onCellPress: (q: number, r: number) => void;
+  readonly previewController?: BoardPreviewController;
+  readonly onCellPress?: (q: number, r: number) => void;
 }
 
 export function HexBoardSvg({
@@ -129,6 +206,7 @@ export function HexBoardSvg({
   moveCount,
   isDark,
   theme = LIGHT_THEME,
+  previewController,
   onCellPress,
 }: HexBoardSvgProps) {
   const reduceMotion = useReducedMotion();
@@ -203,9 +281,15 @@ export function HexBoardSvg({
     () => cells.filter((c) => c.previewState !== 'NONE'),
     [cells],
   );
-  const previewSignature = useMemo(
-    () => previewCells.map((c) => `${c.key}:${c.previewState}`).join('|'),
-    [previewCells],
+  const baseSignature = useMemo(
+    () =>
+      cells
+        .map(
+          (c) =>
+            `${c.key}:${c.color ?? ''}:${cellColors?.[c.key] ?? ''}:${poppingKeys.has(c.key) ? 1 : 0}`,
+        )
+        .join('|'),
+    [cells, cellColors, poppingKeys],
   );
 
   useEffect(() => {
@@ -226,6 +310,18 @@ export function HexBoardSvg({
   const scale = boardSize / HEX_BOARD_VIEW_SIZE;
   const popBoxSize = CELL_POP_SVG_SIZE * scale;
   const halfPopBox = popBoxSize / 2;
+  const previewGlideCells = useMemo(
+    () =>
+      previewCells.map((cell) => {
+        const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
+        return {
+          x: center + x,
+          y: center + y,
+          isValid: cell.previewState === 'VALID',
+        };
+      }),
+    [previewCells, center],
+  );
 
   return (
     <View
@@ -238,46 +334,17 @@ export function HexBoardSvg({
         }
       }}
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
-        style={styles.svg}
-      >
-        {cells.map((cell) => {
-          const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
-          const cx = center + x;
-          const cy = center + y;
-
-          if (!cell.color || poppingKeys.has(cell.key)) {
-            return (
-              <HexEmptyCellSvg
-                key={cell.key}
-                cx={cx}
-                cy={cy}
-                radius={drawRadius}
-                theme={theme}
-                isDark={isDark}
-                onPress={() => onCellPress(cell.q, cell.r)}
-              />
-            );
-          }
-
-          return (
-            <HexFilledTileSvg
-              key={cell.key}
-              cx={cx}
-              cy={cy}
-              radius={drawRadius}
-              colorKey={cell.color}
-              fillOverride={cellColors?.[cell.key] ?? resolveLinesPieceColor(cell.color, theme)}
-              theme={theme}
-              isDark={isDark}
-              onPress={() => onCellPress(cell.q, cell.r)}
-            />
-          );
-        })}
-      </Svg>
+      <LinesBaseBoardSvg
+        cells={cells}
+        baseSignature={baseSignature}
+        cellColors={cellColors}
+        poppingKeys={poppingKeys}
+        center={center}
+        drawRadius={drawRadius}
+        isDark={isDark}
+        theme={theme}
+        onCellPress={onCellPress}
+      />
 
       {poppingCells.length > 0 ? (
         <View pointerEvents="none" style={styles.cellOverlayRoot}>
@@ -447,40 +514,14 @@ export function HexBoardSvg({
         </View>
       ) : null}
 
-      {previewCells.length > 0 ? (
-        <View pointerEvents="none" style={styles.previewOverlay}>
-          <AnimatedFade
-            triggerKey={previewSignature}
-            animateOnMount
-            fromOpacity={0.35}
-            fromScale={0.97}
-            durationMs={110}
-            reduceMotion={reduceMotion}
-            style={styles.previewOverlay}
-          >
-            <Svg
-              width="100%"
-              height="100%"
-              viewBox={`0 0 ${HEX_BOARD_VIEW_SIZE} ${HEX_BOARD_VIEW_SIZE}`}
-              style={styles.svg}
-            >
-              {previewCells.map((cell) => {
-                const { x, y } = axialToPixel(cell.q, cell.r, HEX_BOARD_HEX_SIZE);
-                return (
-                  <HexPreviewTileSvg
-                    key={`preview-${cell.key}`}
-                    cx={center + x}
-                    cy={center + y}
-                    radius={drawRadius}
-                    isValid={cell.previewState === 'VALID'}
-                    theme={theme}
-                  />
-                );
-              })}
-            </Svg>
-          </AnimatedFade>
-        </View>
-      ) : null}
+      <LiveBoardPreviewOverlay
+        controller={previewController}
+        fallbackCells={previewGlideCells}
+        drawRadius={drawRadius}
+        scale={scale}
+        theme={theme}
+        reduceMotion={reduceMotion}
+      />
     </View>
   );
 }

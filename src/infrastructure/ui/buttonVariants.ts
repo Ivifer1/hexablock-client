@@ -9,7 +9,7 @@ export type AppButtonVariant =
   | 'danger'
   | 'dangerOutline';
 
-export type AppButtonShape = 'pill' | 'rounded';
+export type AppButtonShape = 'pill' | 'rounded' | 'squircle';
 
 export interface AppButtonVariantStyle {
   readonly backgroundColor: string;

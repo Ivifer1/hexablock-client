@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   BackHandler,
@@ -26,28 +26,22 @@ import {
 import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
 import { buildRoundedHexPath } from '../board/BoardViewportMath';
 import {
-  STANDARD_DRAG_FINGER_OFFSET_Y,
   STANDARD_DRAG_GHOST_HALF_SIZE,
-  STANDARD_DRAG_GHOST_OPACITY,
   STANDARD_DRAG_GHOST_SIZE,
-  measureBoardNode,
   useBoardTouchPreview,
-  type BoardBounds,
-  type MeasurableBoardNode,
 } from '../game/dragInteraction';
+import { GameActionBar } from '../game/GameActionBar';
 import { GameScreenLayout } from '../game/GameScreenLayout';
 import {
   CELL_COLOR_PALETTE,
-  pixelToAxial,
   resolvePieceBorderColor,
 } from '../game/HexBoardSvg';
+import { useHexDragAndDrop, type BoardGridLayout } from '../game/useHexDragAndDrop';
 import {
   AnimatedDragGhost,
   AnimatedPulse,
   AnimatedScale,
   MOTION_SPRINGS,
-  useDragGhostController,
-  useReducedMotion,
 } from '../motion';
 import {
   LETTER_SPACING,
@@ -56,7 +50,7 @@ import {
   TYPOGRAPHY,
   useTheme,
 } from '../theme';
-import { AppButton } from '../ui';
+import { DiscardTileIcon, PlayHandIcon } from '../ui-icons/GameActionIcons';
 import {
   RELIC_BOARD_HEX_SIZE,
   RELIC_BOARD_VIEW_HEIGHT,
@@ -102,6 +96,17 @@ function InfoCircleIcon({ color, size = 16 }: { readonly color: string; readonly
   );
 }
 
+const RELIC_BOARD_LAYOUT: BoardGridLayout = {
+  viewWidth: RELIC_BOARD_VIEW_WIDTH,
+  viewHeight: RELIC_BOARD_VIEW_HEIGHT,
+  hexSize: RELIC_BOARD_HEX_SIZE,
+  offsetX: RELIC_BOARD_VIEW_WIDTH / 2,
+  offsetY: RELIC_BOARD_VIEW_HEIGHT / 2,
+  edgeMarginPx: 16,
+};
+
+const SINGLE_RELIC_CELLS = [{ q: 0, r: 0 }] as const;
+
 export function RoguelikeGameScreen({
   view,
   controller,
@@ -119,8 +124,6 @@ export function RoguelikeGameScreen({
   const accentColor = resolveAccentColor(view.accentColor, theme);
   const cyanAccent = theme.modeAccents.cyan ?? theme.primary;
   const sfx = useSoundEffects();
-  const reduceMotion = useReducedMotion();
-  const dragGhost = useDragGhostController();
 
   const t = useCallback(
     (key: string, params?: Readonly<Record<string, string | number>>) =>
@@ -137,16 +140,47 @@ export function RoguelikeGameScreen({
   const [dismissedBossTag, setDismissedBossTag] = useState<string | null>(null);
   const [draggedTile, setDraggedTile] = useState<RoguelikeHandTileDTO | null>(null);
   const [isDraggingMoved, setIsDraggingMoved] = useState(false);
-  const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [settledMoveNumber, setSettledMoveNumber] = useState<number>(0);
   const [scoreSnap, setScoreSnap] = useState<PendingScoreSnapshot | null>(null);
 
-  const boardRef = useRef<ComponentRef<typeof View>>(null);
-  const boardBoundsRef = useRef<BoardBounds | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragLastRef = useRef<{ x: number; y: number } | null>(null);
+  const isDraggingMovedRef = useRef(false);
+  const cellsRef = useRef(view.cells);
   const defeatNotifiedRef = useRef(false);
   const prevPhaseRef = useRef(view.phase);
+
+  const cellAvailabilityMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const cell of view.cells) {
+      map.set(cell.key, cell.color === null && !cell.frozen);
+    }
+    return map;
+  }, [view.cells]);
+
+  useEffect(() => {
+    cellsRef.current = view.cells;
+  }, [view.cells]);
+
+  const {
+    setBoardNode,
+    dragGhost,
+    previewController,
+    reduceMotion,
+    measureBoard,
+    resolveCoord,
+    previewAtCoord,
+    clearPreview,
+    startDrag,
+    moveDrag,
+    endDrag,
+  } = useHexDragAndDrop<null>({
+    layout: RELIC_BOARD_LAYOUT,
+    getPieceCells: () => SINGLE_RELIC_CELLS,
+    isCellOnBoard: (q, r) => cellAvailabilityMap.has(`${q},${r}`),
+    isCellAvailable: (q, r) => cellAvailabilityMap.get(`${q},${r}`) === true,
+    showOverhang: false,
+  });
 
   // Play victory chime when transitioning into SHOP after clearing a round
   useEffect(() => {
@@ -234,32 +268,6 @@ export function RoguelikeGameScreen({
     actionsController.discardSelected();
   }, [actionsController, isScoreOverlayOpen, sfx, view.canDiscard]);
 
-  const measureBoard = useCallback(() => {
-    measureBoardNode(boardRef.current as MeasurableBoardNode | null, (bounds) => {
-      boardBoundsRef.current = bounds;
-    });
-  }, []);
-
-  const resolveAxialFromPage = useCallback(
-    (pageX: number, liftedPageY: number): { q: number; r: number } | null => {
-      const b = boardBoundsRef.current;
-      if (!b) return null;
-      const inside =
-        pageX >= b.x &&
-        pageX <= b.x + b.width &&
-        liftedPageY >= b.y &&
-        liftedPageY <= b.y + b.height;
-      if (!inside) return null;
-      const svgX =
-        ((pageX - b.x) / b.width) * RELIC_BOARD_VIEW_WIDTH - RELIC_BOARD_VIEW_WIDTH / 2;
-      const svgY =
-        ((liftedPageY - b.y) / b.height) * RELIC_BOARD_VIEW_HEIGHT -
-        RELIC_BOARD_VIEW_HEIGHT / 2;
-      return pixelToAxial(svgX, svgY, RELIC_BOARD_HEX_SIZE);
-    },
-    [],
-  );
-
   const handleSelectTile = useCallback(
     (index: number) => {
       sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
@@ -270,19 +278,14 @@ export function RoguelikeGameScreen({
 
   const handleDragStart = useCallback(
     (tile: RoguelikeHandTileDTO, x: number, y: number) => {
-      measureBoard();
       dragStartRef.current = { x, y };
       dragLastRef.current = { x, y };
+      isDraggingMovedRef.current = false;
       setDraggedTile(tile);
       setIsDraggingMoved(false);
-      dragGhost.start(
-        x,
-        y - STANDARD_DRAG_FINGER_OFFSET_Y,
-        STANDARD_DRAG_GHOST_OPACITY,
-        reduceMotion,
-      );
+      startDrag(null, x, y);
     },
-    [dragGhost, measureBoard, reduceMotion],
+    [startDrag],
   );
 
   const handleDragMove = useCallback(
@@ -290,17 +293,19 @@ export function RoguelikeGameScreen({
       const nextX = x || dragLastRef.current?.x || 0;
       const nextY = y || dragLastRef.current?.y || 0;
       dragLastRef.current = { x: nextX, y: nextY };
-      const liftedY = nextY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      dragGhost.move(nextX, liftedY, reduceMotion);
       const start = dragStartRef.current;
-      const moved = start ? Math.hypot(nextX - start.x, nextY - start.y) >= 8 : false;
+      const moved =
+        isDraggingMovedRef.current ||
+        (start ? Math.hypot(nextX - start.x, nextY - start.y) >= 8 : false);
       if (moved) {
-        setIsDraggingMoved(true);
-        const axial = resolveAxialFromPage(nextX, liftedY);
-        setHoverKey(axial ? `${axial.q},${axial.r}` : null);
+        if (!isDraggingMovedRef.current) {
+          isDraggingMovedRef.current = true;
+          setIsDraggingMoved(true);
+        }
+        moveDrag(null, nextX, nextY);
       }
     },
-    [dragGhost, reduceMotion, resolveAxialFromPage],
+    [moveDrag],
   );
 
   const handleDragEnd = useCallback(
@@ -308,27 +313,31 @@ export function RoguelikeGameScreen({
       const finalX = x || dragLastRef.current?.x || 0;
       const finalY = y || dragLastRef.current?.y || 0;
       const start = dragStartRef.current;
-      const moved = start ? Math.hypot(finalX - start.x, finalY - start.y) >= 8 : false;
-      const liftedY = finalY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const axial = moved ? resolveAxialFromPage(finalX, liftedY) : null;
+      const moved =
+        isDraggingMovedRef.current ||
+        (start ? Math.hypot(finalX - start.x, finalY - start.y) >= 8 : false);
+      const axial = moved ? endDrag(null, finalX, finalY) : null;
+      if (!moved) {
+        clearPreview();
+      }
       dragStartRef.current = null;
       dragLastRef.current = null;
+      isDraggingMovedRef.current = false;
       setDraggedTile(null);
       setIsDraggingMoved(false);
-      setHoverKey(null);
       if (axial) {
         controller.selectHandTile(index);
         controller.pressBoardCell(axial.q, axial.r);
         sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
       }
     },
-    [controller, resolveAxialFromPage, sfx],
+    [clearPreview, controller, endDrag, sfx],
   );
 
   const handleBoardCellPress = useCallback(
     (q: number, r: number) => {
       if (isScoreOverlayOpen) return;
-      const targetCell = view.cells.find((c) => c.q === q && c.r === r);
+      const targetCell = cellsRef.current.find((c) => c.q === q && c.r === r);
       if (!targetCell) return;
       if (targetCell.frozen) {
         sfx.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
@@ -339,21 +348,31 @@ export function RoguelikeGameScreen({
       }
       controller.pressBoardCell(q, r);
     },
-    [controller, isScoreOverlayOpen, sfx, view.cells],
+    [controller, isScoreOverlayOpen, sfx],
+  );
+
+  const resolveDirectCoord = useCallback(
+    (pageX: number, liftedPageY: number) => resolveCoord(null, pageX, liftedPageY),
+    [resolveCoord],
+  );
+
+  const handleDirectPreview = useCallback(
+    (q: number, r: number) => previewAtCoord(null, q, r),
+    [previewAtCoord],
   );
 
   const boardTouchResponder = useBoardTouchPreview({
     enabled: !isScoreOverlayOpen && view.phase === 'PLAYING' && !view.isDefeated,
     onMeasureBoard: measureBoard,
-    resolveCoord: resolveAxialFromPage,
-    onPreview: useCallback((q: number, r: number) => setHoverKey(`${q},${r}`), []),
-    onClearPreview: useCallback(() => setHoverKey(null), []),
+    resolveCoord: resolveDirectCoord,
+    onPreview: handleDirectPreview,
+    onClearPreview: clearPreview,
     onCommit: useCallback(
       (q: number, r: number) => {
-        setHoverKey(null);
+        clearPreview();
         handleBoardCellPress(q, r);
       },
-      [handleBoardCellPress],
+      [clearPreview, handleBoardCellPress],
     ),
   });
 
@@ -515,14 +534,15 @@ export function RoguelikeGameScreen({
       }
       board={
         <View
-          ref={boardRef}
+          ref={setBoardNode}
           onLayout={measureBoard}
+          collapsable={false}
           style={styles.boardBox}
           {...boardTouchResponder.panHandlers}
         >
           <RelicBoardView
             cells={view.cells}
-            hoverKey={isScoreOverlayOpen ? null : hoverKey}
+            previewController={isScoreOverlayOpen ? undefined : previewController}
             hideBoardTiles={view.hideHandColors}
             disabledColor={view.disabledColor}
             theme={theme}
@@ -553,6 +573,36 @@ export function RoguelikeGameScreen({
       ]}
       tray={
         <View style={styles.trayWrap}>
+          <GameActionBar
+            theme={theme}
+            isDark={isDark}
+            accentColor={accentColor}
+            actions={[
+              {
+                key: 'discard',
+                testID: 'relic-discard-button',
+                label: t('relic.discard_tile'),
+                tone: 'secondary',
+                flex: 1,
+                disabled: !view.canDiscard || isScoreOverlayOpen,
+                soundEffect: 'none',
+                leftIcon: ({ color, size }) => <DiscardTileIcon color={color} size={size} />,
+                onPress: handleDiscard,
+              },
+              {
+                key: 'play-hand',
+                testID: 'relic-play-hand-button',
+                label: playButtonLabel,
+                tone: 'primary',
+                flex: 1.35,
+                disabled: !view.canPlayHand || isScoreOverlayOpen,
+                soundEffect: 'none',
+                leftIcon: ({ color, size }) => <PlayHandIcon color={color} size={size} />,
+                onPress: handlePlayHand,
+              },
+            ]}
+          />
+
           <RelicHandTray
             hand={view.hand}
             hideHandColors={view.hideHandColors}
@@ -566,33 +616,6 @@ export function RoguelikeGameScreen({
             onDragMove={handleDragMove}
             onDragEnd={handleDragEnd}
           />
-
-          <View style={styles.actionsRow}>
-            <View style={styles.discardWrap}>
-              <AppButton
-                label={t('relic.discard_tile')}
-                size="m"
-                variant="secondary"
-                fullWidth
-                theme={theme}
-                isDark={isDark}
-                disabled={!view.canDiscard || isScoreOverlayOpen}
-                onPress={handleDiscard}
-              />
-            </View>
-            <View style={styles.playWrap}>
-              <AppButton
-                label={playButtonLabel}
-                size="m"
-                variant="primary"
-                fullWidth
-                theme={theme}
-                isDark={isDark}
-                disabled={!view.canPlayHand || isScoreOverlayOpen}
-                onPress={handlePlayHand}
-              />
-            </View>
-          </View>
         </View>
       }
       overlay={
@@ -783,17 +806,8 @@ const styles = StyleSheet.create({
   },
   trayWrap: {
     width: '100%',
+    alignItems: 'center',
     gap: SPACING.s3,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.s2,
-  },
-  discardWrap: {
-    flex: 1,
-  },
-  playWrap: {
-    flex: 1.35,
   },
   floatingGhost: {
     position: 'absolute',

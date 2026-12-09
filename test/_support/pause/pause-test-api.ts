@@ -86,7 +86,7 @@ export const PauseModeMother = {
 };
 
 export interface RecordedPauseNavigationEvent {
-  readonly kind: 'RESUME' | 'RESTART' | 'OPEN_SETTINGS' | 'EXIT_TO_HOME';
+  readonly kind: 'RESUME' | 'RESTART' | 'OPEN_SETTINGS' | 'EXIT_TO_HOME' | 'EXIT_TO_LEVELS';
   readonly gameId?: GameId;
   readonly levelNumber?: LevelNumber | null;
 }
@@ -120,8 +120,11 @@ export class PauseTestAPI {
       openSettings: () => {
         this.events.push({ kind: 'OPEN_SETTINGS' });
       },
-      exitToHome: () => {
-        this.events.push({ kind: 'EXIT_TO_HOME' });
+      exitToHome: (gameId) => {
+        this.events.push({ kind: 'EXIT_TO_HOME', gameId });
+      },
+      exitToLevels: (gameId) => {
+        this.events.push({ kind: 'EXIT_TO_LEVELS', gameId });
       },
     };
 
@@ -146,8 +149,9 @@ export class PauseTestAPI {
   public whenExitConfirmationIsOpened(
     gameId: GameId,
     levelNumber: LevelNumber | null = null,
+    kind: 'EXIT' | 'EXIT_TO_LEVELS' = 'EXIT',
   ): this {
-    this.controller.open(gameId, levelNumber, 'EXIT');
+    this.controller.open(gameId, levelNumber, kind);
     return this;
   }
 

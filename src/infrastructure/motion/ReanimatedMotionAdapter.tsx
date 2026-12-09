@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   GestureDetector,
@@ -253,9 +253,11 @@ function ReanimatedFade({
       if (targetExitTranslateY !== 0) {
         translateYValue.value = withTiming(targetExitTranslateY, exitConfig);
       }
+      // Add a 1-frame buffer so the UI-thread exit finishes reaching opacity 0
+      // before onExited unmounts the modal/overlay.
       const timer = setTimeout(() => {
         onExitedRef.current?.();
-      }, resolvedExitDurationMs);
+      }, resolvedExitDurationMs + 16);
       return () => {
         clearTimeout(timer);
       };
@@ -372,8 +374,7 @@ function ReanimatedSwipeable({
   );
 }
 
-const GHOST_FOLLOW_SPRING = { damping: 24, stiffness: 360, mass: 0.45 } as const;
-const GHOST_FADE_IN_MS = 110;
+const GHOST_FADE_IN_MS = 75;
 
 export interface DragGhostController {
   readonly x: SharedValue<number>;
@@ -395,32 +396,31 @@ export function useDragGhostController(): DragGhostController {
       x.set(nextX);
       y.set(nextY);
       if (reduceMotion) {
-        scale.set(1.04);
+        scale.set(1);
         opacity.set(activeOpacity);
       } else {
-        scale.set(0.85);
+        scale.set(0.9);
         opacity.set(0);
-        scale.set(withSpring(1.06, MOTION_SPRINGS.snappy));
+        scale.set(withSpring(1, MOTION_SPRINGS.snappy));
         opacity.set(withTiming(activeOpacity, { duration: GHOST_FADE_IN_MS }));
       }
     },
     [x, y, scale, opacity],
   );
 
+  // Direct 1:1 finger tracking avoids per-frame spring churn and rubber-band lag on touch devices.
   const move = useCallback(
-    (nextX: number, nextY: number, reduceMotion: boolean) => {
-      if (reduceMotion) {
-        x.set(nextX);
-        y.set(nextY);
-      } else {
-        x.set(withSpring(nextX, GHOST_FOLLOW_SPRING));
-        y.set(withSpring(nextY, GHOST_FOLLOW_SPRING));
-      }
+    (nextX: number, nextY: number, _reduceMotion: boolean) => {
+      x.set(nextX);
+      y.set(nextY);
     },
     [x, y],
   );
 
-  return { x, y, scale, opacity, start, move };
+  return useMemo(
+    () => ({ x, y, scale, opacity, start, move }),
+    [x, y, scale, opacity, start, move],
+  );
 }
 
 export interface AnimatedDragGhostProps {
@@ -445,6 +445,77 @@ export function AnimatedDragGhost({
       { translateY: controller.y.value - offsetY },
       { scale: controller.scale.value },
     ],
+  }));
+
+  return (
+    <Animated.View pointerEvents="none" style={[style, animatedStyle]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export interface AnimatedGlideProps {
+  readonly x: number;
+  readonly y: number;
+  readonly durationMs?: number;
+  readonly fadeInDurationMs?: number;
+  readonly reduceMotion?: boolean;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}
+
+const DEFAULT_GLIDE_DURATION_MS = 60;
+const DEFAULT_GLIDE_FADE_IN_MS = 70;
+
+export function AnimatedGlide({
+  x,
+  y,
+  durationMs = DEFAULT_GLIDE_DURATION_MS,
+  fadeInDurationMs = DEFAULT_GLIDE_FADE_IN_MS,
+  reduceMotion = false,
+  style,
+  children,
+}: AnimatedGlideProps) {
+  const tx = useSharedValue(x);
+  const ty = useSharedValue(y);
+  const opacity = useSharedValue(reduceMotion ? 1 : 0);
+  const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      tx.set(x);
+      ty.set(y);
+      if (reduceMotion) {
+        opacity.set(1);
+      } else {
+        opacity.set(
+          withTiming(1, {
+            duration: fadeInDurationMs,
+            easing: Easing.out(Easing.quad),
+          }),
+        );
+      }
+      return;
+    }
+
+    if (reduceMotion) {
+      tx.set(x);
+      ty.set(y);
+      return;
+    }
+
+    const timingConfig = {
+      duration: durationMs,
+      easing: Easing.out(Easing.cubic),
+    };
+    tx.set(withTiming(x, timingConfig));
+    ty.set(withTiming(y, timingConfig));
+  }, [x, y, durationMs, fadeInDurationMs, reduceMotion, tx, ty, opacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateX: tx.value }, { translateY: ty.value }],
   }));
 
   return (

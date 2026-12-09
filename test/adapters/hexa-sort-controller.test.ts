@@ -105,11 +105,44 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     expect(placed).toBe(true);
     const centerCell = output.current?.cells.find((c) => c.q === 0 && c.r === 0);
     expect(centerCell?.tiles).toEqual(offeredBefore);
-    expect(output.current?.canUndo).toBe(false);
+    expect(output.current?.canUndo).toBe(true);
     expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
 
-    // Per specification Table 1.5, Hexa Sort disables undo
+    // Single-move undo restores the board, nextStack, and plays UNDO SFX
+    expect(await controller.undo()).toBe(true);
+    const restoredCenter = output.current?.cells.find((c) => c.q === 0 && c.r === 0);
+    expect(restoredCenter?.tiles).toEqual([]);
+    expect(output.current?.nextStack.tiles).toEqual(offeredBefore);
+    expect(output.current?.canUndo).toBe(false);
+    expect(sfx.played).toContain(STANDARD_SOUND_EFFECTS.UNDO);
     expect(await controller.undo()).toBe(false);
+  });
+
+  it('should_emit_reverse_undo_animation_frames_before_settling_restored_board', async () => {
+    const output = new RecordingSortOutput();
+    const sfx = new RecordingSfxPlayer();
+    const controller = new HexaSortGameController({
+      output,
+      catalog: createRegistry(),
+      sfxPlayer: sfx,
+      animationStepDelayMs: 1,
+      onExitHome: jest.fn(),
+    });
+
+    controller.startLevel(1);
+    const offeredBefore = [...output.current!.nextStack.tiles];
+    await controller.placeAt(0, 0);
+
+    const historyStart = output.history.length;
+    const undone = await controller.undo();
+    const undoFrames = output.history.slice(historyStart);
+
+    expect(undone).toBe(true);
+    expect(undoFrames.some((frame) => frame.isAnimating && frame.activeClear !== null)).toBe(true);
+    expect(output.current?.isAnimating).toBe(false);
+    expect(output.current?.activeClear).toBeNull();
+    expect(output.current?.nextStack.tiles).toEqual(offeredBefore);
+    expect(output.current?.cells.find((c) => c.q === 0 && c.r === 0)?.tiles).toEqual([]);
   });
 
   it('should_publish_level_specific_clear_threshold_and_holes_in_sort_view_dto', () => {

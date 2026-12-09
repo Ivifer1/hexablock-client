@@ -6,6 +6,7 @@ import {
   buildRoundedPolygonPath,
   formatPolygonPoints,
 } from './BoardViewportMath';
+import { resolveEmptyHexStyle } from './HexCellStyle';
 import type { CellShapeRenderContext, ICellShapeRenderer } from './ICellShapeRenderer';
 
 export interface CellSurfaceStyle {
@@ -74,11 +75,7 @@ function extractVisualSurface(visual: unknown): CellVisualSurface | undefined {
 }
 
 const DEFAULT_STATE_STYLES: Readonly<Record<string, CellSurfaceStyleResolver>> = {
-  empty: ({ theme }) => ({
-    fill: theme.surfaceSubdued,
-    stroke: theme.borderDefault,
-    strokeWidth: HEX_FLAT_STROKE_WIDTH,
-  }),
+  empty: ({ theme }) => resolveEmptyHexStyle(theme),
   occupied: ({ theme, accentColor }) => ({
     fill: blendHex(theme.surface, accentColor, TINT_RATIO.soft),
     stroke: blendHex(theme.borderStrong, accentColor, TINT_RATIO.medium),

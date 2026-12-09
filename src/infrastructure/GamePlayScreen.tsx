@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AppState,
   BackHandler,
@@ -15,35 +15,25 @@ import {
   type LocaleCode,
 } from '../application/ports';
 import { useSoundEffects } from './audio';
+import { useBoardTouchPreview } from './game/dragInteraction';
 import {
-  STANDARD_DRAG_FINGER_OFFSET_Y,
-  STANDARD_DRAG_GHOST_HALF_SIZE,
-  STANDARD_DRAG_GHOST_OPACITY,
-  STANDARD_DRAG_GHOST_SIZE,
-  measureBoardNode,
-  useBoardTouchPreview,
-  type BoardBounds,
-  type MeasurableBoardNode,
-} from './game/dragInteraction';
+  BoardScaledPieceGhostSvg,
+  computeBoardGhostMetrics,
+} from './game/BoardScaledPieceGhost';
 import { GameScreenLayout } from './game/GameScreenLayout';
 import {
   HEX_BOARD_HEX_SIZE,
   HEX_BOARD_VIEW_SIZE,
   HexBoardSvg,
-  axialToPixel,
   pickRandomLinesTealShade,
-  pixelToAxial,
 } from './game/HexBoardSvg';
+import { useHexDragAndDrop, type BoardGridLayout } from './game/useHexDragAndDrop';
 import {
   EndlessFeedbackBanner,
   useNewBestFeedbackState,
 } from './game/EndlessFeedbackBanner';
-import { MiniPieceSvg, PieceTray } from './game/PieceTray';
-import {
-  AnimatedDragGhost,
-  useDragGhostController,
-  useReducedMotion,
-} from './motion';
+import { PieceTray } from './game/PieceTray';
+import { AnimatedDragGhost } from './motion';
 import { resolveAccentColor, useTheme } from './theme';
 
 interface GamePlayScreenProps {
@@ -58,27 +48,19 @@ interface GamePlayScreenProps {
   readonly onElapsedSecondsChange?: (seconds: number) => void;
 }
 
+const LINES_BOARD_LAYOUT: BoardGridLayout = {
+  viewWidth: HEX_BOARD_VIEW_SIZE,
+  viewHeight: HEX_BOARD_VIEW_SIZE,
+  hexSize: HEX_BOARD_HEX_SIZE,
+  offsetX: HEX_BOARD_VIEW_SIZE / 2,
+  offsetY: HEX_BOARD_VIEW_SIZE / 2,
+  edgeMarginPx: 16,
+};
+
 function formatElapsedTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-function computePieceCentroidSvgOffset(
-  piece: TrayPieceViewDTO | null,
-): { readonly x: number; readonly y: number } {
-  if (!piece || piece.cells.length === 0) {
-    return { x: 0, y: 0 };
-  }
-  const pixels = piece.cells.map((c) => axialToPixel(c.q, c.r, HEX_BOARD_HEX_SIZE));
-  const minX = Math.min(...pixels.map((p) => p.x));
-  const maxX = Math.max(...pixels.map((p) => p.x));
-  const minY = Math.min(...pixels.map((p) => p.y));
-  const maxY = Math.max(...pixels.map((p) => p.y));
-  return {
-    x: (minX + maxX) / 2,
-    y: (minY + maxY) / 2,
-  };
 }
 
 interface TraySlotVisual {
@@ -179,13 +161,18 @@ export function GamePlayScreen({
     };
   }, [onPause]);
 
-  const boardRef = useRef<ComponentRef<typeof View>>(null);
-  const boardBoundsRef = useRef<BoardBounds | null>(null);
-  const lastPreviewKeyRef = useRef<string | null>(null);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+
+  const cellEmptyMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const cell of view.cells) {
+      map.set(cell.key, cell.color === null);
+    }
+    return map;
+  }, [view.cells]);
+
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [hadProgress, setHadProgress] = useState(false);
-  const reduceMotion = useReducedMotion();
 
   const [pendingPlacementColors, setPendingPlacementColors] = useState<
     Readonly<Record<string, string>>
@@ -259,70 +246,43 @@ export function GamePlayScreen({
       clearInterval(interval);
     };
   }, [view.isPaused, view.isGameOver]);
-  const dragGhost = useDragGhostController();
-
-  const measureBoard = useCallback(() => {
-    measureBoardNode(boardRef.current as MeasurableBoardNode | null, (bounds) => {
-      boardBoundsRef.current = bounds;
-    });
-  }, []);
-
-  const resolveAxialFromPage = useCallback(
-    (trayIndex: number, pageX: number, liftedPageY: number): { q: number; r: number } | null => {
-      const bounds = boardBoundsRef.current;
-      if (!bounds) return null;
-      const inside =
-        pageX >= bounds.x &&
-        pageX <= bounds.x + bounds.width &&
-        liftedPageY >= bounds.y &&
-        liftedPageY <= bounds.y + bounds.height;
-      if (!inside) return null;
-
-      const scaleX = HEX_BOARD_VIEW_SIZE / bounds.width;
-      const scaleY = HEX_BOARD_VIEW_SIZE / bounds.height;
-      const svgX = (pageX - bounds.x) * scaleX - HEX_BOARD_VIEW_SIZE / 2;
-      const svgY = (liftedPageY - bounds.y) * scaleY - HEX_BOARD_VIEW_SIZE / 2;
-      const centroid = computePieceCentroidSvgOffset(view.tray[trayIndex] ?? null);
-      return pixelToAxial(svgX - centroid.x, svgY - centroid.y, HEX_BOARD_HEX_SIZE);
-    },
-    [view.tray],
-  );
+  const {
+    setBoardNode,
+    boardWidth,
+    dragGhost,
+    previewController,
+    measureBoard,
+    resolveCoord,
+    previewAtCoord,
+    clearPreview,
+    startDrag,
+    moveDrag,
+    endDrag,
+  } = useHexDragAndDrop<number>({
+    layout: LINES_BOARD_LAYOUT,
+    getPieceCells: (trayIndex) => view.tray[trayIndex]?.cells ?? [],
+    isCellOnBoard: (q, r) => cellEmptyMap.has(`${q},${r}`),
+    isCellAvailable: (q, r) => cellEmptyMap.get(`${q},${r}`) === true,
+  });
 
   const handleDragStart = useCallback(
     (trayIndex: number, pageX: number, pageY: number) => {
-      measureBoard();
-      lastPreviewKeyRef.current = null;
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      dragGhost.start(pageX, liftedY, STANDARD_DRAG_GHOST_OPACITY, reduceMotion);
+      startDrag(trayIndex, pageX, pageY);
       setDraggingIndex(trayIndex);
     },
-    [measureBoard, dragGhost, reduceMotion],
+    [startDrag],
   );
 
   const handleDragMove = useCallback(
     (trayIndex: number, pageX: number, pageY: number) => {
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      dragGhost.move(pageX, liftedY, reduceMotion);
-      const axial = resolveAxialFromPage(trayIndex, pageX, liftedY);
-      const nextPreviewKey = axial ? `${axial.q},${axial.r}` : null;
-      if (nextPreviewKey === lastPreviewKeyRef.current) {
-        return;
-      }
-      lastPreviewKeyRef.current = nextPreviewKey;
-      if (axial) {
-        pieceActions.previewPlacement(trayIndex, axial.q, axial.r);
-      } else {
-        pieceActions.clearPreview();
-      }
+      moveDrag(trayIndex, pageX, pageY);
     },
-    [pieceActions, resolveAxialFromPage, dragGhost, reduceMotion],
+    [moveDrag],
   );
 
   const handleDragEnd = useCallback(
     (trayIndex: number, pageX: number, pageY: number) => {
-      const liftedY = pageY - STANDARD_DRAG_FINGER_OFFSET_Y;
-      const axial = resolveAxialFromPage(trayIndex, pageX, liftedY);
-      lastPreviewKeyRef.current = null;
+      const axial = endDrag(trayIndex, pageX, pageY);
       setDraggingIndex(null);
       if (axial) {
         stagePlacementColors(trayIndex, axial.q, axial.r);
@@ -331,42 +291,34 @@ export function GamePlayScreen({
         pieceActions.clearPreview();
       }
     },
-    [pieceActions, resolveAxialFromPage, stagePlacementColors],
+    [endDrag, pieceActions, stagePlacementColors],
   );
 
   const selectedIndex = view.selectedTrayIndex;
   const resolveDirectBoardCoord = useCallback(
     (pageX: number, pageY: number) => {
       if (selectedIndex === null) return null;
-      return resolveAxialFromPage(selectedIndex, pageX, pageY);
+      return resolveCoord(selectedIndex, pageX, pageY);
     },
-    [resolveAxialFromPage, selectedIndex],
+    [resolveCoord, selectedIndex],
   );
 
   const handleDirectPreview = useCallback(
     (q: number, r: number) => {
       if (selectedIndex === null) return;
-      const nextKey = `${q},${r}`;
-      if (nextKey === lastPreviewKeyRef.current) return;
-      lastPreviewKeyRef.current = nextKey;
-      pieceActions.previewPlacement(selectedIndex, q, r);
+      previewAtCoord(selectedIndex, q, r);
     },
-    [pieceActions, selectedIndex],
+    [previewAtCoord, selectedIndex],
   );
-
-  const handleDirectClear = useCallback(() => {
-    lastPreviewKeyRef.current = null;
-    pieceActions.clearPreview();
-  }, [pieceActions]);
 
   const handleDirectCommit = useCallback(
     (q: number, r: number) => {
-      lastPreviewKeyRef.current = null;
+      clearPreview();
       if (selectedIndex === null) return;
       stagePlacementColors(selectedIndex, q, r);
       void pieceActions.placePieceAt(selectedIndex, q, r);
     },
-    [pieceActions, selectedIndex, stagePlacementColors],
+    [clearPreview, pieceActions, selectedIndex, stagePlacementColors],
   );
 
   const boardTouchResponder = useBoardTouchPreview({
@@ -374,7 +326,7 @@ export function GamePlayScreen({
     onMeasureBoard: measureBoard,
     resolveCoord: resolveDirectBoardCoord,
     onPreview: handleDirectPreview,
-    onClearPreview: handleDirectClear,
+    onClearPreview: clearPreview,
     onCommit: handleDirectCommit,
   });
 
@@ -393,6 +345,12 @@ export function GamePlayScreen({
   );
 
   const draggedPiece = draggingIndex !== null ? view.tray[draggingIndex] ?? null : null;
+  const boardScale = boardWidth / HEX_BOARD_VIEW_SIZE;
+  const ghostHexSizePx = HEX_BOARD_HEX_SIZE * boardScale;
+  const ghostDrawRadiusPx = 20 * boardScale;
+  const draggedGhostMetrics = draggedPiece
+    ? computeBoardGhostMetrics(draggedPiece.cells, ghostHexSizePx, ghostDrawRadiusPx)
+    : null;
   const newBestFeedback = useNewBestFeedbackState(view.isNewBest, view.moveCount);
   const amber = theme.modeAccents.amber ?? theme.warning;
   const linesComboMultiplier =
@@ -464,8 +422,9 @@ export function GamePlayScreen({
       ]}
       board={
         <View
-          ref={boardRef}
+          ref={setBoardNode}
           onLayout={measureBoard}
+          collapsable={false}
           style={styles.boardBox}
           {...boardTouchResponder.panHandlers}
         >
@@ -475,12 +434,7 @@ export function GamePlayScreen({
             moveCount={view.moveCount}
             isDark={isDark}
             theme={theme}
-            onCellPress={(q, r) => {
-              if (selectedIndex !== null) {
-                stagePlacementColors(selectedIndex, q, r);
-              }
-              void controller.placeAtCell(q, r);
-            }}
+            previewController={previewController}
           />
         </View>
       }
@@ -500,18 +454,24 @@ export function GamePlayScreen({
         />
       }
       overlay={
-        draggingIndex !== null && draggedPiece ? (
+        draggingIndex !== null && draggedPiece && draggedGhostMetrics ? (
           <AnimatedDragGhost
             controller={dragGhost}
-            offsetX={STANDARD_DRAG_GHOST_HALF_SIZE}
-            offsetY={STANDARD_DRAG_GHOST_HALF_SIZE}
-            style={styles.floatingGhost}
+            offsetX={draggedGhostMetrics.halfWidth}
+            offsetY={draggedGhostMetrics.halfHeight}
+            style={[
+              styles.floatingGhost,
+              { width: draggedGhostMetrics.width, height: draggedGhostMetrics.height },
+            ]}
           >
-            <MiniPieceSvg
-              piece={draggedPiece}
+            <BoardScaledPieceGhostSvg
+              pieceId={draggedPiece.id}
+              cells={draggedPiece.cells}
+              colorKey={draggedPiece.color}
               cellColors={trayVisuals[draggingIndex]?.colors}
-              hexSize={16}
-              svgSize={STANDARD_DRAG_GHOST_SIZE}
+              hexSizePx={ghostHexSizePx}
+              drawRadiusPx={ghostDrawRadiusPx}
+              metrics={draggedGhostMetrics}
               theme={theme}
               isDark={isDark}
             />
@@ -534,8 +494,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
-    width: STANDARD_DRAG_GHOST_SIZE,
-    height: STANDARD_DRAG_GHOST_SIZE,
     zIndex: 50,
   },
 });

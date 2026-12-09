@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RoguelikeRelicDTO } from '../../application/dtos';
 import {
@@ -58,25 +59,38 @@ export function RelicDetailModal({
 }: RelicDetailModalProps) {
   const rarityColor = resolveRarityColor(relic.rarity, theme);
   const reduceMotion = useReducedMotion();
+  const [isClosing, setIsClosing] = useState(false);
+
+  const handleClose = () => {
+    if (isClosing) return;
+    setIsClosing(true);
+  };
 
   return (
     <AnimatedFade
       triggerKey={`relic-detail-backdrop-${relic.id}`}
+      visible={!isClosing}
+      onExited={onClose}
       animateOnMount
       fromOpacity={0}
       durationMs={MOTION_TIMINGS.modalBackdrop.durationMs}
+      exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
       reduceMotion={reduceMotion}
       style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
     >
-      <Pressable style={styles.backdropHit} onPress={onClose}>
+      <Pressable style={styles.backdropHit} onPress={handleClose}>
         <AnimatedFade
           triggerKey={`relic-detail-card-${relic.id}`}
+          visible={!isClosing}
           animateOnMount
           fromOpacity={0}
           fromScale={0.9}
           fromTranslateY={14}
+          exitScale={0.95}
+          exitTranslateY={6}
           spring={MOTION_SPRINGS.modal}
           durationMs={MOTION_TIMINGS.modalFade.durationMs}
+          exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
           reduceMotion={reduceMotion}
           style={styles.cardAnimWrap}
         >
@@ -137,7 +151,7 @@ export function RelicDetailModal({
           fullWidth
           theme={theme}
           isDark={isDark}
-          onPress={onClose}
+          onPress={handleClose}
         />
           </Pressable>
         </AnimatedFade>

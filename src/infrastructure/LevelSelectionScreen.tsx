@@ -107,7 +107,7 @@ export function LevelSelectionScreen({
       topSafeInset={layout.topSafeInset}
       scrollable
       bodyPaddingBottom={layout.bottomSafeInset + SPACING.s6}
-      transitionKey={`${view.gameId}-${view.state}`}
+      transitionKey={view.gameId}
       header={
         <LevelSelectionHeader
           title={title}
@@ -150,7 +150,15 @@ export function LevelSelectionScreen({
       ) : null}
 
       {view.state === 'NORMAL' ? (
-        <>
+        <AnimatedFade
+          triggerKey={`${view.gameId}-levels-normal`}
+          animateOnMount
+          fromOpacity={0}
+          fromTranslateY={6}
+          durationMs={MOTION_TIMINGS.cardFade.durationMs}
+          reduceMotion={reduceMotion}
+          style={styles.normalContent}
+        >
           <LevelProgressSummary
             progressLabel={progressLabel}
             completedCount={completedCount}
@@ -222,13 +230,16 @@ export function LevelSelectionScreen({
               </View>
             ))}
           </View>
-        </>
+        </AnimatedFade>
       ) : null}
     </MenuScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
+  normalContent: {
+    gap: SPACING.s4,
+  },
   grid: {
     gap: SPACING.s3,
   },

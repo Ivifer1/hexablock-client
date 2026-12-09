@@ -1,7 +1,7 @@
 import type { GameId } from './game-hud.dto';
 import type { I18nKeyDTO } from './i18n-key.dto';
 
-export type PauseConfirmationKind = 'RESTART' | 'EXIT';
+export type PauseConfirmationKind = 'RESTART' | 'EXIT' | 'EXIT_TO_LEVELS';
 
 export interface PauseConfirmationDTO {
   readonly kind: PauseConfirmationKind;
