@@ -103,6 +103,13 @@ progress writes and Expo Go device operation are not certified by this change.
 Expo Web additionally requires the server/proxy to allow its origin through CORS;
 this change does not merge backend PR #92 or enable server CORS.
 
+## Expo Go storage compatibility
+
+AsyncStorage is pinned to the installed SDK recommendation, 2.2.0. Validate this scoped alignment
+without accepting automatic fixes with `CI=1 npx --no-install expo install @react-native-async-storage/async-storage --check`.
+This does not certify all SDK packages or physical-device persistence; the global Jest storage
+mock cannot prove native bridge availability. See the [compatibility record](docs/ai/change-records/fix__expo-go-storage.md).
+
 ## Tests
 
 ```bash
