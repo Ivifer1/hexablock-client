@@ -108,3 +108,8 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **Tool & model:** Antigravity (Gemini 4 Neon).
 - **Human directives & catches:** During live Web testing, the user requested removing the redundant cells counter in favor of `Movs` vs. dynamic star thresholds (`★★★ Meta`), removing the duplicate `Rotar` toolbar button since rotation already lives on each piece card, enabling drag-to-move on already-placed Fit pieces, and standardizing drag-from-tray + direct board tap/slide-preview across all 4 piece-placement variants (`Hexa Lines`, `Hexa Sort`, `Hexa Fit`, `Hexa Relic`). ESLint `react-hooks/refs` also caught a render-time ref access in the initial board drag responder, which was refactored into `createStableBoardDragController`.
 - **Verification:** `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (`19/19` startup + `82/82` Jest suites, `588/588` tests passing).
+
+## Expo Go storage compatibility (2026-12-09)
+
+- Request: correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
+- Scope, root cause and actual checks: [change record](docs/ai/change-records/fix__expo-go-storage.md).
