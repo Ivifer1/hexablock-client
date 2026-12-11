@@ -125,3 +125,15 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
   variant/UI/adapter tests, dependency versions, CI and diagrams remain unchanged.
 - **Verification:** baseline 614 Jest and 19 startup tests, types and lint passed; final evidence
   is recorded in the branch change record. No publication or merge is included.
+
+
+## Lines gameplay test stories (2026-12-10)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex.
+- **Human direction:** apply the same business-story criteria to Lines, retain teammates'
+  coverage, and use `api` with fluent calls on separate following lines.
+- **Changes:** preserve the former eight scenarios as focused gameplay examples plus
+  separately identified technical catalog/Builder checks; migrate only exclusive support.
+- **Boundaries:** production, other variants, shared helpers, UI, adapters, dependency versions,
+  runner, CI and diagrams remain unchanged. Results are in the branch change record.

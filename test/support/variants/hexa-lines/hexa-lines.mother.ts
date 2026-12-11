@@ -1,5 +1,8 @@
 import { BoardBuilder } from '../../../../src/domain/board/board-builder';
-import type { GenericBoardCellQuery, IBoard } from '../../../../src/domain/board/iboard';
+import type {
+  GenericBoardCellQuery,
+  IBoard,
+} from '../../../../src/domain/board/iboard';
 import { GameStatus } from '../../../../src/domain/rules/game-status';
 import { HexCoord } from '../../../../src/domain/topology/hex-coord';
 import type { HexDirection } from '../../../../src/domain/topology/hex-direction';
@@ -8,13 +11,16 @@ import type {
   HexaLinesColor,
   ILinesGeometryStrategy,
   LinesPiece,
+  LinesMove,
   LinesState,
 } from '../../../../src/domain/variants/hexa-lines';
 import {
   FakeTriangleCoord,
   FakeTriangleDirection,
   FakeTriangleGeometryFactory,
-} from '../../board/fake-triangle-geometry';
+} from '../../../_support/board/fake-triangle-geometry';
+
+export type HexLineAxis = 'horizontal' | 'vertical' | 'diagonal';
 
 const hexFactory = new HexGeometryFactory();
 
@@ -25,15 +31,17 @@ const hexFactory = new HexGeometryFactory();
  * CompletedLinesDetectorService + LinesScoringPolicy works with zero changes
  * to generic or Lines domain code.
  */
-export class FakeTriangleLinesGeometryStrategy
-  implements ILinesGeometryStrategy<FakeTriangleCoord, FakeTriangleDirection>
-{
+export class FakeTriangleLinesGeometryStrategy implements ILinesGeometryStrategy<
+  FakeTriangleCoord,
+  FakeTriangleDirection
+> {
   public translatePiece(
     anchor: FakeTriangleCoord,
     relativeCoords: readonly FakeTriangleCoord[],
   ): readonly FakeTriangleCoord[] {
     return relativeCoords.map(
-      (offset) => new FakeTriangleCoord(anchor.col + offset.col, anchor.row + offset.row),
+      (offset) =>
+        new FakeTriangleCoord(anchor.col + offset.col, anchor.row + offset.row),
     );
   }
 
@@ -46,9 +54,15 @@ export class FakeTriangleLinesGeometryStrategy
   public getAllLines<TCell>(
     board: IBoard<TCell, FakeTriangleCoord, FakeTriangleDirection>,
   ): readonly (readonly GenericBoardCellQuery<TCell, FakeTriangleCoord>[])[] {
-    const lines: (readonly GenericBoardCellQuery<TCell, FakeTriangleCoord>[])[] = [];
+    const lines: (readonly GenericBoardCellQuery<
+      TCell,
+      FakeTriangleCoord
+    >[])[] = [];
     for (const coord of board.shape.allCoords()) {
-      const prev = board.topology.getNeighbor(coord, FakeTriangleDirection.LEFT);
+      const prev = board.topology.getNeighbor(
+        coord,
+        FakeTriangleDirection.LEFT,
+      );
       if (!board.hasCell(prev)) {
         lines.push(board.getLine(coord, FakeTriangleDirection.RIGHT));
       }
@@ -58,12 +72,15 @@ export class FakeTriangleLinesGeometryStrategy
 }
 
 /**
- * HexaLinesMother (Layer 3 Object Mother)
+ * HexaLinesMother (Layer 2 Object Mother)
  *
  * Supplies deterministic, named Lines pieces and board scenarios for Hex and Triangle grids.
  */
 export class HexaLinesMother {
-  public static singleCellHexPiece(id = 'dot-1', color: HexaLinesColor = 'cyan'): LinesPiece<HexCoord> {
+  public static singleCellHexPiece(
+    id = 'dot-1',
+    color: HexaLinesColor = 'cyan',
+  ): LinesPiece<HexCoord> {
     return Object.freeze({
       id,
       color,
@@ -83,7 +100,9 @@ export class HexaLinesMother {
     });
   }
 
-  public static singleCellTrianglePiece(id = 'tri-dot'): LinesPiece<FakeTriangleCoord> {
+  public static singleCellTrianglePiece(
+    id = 'tri-dot',
+  ): LinesPiece<FakeTriangleCoord> {
     return Object.freeze({
       id,
       color: 'amber',
@@ -95,13 +114,23 @@ export class HexaLinesMother {
    * Radius-2 hex board where the horizontal row r=0 has 4 of 5 cells filled;
    * placing a 1-cell piece at (0, 0) completes that single line.
    */
-  public static hexBoardOneCellFromSingleLine(): LinesState<HexCoord, HexDirection> {
-    const builder = BoardBuilder.fromFactory<HexaLinesColor, HexCoord, HexDirection>(hexFactory)
-      .withRegularShape(2)
-      .withCell(new HexCoord(-2, 0), 'blue')
-      .withCell(new HexCoord(-1, 0), 'blue')
-      .withCell(new HexCoord(1, 0), 'blue')
-      .withCell(new HexCoord(2, 0), 'blue');
+  public static hexBoardOneCellFromSingleLine(
+    axis: HexLineAxis = 'horizontal',
+  ): LinesState<HexCoord, HexDirection> {
+    const builder = BoardBuilder.fromFactory<
+      HexaLinesColor,
+      HexCoord,
+      HexDirection
+    >(hexFactory).withRegularShape(2);
+    const directions: Record<HexLineAxis, readonly [number, number]> = {
+      horizontal: [1, 0],
+      vertical: [0, 1],
+      diagonal: [1, -1],
+    };
+    const [q, r] = directions[axis];
+    for (const offset of [-2, -1, 1, 2]) {
+      builder.withCell(new HexCoord(q * offset, r * offset), 'blue');
+    }
 
     return Object.freeze({
       board: builder.build(),
@@ -122,8 +151,15 @@ export class HexaLinesMother {
    * Radius-2 hex board where both r=0 and q=0 are missing ONLY the center (0, 0).
    * Placing a 1-cell piece at (0, 0) clears 2 intersecting lines simultaneously (combo x2).
    */
-  public static hexBoardOneCellFromDoubleCombo(): LinesState<HexCoord, HexDirection> {
-    const builder = BoardBuilder.fromFactory<HexaLinesColor, HexCoord, HexDirection>(hexFactory)
+  public static hexBoardOneCellFromDoubleCombo(): LinesState<
+    HexCoord,
+    HexDirection
+  > {
+    const builder = BoardBuilder.fromFactory<
+      HexaLinesColor,
+      HexCoord,
+      HexDirection
+    >(hexFactory)
       .withRegularShape(2)
       .withCell(new HexCoord(-2, 0), 'blue')
       .withCell(new HexCoord(-1, 0), 'blue')
@@ -155,9 +191,11 @@ export class HexaLinesMother {
    */
   public static hexBoardAboutToLose(): LinesState<HexCoord, HexDirection> {
     const shape = hexFactory.createRegularShape(2);
-    const builder = BoardBuilder.fromFactory<HexaLinesColor, HexCoord, HexDirection>(
-      hexFactory,
-    ).withRegularShape(2);
+    const builder = BoardBuilder.fromFactory<
+      HexaLinesColor,
+      HexCoord,
+      HexDirection
+    >(hexFactory).withRegularShape(2);
 
     // 5 Latin-square empty cells hit every Q, R, and S line (0 lines clear)
     // with at most 1 empty cell per row after placing at (0, 0) -> bar-3 cannot fit.
@@ -177,7 +215,11 @@ export class HexaLinesMother {
 
     return Object.freeze({
       board: builder.build(),
-      tray: Object.freeze([this.singleCellHexPiece('last-dot'), this.bar3HexPiece('too-big'), null]),
+      tray: Object.freeze([
+        this.singleCellHexPiece('last-dot'),
+        this.bar3HexPiece('too-big'),
+        null,
+      ]),
       score: 0,
       moveCount: 0,
       streak: 0,
@@ -218,5 +260,36 @@ export class HexaLinesMother {
       lastPlacedCellCount: 0,
       status: GameStatus.PLAYING,
     });
+  }
+  public static hexPlacement(
+    trayIndex: number,
+    q: number,
+    r: number,
+  ): LinesMove<HexCoord> {
+    return Object.freeze({ trayIndex, anchor: new HexCoord(q, r) });
+  }
+
+  public static triangleLineCompletion(): LinesMove<FakeTriangleCoord> {
+    return Object.freeze({ trayIndex: 0, anchor: new FakeTriangleCoord(2, 2) });
+  }
+
+  public static trayConsumptionMoves(): readonly LinesMove<HexCoord>[] {
+    return [
+      this.hexPlacement(0, 0, 1),
+      this.hexPlacement(1, 0, -1),
+      this.hexPlacement(2, 1, -1),
+    ];
+  }
+
+  public static gameWithOverhangingBar(): LinesState<HexCoord, HexDirection> {
+    const state = this.hexBoardOneCellFromSingleLine();
+    return Object.freeze({
+      ...state,
+      tray: Object.freeze([this.bar3HexPiece(), ...state.tray.slice(1)]),
+    });
+  }
+
+  public static repeatedPieceCells(): readonly HexCoord[] {
+    return [new HexCoord(0, 0), new HexCoord(0, 0)];
   }
 }
