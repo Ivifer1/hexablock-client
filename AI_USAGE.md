@@ -181,3 +181,15 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **Verification:** focused/full tests, types/lint and 16 isolated broken-rule probes;
   equivalent scoring implementation accepted. Detailed evidence and limits in change record.
 - **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
+
+## Relic gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded writer and isolated verification using the available session model.
+- **Human direction:** continue the approved test-only adaptation, using defined Relic rules
+  and preserving all five prior mixed examples.
+- **Changes:** 15 gameplay, two inventory and eight technical configuration examples, with
+  fresh Mothers and focused APIs; exact Geometer/round/shop boundaries.
+- **Verification:** 25 focused examples; 14 isolated broken-rule probes detected and equivalent
+  threshold accepted. Combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
+- **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.

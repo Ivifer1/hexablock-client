@@ -196,3 +196,28 @@ The former 22 mixed examples are preserved as 37 gameplay/session/line/tile exam
 and 10 [technical examples](technical/variants/hexa-merge-technical.test.ts): six directional
 partitions, two center-line orders, seeded source reproducibility and generic fake-token support.
 No production, shared support, dependency, runner, UI or diagram changes.
+
+## Relic stories
+
+[Gameplay](domain/variants/hexa-relic/hexa-relic.test.ts) uses fresh
+[RelicMother](support/variants/hexa-relic/relic.mother.ts) arrangements and a focused
+[RelicTestAPI](support/variants/hexa-relic/relic.test-api.ts).
+The five former mixed stories are retained as fifteen gameplay examples, two generic
+[inventory examples](domain/power-up-inventory.test.ts), and eight
+[configuration examples](technical/variants/hexa-relic-config.test.ts).
+
+| Given | When | Then |
+| --- | --- | --- |
+| Seeded initial session or no placed tiles. | Start or play. | Eight unmodified hand tiles on an empty board; empty play rejects without effects. |
+| One or two distant tiles, with six unplayed tiles identified. | Place, detect or play in separate stories. | Placements preserve the hand; fallback selects one high tile; playing consumes both placements and keeps the six IDs/order. |
+| Two wild-painted tiles in the seeded triangle. | Detect or play. | Triangle recognized, Geometer triggered and board cleared. |
+| Three unmodified cyan tens, triangle level one and Geometer. | Play. | Exactly `(28 + 30 + 35) * 3 = 279` round points, with exact hand telemetry. |
+| Prior round score 271 or 270, two hands remaining. | Play the 279-point triangle. | Exactly 550 opens the shop and rewards four coins; 549 continues without reward. |
+| A fresh target tile and two paint charges. | Paint. | Only the target becomes wild and one charge is spent, without mutating prior state. |
+| Shop reached through the real paint/double-hand flow. | Open pack, select upgrade or sell, separately. | Five-coin pack with three options; level one to two without extra charge; Geometer sale adds three coins and frees its slot. |
+
+Configuration protects targets 550/1400/1210/1390/6360, four literal frozen cells,
+one-hand/hidden-color bosses and 19/21/23-cell shapes. Inventory protects immutable
+hammer consumption and adding three bombs to two. These are not all Relic product rules.
+Round score is not assumed equivalent to the generic engine score when entering the shop;
+that existing semantic distinction remains documented, not silently repaired by tests.
