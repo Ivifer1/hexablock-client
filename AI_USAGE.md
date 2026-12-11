@@ -113,3 +113,15 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 
 - Request: correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
 - Scope, root cause and actual checks: [change record](docs/ai/change-records/fix__expo-go-storage.md).
+
+
+## Common engine test stories (2026-12-10)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool & model:** Codex; source mapping used GPT-6.1-sol.
+- **Human direction:** preserve teammates' coverage and adapt only the common engine first to
+  Object Mother, Testing API and clean Given/When/Then stories, with semantic assertions.
+- **Changes:** replace engine-only support and split mixed scenarios; production, shared helpers,
+  variant/UI/adapter tests, dependency versions, CI and diagrams remain unchanged.
+- **Verification:** baseline 614 Jest and 19 startup tests, types and lint passed; final evidence
+  is recorded in the branch change record. No publication or merge is included.
