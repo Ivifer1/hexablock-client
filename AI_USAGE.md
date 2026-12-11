@@ -137,3 +137,15 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
   separately identified technical catalog/Builder checks; migrate only exclusive support.
 - **Boundaries:** production, other variants, shared helpers, UI, adapters, dependency versions,
   runner, CI and diagrams remain unchanged. Results are in the branch change record.
+
+
+## Fit gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded rule mapping used GPT-6.1-sol.
+- **Human direction:** adapt Fit with the same Mother, Testing API and clean-story criteria;
+  preserve coverage and use `api` with chained calls underneath.
+- **Changes:** split eight mixed scenarios into gameplay stories and separate catalog/source
+  checks, retain every official solution and expose defined movement/time star boundaries.
+- **Boundaries:** no production, other variant, shared helper, UI, runner, CI, dependency or
+  diagram changes. Observed verification is recorded in the branch change record.

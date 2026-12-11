@@ -77,3 +77,34 @@ Risk: none. The replaced API has one suite consumer; shared support is not modif
   support and technical suite, and remove this unit's documentation entries.
 - Risk: none. Only exclusive test helpers are replaced; no runner/CI/dependencies or shared
   application contracts change.
+
+## Fit unit (2026-12-11)
+
+- Authorization: adapt Fit only, preserving the `api` layout and all eight existing scenarios.
+- Separate the exclusive combined helper into a fresh-data Mother, gameplay API and technical
+  catalog/source API under `test/support/variants/hexa-fit/`. Shared helpers are unchanged.
+- The clean gameplay suite has 33 examples: invalid placement, rotation/placement/removal,
+  incomplete/complete figures, star limits, history, and all 15 official solutions.
+- Three technical checks separately preserve fixed source order/exhaustion and all existing
+  catalog invariants/progressive-size checks. Existing Jest discovery needs no changes.
+- Additional star examples isolate inclusive move/time limits already defined by the fixture;
+  the original 18/45/150-second examples remain. Full rotations arrange counted extra moves.
+- Each supplied solution's prior moves are accepted through the public engine during Given;
+  When places its final piece. No solver or expected score calculation is duplicated.
+- Baseline Fit8 passed; focused36 and types passed. Production-preserving refactor, so no
+  behavioural RED before production implementation applies. Sensitivity checks run isolated.
+- Final focused coverage: 33 gameplay and 3 technical examples. Full checks passed:
+  89 Jest suites / 657 tests plus 19 startup tests, typecheck and lint. Five pre-existing
+  file-length warnings remain; no production/configuration/dependency diff exists.
+- Fifteen isolated broken behaviours were caught by real assertions: invalid result reporting,
+  occupancy, rotation/counting/orientation, removal/return, early/missing completion,
+  inclusive move/time boundaries, their conjunction, undo depth, redo state and fixed order.
+- All 15 official solution cases failed when completion was disabled, demonstrating that
+  they exercise the real winning condition rather than manufacturing a successful result.
+- Equivalent star logic with its conjunction operands swapped passed all 36 examples.
+  Threshold ordering was preserved. All mutations stayed in a physical temporary copy.
+- Parent final spotcheck is recorded in the private feature logbook.
+- Rollback boundary: restore the previous Fit suite/combined helper, remove the new exclusive
+  helpers and technical suite, and remove this unit's documentation entries.
+- Risk: none. Only exclusive test support changes; no production, shared helpers, stored data,
+  framework, dependency, runner, CI, public application contract or diagram changes.

@@ -52,9 +52,9 @@ These stories use fake cells/rules and seeded randomness, with no variant, UI, n
 | Unstarted session | Exception | A game not yet started; separate examples for read, move, undo and redo. | The engine reports that the game has not started; no history is available. |
 
 The original 14 scenarios are preserved as 20 single-action examples. Case rows group related
-examples and are not a test count. Subjects other than the engine and Lines have not yet been certified as migrated.
+examples and are not a test count. Subjects other than the engine, Lines and Fit have not yet been certified as migrated.
 Existing shared helpers remain under `test/_support/` until their consumers are migrated;
-exclusive engine and Lines support now lives under `test/support/`. UI, adapter, architecture and tooling
+exclusive engine, Lines and Fit support now lives under `test/support/`. UI, adapter, architecture and tooling
 coverage is retained; this unit does not move those files or change the runner.
 
 ## Commands
@@ -101,3 +101,39 @@ The former 8 mixed Lines examples are preserved as 15 gameplay and 2 technical e
 Explicit axis and invalid-placement cases refine the reviewed scenarios; production is unchanged.
 Every clean scenario uses `api` with fluent calls on following lines, even for a single call.
 This intentional reading style is retained rather than collapsed by a formatter.
+
+## Fit stories
+
+Gameplay: [hexa-fit.test.ts](domain/variants/hexa-fit/hexa-fit.test.ts).
+Support: [FitLevelMother](support/variants/hexa-fit/fit-level.mother.ts) and
+[FitTestAPI](support/variants/hexa-fit/fit.test-api.ts). The Mother owns fresh puzzle/move
+examples; the API assembles the real factory/engine and observes public outcomes.
+
+**When:** the prepared puzzle move is applied.
+
+| Case               | Type       | Given                                                                                                                          | Then                                                                                                                                                                                  |
+| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F01                | Exception  | A placement outside the figure, or overlapping an existing piece.                                                              | Reject without changing board, tray, rotations, points, move count, clock, telemetry or history; no move events are emitted.                                                          |
+| F02                | Happy path | The first or second piece of a seven-cell figure is ready to place.                                                            | With three or five cells covered, the game remains active, without completed progress or stars.                                                                                       |
+| F03                | Happy path | Two pieces placed and the final placement prepared; 18 seconds elapsed.                                                        | All seven cells are covered, the tray is empty and the game is won with three stars and a completion event.                                                                           |
+| F04                | Boundary   | The same puzzle will finish in 4 moves/30s, 5/30, 4/31, 7/90, 8/90 or 7/91.                                                    | Awards 3, 2, 2, 2, 1 and 1 stars respectively. Both movement and time limits are inclusive and must be satisfied. Original 3-move examples at 45s and 150s still award 2 and 1 stars. |
+| F05                | Happy path | A piece in the tray is prepared for a 60-degree rotation; in a separate example it is already rotated and ready for placement. | Rotation consumes one move and emits its event; placement retains that orientation and occupies the expected cells.                                                                   |
+| F06                | Happy path | A placed piece is prepared for removal.                                                                                        | Its cells become free, the piece returns to the tray and the removal is counted and reported.                                                                                         |
+| Official solutions | Happy path | Each of the 15 official levels has all but the final supplied solution placement played.                                       | Every preceding placement succeeds; the final one covers its figure, empties its tray and wins.                                                                                       |
+
+**When:** the prepared history operation is executed.
+
+| Case | Type       | Given                                                                               | Then                                                                                                                                                                                                                |
+| ---- | ---------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F07  | Happy path | Four previous actions: rotate, place, place and remove; or all four already undone. | Four undos restore the initial board/tray/orientations. Two redos restore the first two actions, including score, clock, telemetry and events; changing the injected clock does not recalculate the replayed state. |
+
+The former eight mixed scenarios are preserved as 33 gameplay examples and three technical
+examples. Fifteen gameplay examples play the existing official solutions, not new levels.
+Six explicit boundary examples isolate movement/time limits; the original 18/45/150-second
+examples remain. Full six-step rotations arrange extra spent moves without changing shape.
+
+[Technical checks](technical/variants/hexa-fit-catalog.test.ts), supported by
+[FitCatalogTestAPI](support/variants/hexa-fit/fit-catalog.test-api.ts), retain fixed piece order
+and exhaustion, the 15 definitions' identity/connectivity/area/piece/threshold checks, and
+progressive figure size/piece count. The independent connectivity check is a data oracle,
+not a reimplementation of the game's scoring or completion rule. Production is unchanged.
