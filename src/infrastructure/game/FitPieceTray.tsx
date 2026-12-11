@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import {
-  PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,7 @@ import {
   blendHex,
   type Theme,
 } from '../theme';
+import { createStablePieceDragController } from './dragInteraction';
 import { HexFilledTileSvg, axialToPixel } from './HexTileSvg';
 
 const MINI_PIECE_VIEW_SIZE = 74;
@@ -76,10 +78,12 @@ export function MiniFitPieceSvg({
 
 interface FitPieceCardProps {
   readonly piece: FitPieceViewDTO;
+  readonly isDragging: boolean;
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly accentColor: string;
   readonly onSelect: (pieceId: string) => void;
+  readonly onRotate: (pieceId: string) => void;
   readonly onDragStart: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
   readonly onDragMove: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
   readonly onDragEnd: (piece: FitPieceViewDTO, pageX: number, pageY: number) => void;
@@ -87,54 +91,62 @@ interface FitPieceCardProps {
 
 function FitPieceCard({
   piece,
+  isDragging,
   theme,
   isDark,
   accentColor,
   onSelect,
+  onRotate,
   onDragStart,
   onDragMove,
   onDragEnd,
 }: FitPieceCardProps) {
-  const panResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
-    onMoveShouldSetPanResponder: (_evt, gesture) =>
-      Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6,
-    onPanResponderGrant: (evt) => {
-      onDragStart(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-    onPanResponderMove: (evt) => {
-      onDragMove(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-    onPanResponderRelease: (evt) => {
-      onDragEnd(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-    onPanResponderTerminate: (evt) => {
-      onDragEnd(piece, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-    },
-  });
+  const [dragController] = useState(() =>
+    createStablePieceDragController<FitPieceViewDTO>({
+      slotIndex: piece,
+      isSelected: piece.isSelected,
+      onSelectPiece: (target) => onSelect(target.id),
+      onRotatePiece: (target) => onRotate(target.id),
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    }),
+  );
+
+  useEffect(() => {
+    dragController.setCallbacks({
+      slotIndex: piece,
+      isSelected: piece.isSelected,
+      onSelectPiece: (target) => onSelect(target.id),
+      onRotatePiece: (target) => onRotate(target.id),
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    });
+  }, [dragController, piece, onSelect, onRotate, onDragStart, onDragMove, onDragEnd]);
 
   const bgColor = piece.isSelected
     ? blendHex(theme.surface, accentColor, isDark ? TINT_RATIO.medium : TINT_RATIO.subtle)
     : theme.surface;
 
   return (
-    <View {...panResponder.panHandlers}>
-      <Pressable
-        testID={`fit-tray-piece-${piece.id}`}
-        onPress={() => onSelect(piece.id)}
-        accessibilityRole="button"
-        accessibilityLabel={`Piece ${piece.id}`}
-        style={[
-          styles.pieceCard,
-          {
-            backgroundColor: bgColor,
-            borderColor: piece.isSelected ? accentColor : theme.borderDefault,
-            borderWidth: piece.isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin,
-          },
-        ]}
-      >
-        <MiniFitPieceSvg piece={piece} isDark={isDark} theme={theme} />
-      </Pressable>
+    <View
+      testID={`fit-tray-piece-${piece.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`Piece ${piece.id}`}
+      {...dragController.panHandlers}
+      style={[
+        styles.pieceCard,
+        Platform.OS === 'web' ? styles.webDragArea : null,
+        {
+          backgroundColor: bgColor,
+          borderColor: piece.isSelected ? accentColor : theme.borderDefault,
+          borderWidth: piece.isSelected ? BORDER_WIDTH.thick : BORDER_WIDTH.thin,
+          opacity: isDragging ? 0.35 : 1,
+        },
+      ]}
+    >
+      <MiniFitPieceSvg piece={piece} isDark={isDark} theme={theme} />
     </View>
   );
 }
@@ -142,6 +154,7 @@ function FitPieceCard({
 interface FitPieceTrayProps {
   readonly pieces: readonly FitPieceViewDTO[];
   readonly selectedPieceId: string | null;
+  readonly draggingPieceId?: string | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly rotateLabel: string;
@@ -152,6 +165,7 @@ interface FitPieceTrayProps {
   readonly isDark: boolean;
   readonly accentColor: string;
   readonly onSelectPiece: (pieceId: string) => void;
+  readonly onRotatePiece?: (pieceId: string) => void;
   readonly onRotateSelected: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
@@ -163,6 +177,7 @@ interface FitPieceTrayProps {
 export function FitPieceTray({
   pieces,
   selectedPieceId,
+  draggingPieceId = null,
   canUndo,
   canRedo,
   rotateLabel,
@@ -173,6 +188,7 @@ export function FitPieceTray({
   isDark,
   accentColor,
   onSelectPiece,
+  onRotatePiece,
   onRotateSelected,
   onUndo,
   onRedo,
@@ -180,6 +196,14 @@ export function FitPieceTray({
   onDragMove,
   onDragEnd,
 }: FitPieceTrayProps) {
+  const handleRotate = (pieceId: string) => {
+    if (onRotatePiece) {
+      onRotatePiece(pieceId);
+    } else {
+      onRotateSelected();
+    }
+  };
+
   return (
     <View style={styles.wrapper} testID="fit-piece-tray">
       <View style={styles.headerRow}>
@@ -244,6 +268,7 @@ export function FitPieceTray({
 
       <ScrollView
         horizontal
+        scrollEnabled={draggingPieceId === null}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.piecesRow}
       >
@@ -251,10 +276,12 @@ export function FitPieceTray({
           <FitPieceCard
             key={piece.id}
             piece={piece}
+            isDragging={draggingPieceId === piece.id}
             theme={theme}
             isDark={isDark}
             accentColor={accentColor}
             onSelect={onSelectPiece}
+            onRotate={handleRotate}
             onDragStart={onDragStart}
             onDragMove={onDragMove}
             onDragEnd={onDragEnd}
@@ -309,5 +336,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  webDragArea: {
+    userSelect: 'none',
+    cursor: 'pointer',
   },
 });

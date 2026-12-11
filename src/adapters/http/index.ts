@@ -1,5 +1,7 @@
 export { HttpAuthGateway, type HttpAuthGatewayConfig } from './HttpAuthGateway';
 export { HttpClient, type HttpClientConfig, type HttpFetch, type HttpResponse } from './http-client';
+export { HttpFriendsGateway } from './HttpFriendsGateway';
+export { HttpLeaderboardGateway } from './HttpLeaderboardGateway';
 export {
   HttpLevelCatalogProvider,
   type HttpLevelCatalogProviderConfig,

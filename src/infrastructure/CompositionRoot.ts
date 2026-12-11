@@ -27,6 +27,8 @@ import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
   HttpClient,
+  HttpFriendsGateway,
+  HttpLeaderboardGateway,
   HttpLevelCatalogProvider,
   HttpProgressRepository,
   HttpVariantLevelSource,
@@ -40,6 +42,19 @@ import {
   type HttpFetch,
   type ITokenStore,
 } from '../adapters/http';
+import { LoadLeaderboardUseCase } from '../application/use-cases/load-leaderboard.use-case';
+import { ManageFriendsUseCase } from '../application/use-cases/manage-friends.use-case';
+import { SubmitGameScoreUseCase } from '../application/use-cases/submit-game-score.use-case';
+import type {
+  LeaderboardQueryInput,
+  LeaderboardViewDTO,
+  ScoreSubmissionInput,
+} from '../application/dtos';
+import type {
+  IFriendsGateway,
+  ILeaderboardGateway,
+  IUseCase,
+} from '../application/ports';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   HybridProgressRepository,
@@ -297,6 +312,8 @@ export interface CompositionRootOptions {
   readonly clock?: IClockPort;
   readonly errorReporter?: IErrorReporterPort;
   readonly aspectPipeline?: IUseCaseAspectPipeline;
+  readonly leaderboardGateway?: ILeaderboardGateway;
+  readonly friendsGateway?: IFriendsGateway;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -402,6 +419,9 @@ export class CompositionRoot {
   public readonly clock: IClockPort;
   public readonly errorReporter: IErrorReporterPort;
   public readonly aspectPipeline: IUseCaseAspectPipeline;
+  public readonly loadLeaderboardUseCase: IUseCase<LeaderboardQueryInput, LeaderboardViewDTO>;
+  public readonly submitGameScoreUseCase: IUseCase<ScoreSubmissionInput, void>;
+  public readonly manageFriendsUseCase: ManageFriendsUseCase;
 
   private readonly settingsState: SettingsStateHolder;
   private readonly authState: AuthStateHolder;
@@ -742,6 +762,65 @@ export class CompositionRoot {
       remoteProgressRepository,
     );
     this.progressRepository = progressRepository;
+    const leaderboardGateway: ILeaderboardGateway =
+      options.leaderboardGateway ??
+      (httpClient
+        ? new HttpLeaderboardGateway(httpClient)
+        : {
+            fetchLeaderboard: async () => [],
+            submitScore: async () => undefined,
+          });
+    const friendsGateway: IFriendsGateway =
+      options.friendsGateway ??
+      (httpClient
+        ? new HttpFriendsGateway(httpClient)
+        : {
+            listFriends: async () => ({
+              ok: true,
+              data: { friends: [], incomingRequests: [], outgoingRequests: [] },
+            }),
+            sendInvitation: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+            acceptInvitation: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+            declineInvitation: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+            removeFriend: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+          });
+    this.loadLeaderboardUseCase = this.aspectPipeline.decorate(
+      new LoadLeaderboardUseCase(this.modeRegistry, leaderboardGateway),
+      'LoadLeaderboard',
+    );
+    this.submitGameScoreUseCase = this.aspectPipeline.decorate(
+      new SubmitGameScoreUseCase(this.modeRegistry, leaderboardGateway),
+      'SubmitGameScore',
+    );
+    this.manageFriendsUseCase = new ManageFriendsUseCase(friendsGateway);
+    const submitScoreIfSignedIn = (
+      gameId: GameId,
+      score: number,
+      levelId?: string,
+    ) => {
+      if (!this.sessionReader.getSnapshot().isAuthenticated || score <= 0) {
+        return;
+      }
+      void this.submitGameScoreUseCase
+        .execute({ gameId, score, ...(levelId ? { levelId } : {}) })
+        .catch(() => undefined);
+    };
     const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
@@ -808,10 +887,12 @@ export class CompositionRoot {
         if (bestScore > prev) {
           this.sessionBestScores.set(gameId, bestScore);
         }
+        submitScoreIfSignedIn(gameId, bestScore);
       },
       onMatchCompleted: (summary) => {
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        submitScoreIfSignedIn(summary.gameId, summary.score);
       },
     });
     this.gamePlayController = linesController;
@@ -826,6 +907,7 @@ export class CompositionRoot {
         if (bestScore > prev) {
           this.sessionBestScores.set(gameId, bestScore);
         }
+        submitScoreIfSignedIn(gameId, bestScore);
       },
     });
     this.roguelikeController = relicController;
@@ -845,10 +927,12 @@ export class CompositionRoot {
         if (bestScore > prev) {
           this.sessionBestScores.set(gameId, bestScore);
         }
+        submitScoreIfSignedIn(gameId, bestScore);
       },
       onMatchCompleted: (summary) => {
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        submitScoreIfSignedIn(summary.gameId, summary.score);
       },
     });
     const localSortLevelSource = new LocalSortLevelSource();
@@ -881,6 +965,8 @@ export class CompositionRoot {
         if (summary.levelNumber > prevCompleted) {
           this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
         }
+        const remoteId = levelIdRegistry.resolveRemoteId(summary.gameId, summary.levelNumber);
+        submitScoreIfSignedIn(summary.gameId, summary.score, remoteId);
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(
           summary.gameId,
@@ -930,6 +1016,8 @@ export class CompositionRoot {
         if (summary.levelNumber > prevCompleted) {
           this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
         }
+        const remoteId = levelIdRegistry.resolveRemoteId(summary.gameId, summary.levelNumber);
+        submitScoreIfSignedIn(summary.gameId, summary.score, remoteId);
         const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
         this.matchHistoryByGameId.set(
           summary.gameId,
@@ -1300,6 +1388,11 @@ export class CompositionRoot {
             }
           } catch {
             // Keep local session best score on network error.
+          }
+          if (mode.progressDescriptor === 'best' && bestScore > 0) {
+            void this.submitGameScoreUseCase
+              .execute({ gameId: mode.id, score: bestScore })
+              .catch(() => undefined);
           }
         }
         const sessionHistory = this.matchHistoryByGameId.get(mode.id) ?? [];

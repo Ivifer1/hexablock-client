@@ -53,6 +53,18 @@ export type {
   LevelSelectionViewDTO,
   LevelStatus,
 } from './level-selection.dto';
+export type {
+  FriendActionErrorCode,
+  FriendActionResult,
+  FriendStatusDTO,
+  FriendSummaryDTO,
+  FriendsOverviewDTO,
+  LeaderboardAudience,
+  LeaderboardEntryDTO,
+  LeaderboardQueryInput,
+  LeaderboardViewDTO,
+  ScoreSubmissionInput,
+} from './friends-leaderboard.dto';
 export type { GameProgressDTO } from './progress.dto';
 export type {
   PauseConfirmationDTO,

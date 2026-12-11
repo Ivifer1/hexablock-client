@@ -73,6 +73,8 @@ interface HexFitBoardSvgProps {
   readonly isDark?: boolean;
   readonly accentColor?: string;
   readonly onCellPress?: (cell: FitCellViewDTO) => void;
+  readonly onCellHoverIn?: (cell: FitCellViewDTO) => void;
+  readonly onCellHoverOut?: () => void;
 }
 
 export function HexFitBoardSvg({
@@ -81,6 +83,8 @@ export function HexFitBoardSvg({
   isDark = false,
   accentColor,
   onCellPress,
+  onCellHoverIn,
+  onCellHoverOut,
 }: HexFitBoardSvgProps) {
   const layout = useMemo(() => computeFitBoardLayout(cells), [cells]);
   const drawRadius = layout.hexSize * 0.93;
@@ -149,6 +153,8 @@ export function HexFitBoardSvg({
                 key={`hit-${cell.key}`}
                 testID={`fit-cell-${cell.q}-${cell.r}`}
                 onPress={() => onCellPress(cell)}
+                onHoverIn={onCellHoverIn ? () => onCellHoverIn(cell) : undefined}
+                onHoverOut={onCellHoverOut}
                 accessibilityRole="button"
                 accessibilityLabel={`Hex cell ${cell.q}, ${cell.r}`}
                 style={[

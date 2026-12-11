@@ -10,7 +10,16 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type {
+  FriendActionResult,
+  FriendSummaryDTO,
+  FriendsOverviewDTO,
+  LeaderboardQueryInput,
+  LeaderboardViewDTO,
+} from '../application/dtos';
+import type { GameModeDescriptor } from '../application/modes/game-mode-descriptor';
+import type {
   IAssetResolver,
+  ILevelCatalogProvider,
   ITextCatalog,
   IThemeController,
   SupportedLocale,
@@ -19,6 +28,8 @@ import { HomeBottomMenu } from './home/HomeBottomMenu';
 import { computeHomeLayoutMetrics } from './homeLayout';
 import type { ModeIconComponent } from './mode-icons';
 import { AnimatedFade, MOTION_TIMINGS, useReducedMotion } from './motion';
+import { FriendsPanel } from './points/FriendsPanel';
+import { LeaderboardPanel } from './points/LeaderboardPanel';
 import { PointsProfileCard } from './points/PointsProfileCard';
 import { SettingsHeader } from './settings/SettingsHeader';
 import {
@@ -53,10 +64,30 @@ export interface PointsEntryView {
   readonly history: readonly MatchHistoryItemView[];
 }
 
+type PointsTab = 'POINTS' | 'RANKING' | 'FRIENDS';
+
 interface PointsScreenProps {
   readonly displayName: string | null;
   readonly isAuthenticated: boolean;
   readonly entries: readonly PointsEntryView[];
+  readonly modes?: readonly GameModeDescriptor[];
+  readonly levelCatalogProvider?: ILevelCatalogProvider;
+  readonly onLoadLeaderboard?: (
+    input: LeaderboardQueryInput,
+  ) => Promise<LeaderboardViewDTO>;
+  readonly onListFriends?: () => Promise<FriendActionResult<FriendsOverviewDTO>>;
+  readonly onSendFriendInvitation?: (
+    username: string,
+  ) => Promise<FriendActionResult<FriendSummaryDTO>>;
+  readonly onAcceptFriendInvitation?: (
+    friendshipId: string,
+  ) => Promise<FriendActionResult<void>>;
+  readonly onDeclineFriendInvitation?: (
+    friendshipId: string,
+  ) => Promise<FriendActionResult<void>>;
+  readonly onRemoveFriend?: (
+    friendshipId: string,
+  ) => Promise<FriendActionResult<void>>;
   readonly modeIconResolver?: IAssetResolver<ModeIconComponent>;
   readonly showModeIconBackground?: boolean;
   readonly textCatalog: ITextCatalog;
@@ -77,6 +108,14 @@ export function PointsScreen({
   displayName,
   isAuthenticated,
   entries,
+  modes = [],
+  levelCatalogProvider,
+  onLoadLeaderboard,
+  onListFriends,
+  onSendFriendInvitation,
+  onAcceptFriendInvitation,
+  onDeclineFriendInvitation,
+  onRemoveFriend,
   modeIconResolver,
   showModeIconBackground = false,
   textCatalog,
@@ -99,10 +138,29 @@ export function PointsScreen({
 
   const t = (key: string) => textCatalog.resolve(key, locale);
 
+  const [activeTab, setActiveTab] = useState<PointsTab>('POINTS');
+  const [pendingInvitesCount, setPendingInvitesCount] = useState(0);
   const [expandedGameId, setExpandedGameId] = useState<string | null>(
     entries[0]?.gameId ?? null,
   );
   const reduceMotion = useReducedMotion();
+  const hasSocialFeatures = Boolean(onLoadLeaderboard && onListFriends);
+  const visiblePendingCount = isAuthenticated ? pendingInvitesCount : 0;
+
+  useEffect(() => {
+    if (!isAuthenticated || !onListFriends) {
+      return;
+    }
+    let cancelled = false;
+    void onListFriends().then((result) => {
+      if (!cancelled && result.ok) {
+        setPendingInvitesCount(result.data.incomingRequests.length);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, onListFriends]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -160,7 +218,92 @@ export function PointsScreen({
         onOpenAuth={onOpenAuth}
       />
 
-      {entries.map((entry) => {
+      {hasSocialFeatures ? (
+        <View style={styles.tabBar} testID="points-segment-tabs">
+          {(
+            [
+              {
+                key: 'POINTS',
+                label: locale === 'es' ? 'Mis puntos' : 'My Points',
+              },
+              {
+                key: 'RANKING',
+                label: locale === 'es' ? 'Ranking' : 'Leaderboard',
+              },
+              {
+                key: 'FRIENDS',
+                label:
+                  visiblePendingCount > 0
+                    ? `${locale === 'es' ? 'Amigos' : 'Friends'} (${visiblePendingCount})`
+                    : locale === 'es'
+                      ? 'Amigos'
+                      : 'Friends',
+              },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                testID={`points-tab-${tab.key.toLowerCase()}`}
+                onPress={() => setActiveTab(tab.key)}
+                style={[styles.tabPill, active ? styles.tabPillActive : null]}
+              >
+                <Text
+                  style={[
+                    styles.tabPillLabel,
+                    active ? styles.tabPillLabelActive : null,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {activeTab === 'RANKING' && onLoadLeaderboard ? (
+        <LeaderboardPanel
+          modes={modes}
+          displayName={displayName}
+          isAuthenticated={isAuthenticated}
+          theme={theme}
+          isDark={isDark}
+          textCatalog={textCatalog}
+          locale={locale}
+          levelCatalogProvider={levelCatalogProvider}
+          onLoadLeaderboard={onLoadLeaderboard}
+          onOpenAuth={onOpenAuth}
+          onGoToFriends={() => setActiveTab('FRIENDS')}
+        />
+      ) : null}
+
+      {activeTab === 'FRIENDS' &&
+      onListFriends &&
+      onSendFriendInvitation &&
+      onAcceptFriendInvitation &&
+      onDeclineFriendInvitation &&
+      onRemoveFriend ? (
+        <FriendsPanel
+          isAuthenticated={isAuthenticated}
+          theme={theme}
+          isDark={isDark}
+          textCatalog={textCatalog}
+          locale={locale}
+          onListFriends={onListFriends}
+          onSendInvitation={onSendFriendInvitation}
+          onAcceptInvitation={onAcceptFriendInvitation}
+          onDeclineInvitation={onDeclineFriendInvitation}
+          onRemoveFriend={onRemoveFriend}
+          onPendingCountChange={setPendingInvitesCount}
+          onOpenAuth={onOpenAuth}
+        />
+      ) : null}
+
+      {activeTab === 'POINTS'
+        ? entries.map((entry) => {
         const isExpanded = expandedGameId === entry.gameId;
         const resolvedAccent = resolveAccentColor(entry.accentColor, theme);
         const ModeIcon = entry.iconKey ? modeIconResolver?.resolve(entry.iconKey) : undefined;
@@ -239,13 +382,41 @@ export function PointsScreen({
             ) : null}
           </View>
         );
-      })}
+      })
+        : null}
     </MenuScreenShell>
   );
 }
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
+    tabBar: {
+      flexDirection: 'row',
+      backgroundColor: theme.surfaceSubdued,
+      borderRadius: RADIUS.full,
+      padding: 4,
+      gap: 4,
+    },
+    tabPill: {
+      flex: 1,
+      paddingVertical: SPACING.s2,
+      paddingHorizontal: SPACING.s2,
+      borderRadius: RADIUS.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabPillActive: {
+      backgroundColor: theme.surface,
+      ...theme.shadowLow,
+    },
+    tabPillLabel: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      fontWeight: '700',
+      color: theme.textSecondary,
+    },
+    tabPillLabelActive: {
+      color: theme.textPrimary,
+    },
     modeCard: {
       backgroundColor: theme.surface,
       borderRadius: RADIUS.lg,
