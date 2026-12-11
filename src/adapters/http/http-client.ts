@@ -53,8 +53,12 @@ export class HttpClient {
     return this.request<T>('PUT', path, body, options);
   }
 
+  public delete<T>(path: string): Promise<HttpResponse<T>> {
+    return this.request<T>('DELETE', path);
+  }
+
   private async request<T>(
-    method: 'GET' | 'POST' | 'PUT',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     body?: unknown,
     options?: HttpRequestOptions,

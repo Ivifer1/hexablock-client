@@ -10,6 +10,8 @@ export {
   type HttpRequestOptions,
   type HttpResponse,
 } from './http-client';
+export { HttpFriendsGateway } from './HttpFriendsGateway';
+export { HttpLeaderboardGateway } from './HttpLeaderboardGateway';
 export {
   HttpLevelCatalogProvider,
   type HttpLevelCatalogProviderConfig,

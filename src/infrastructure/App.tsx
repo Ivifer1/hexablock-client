@@ -790,6 +790,24 @@ export default function App() {
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}
+          modes={compositionRoot.modeRegistry.findAll()}
+          levelCatalogProvider={compositionRoot.levelCatalogProvider}
+          onLoadLeaderboard={(input) =>
+            compositionRoot.loadLeaderboardUseCase.execute(input)
+          }
+          onListFriends={() => compositionRoot.manageFriendsUseCase.list()}
+          onSendFriendInvitation={(username) =>
+            compositionRoot.manageFriendsUseCase.sendInvitation(username)
+          }
+          onAcceptFriendInvitation={(id) =>
+            compositionRoot.manageFriendsUseCase.acceptInvitation(id)
+          }
+          onDeclineFriendInvitation={(id) =>
+            compositionRoot.manageFriendsUseCase.declineInvitation(id)
+          }
+          onRemoveFriend={(id) =>
+            compositionRoot.manageFriendsUseCase.removeFriend(id)
+          }
           modeIconResolver={compositionRoot.modeIconResolver}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}

@@ -71,6 +71,12 @@ export type {
 } from './IOutcomeMetricsPolicy';
 export type { IPauseController } from './IPauseController';
 export type { IPauseNavigationPort } from './IPauseNavigationPort';
+export type { IFriendsGateway } from './IFriendsGateway';
+export type {
+  ILeaderboardGateway,
+  RemoteLeaderboardQuery,
+  RemoteScoreSubmission,
+} from './ILeaderboardGateway';
 export type { IProgressRepository } from './IProgressRepository';
 export type { IRoguelikeActionsController } from './IRoguelikeActionsController';
 export type { IRoguelikeController } from './IRoguelikeController';

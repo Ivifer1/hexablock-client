@@ -113,3 +113,11 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 
 - Request: correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
 - Scope, root cause and actual checks: [change record](docs/ai/change-records/fix__expo-go-storage.md).
+
+## Hexa Fit Drag & Drop + Generic Friends & Leaderboard UI (2026-12-10)
+
+- **Branch:** `feat/fit-drag-friends-leaderboard` (change record: `docs/ai/change-records/feat__fit-drag-friends-leaderboard.md`).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Reuse Hexa Lines' drag-and-drop mechanics in Hexa Fit so dragging feels smooth; add friend invitations and a friends leaderboard driven generically by `IGameModeCatalog` so future game modes plug in automatically; follow the Design System simply inside `PointsScreen`; strictly follow the repo harness (spec + `Status: PROPOSED` change record approved by human before editing `src/**`) and AAA tests.
+- **What AI produced:** Shared `createStablePieceDragController`, `BoardBounds`, `isPointInsideBounds`, and `computePieceCentroidSvgOffset` in `src/infrastructure/game/dragInteraction.ts`; added `ILeaderboardGateway`, `IFriendsGateway`, `LoadLeaderboardUseCase`, `SubmitGameScoreUseCase` (AOP-decorated), `ManageFriendsUseCase`, `HttpLeaderboardGateway`, `HttpFriendsGateway`, `LeaderboardPanel.tsx`, `FriendsPanel.tsx`, `PointsScreen.tsx` 3-tab integration (`Mis puntos | Ranking | Amigos`), `CompositionRoot` wiring, specs (`UC-009`, `UC-010`, `11-ranking-y-amigos.md`), and AAA unit tests (`test/application/friends-leaderboard.test.ts`, `test/infrastructure/drag-interaction.test.ts`).
+- **Verification & catches:** Merged latest `dev` (preserving PR #68 Hexa Fit UI polish & `HttpBackendStatusAdapter`). Final verification: `npm run typecheck`, `npm run lint`, architecture tests, and AAA unit tests green.
