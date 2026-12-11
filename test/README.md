@@ -52,9 +52,9 @@ These stories use fake cells/rules and seeded randomness, with no variant, UI, n
 | Unstarted session | Exception | A game not yet started; separate examples for read, move, undo and redo. | The engine reports that the game has not started; no history is available. |
 
 The original 14 scenarios are preserved as 20 single-action examples. Case rows group related
-examples and are not a test count. Subjects other than the engine, Lines and Fit have not yet been certified as migrated.
+examples and are not a test count. The engine, five variant blocks and scoped application subjects are now adapted; unrelated suites are not certified as migrated.
 Existing shared helpers remain under `test/_support/` until their consumers are migrated;
-exclusive engine, Lines and Fit support now lives under `test/support/`. UI, adapter, architecture and tooling
+exclusive support for the migrated subjects now lives under `test/support/`. UI, adapter, architecture and tooling
 coverage is retained; this unit does not move those files or change the runner.
 
 ## Commands
@@ -221,3 +221,27 @@ one-hand/hidden-color bosses and 19/21/23-cell shapes. Inventory protects immuta
 hammer consumption and adding three bombs to two. These are not all Relic product rules.
 Round score is not assumed equivalent to the generic engine score when entering the shop;
 that existing semantic distinction remains documented, not silently repaired by tests.
+
+## Application stories and retained technical contracts
+
+The six former application suites (34 examples) are preserved as 42 examples across nine
+suites, without changing application code or shared fakes.
+
+| Subject | Location | Observable contract |
+| --- | --- | --- |
+| Game use cases (8) | `application/game-use-cases.test.ts` | Fresh start, terminal-start rejection, valid/invalid move, random failure rollback, independent undo/redo and empty-history rejection. |
+| Progress recording (5) | `application/record-progress-use-case.test.ts` | Response plus persistence, score/star maxima, defeat without level completion, save-failure result and active-game rejection. |
+| Progress validators (5) | `domain/progress-validation.test.ts` | Empty game ID, negative score, stars outside 0..3 and invalid level number are rejected. |
+| Level loading (2) | `application/load-variant-levels.use-case.test.ts` | Primary Fit level 3/15 and fallback Sort level 2/10 through in-memory source ports. |
+| Local source adapters (2) | `technical/adapters/local-level-sources.test.ts` | Retain the same real catalog adapter responses separately from application isolation. |
+| Aspects (10) | `technical/application/aop-aspects.test.ts` | Exact logs, timing/clamping, reporting/rethrow/recovery and autosave; rejection and thrown failure are separate stories. |
+| Mode registry (7) | `technical/adapters/game-mode-registry.test.ts` | Public descriptor data, unknown/duplicate errors, registration order, fifth-mode extension and DIRECT/LEVELS kinds. |
+| Standard pipeline (2) | `technical/application/standard-use-case-aspect-pipeline.test.ts` | Returned result, exact duration logs and error reporting. |
+| Composition (1) | `technical/composition/standard-game-pipeline.test.ts` | Retain real starts and pipeline logs for the original four classic variants; existing task boundary remains technical. |
+
+Focused application Mothers/APIs live under `support/application/`; validator, adapter and
+composition support has its own subject directories. `GameStateMother`, the shared in-memory
+progress repository and AOP doubles are reused unchanged. Registry assertions compare public
+values, not object identity. Technical/transversal contracts are retained, not mislabeled
+as gameplay or silently deleted. Existing unrelated UI/adapter/architecture/tooling suites
+remain untouched and are not certified as fully migrated by this work.

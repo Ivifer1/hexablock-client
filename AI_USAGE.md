@@ -193,3 +193,17 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **Verification:** 25 focused examples; 14 isolated broken-rule probes detected and equivalent
   threshold accepted. Combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
 - **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
+
+## Application test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded writer and isolated verification using the available session model.
+- **Human direction:** continue pending application tests, preserving teammates' contracts
+  and keeping technical, adapter and composition coverage identifiable.
+- **Changes:** 34 prior mixed examples retained as 42 clean examples; game/progress/loading
+  use real application subjects with in-memory ports, validators have domain stories, and
+  existing transversal/adapter/composition contracts remain separate.
+- **Verification:** 42 focused examples; 14 isolated broken-rule probes detected; equivalent
+  guard accepted. Final combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
+- **Boundaries:** shared Mothers/repository/doubles, production, runner/config/dependencies,
+  diagrams, UI and remote state unchanged. No publication.

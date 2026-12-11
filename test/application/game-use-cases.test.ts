@@ -1,123 +1,124 @@
-import { GameUseCasesTestAPI } from '../_support/application/game-use-cases-test-api';
+import { GameUseCasesTestAPI } from '../support/application/game-use-cases.test-api';
+import { GameUseCasesMother } from '../support/application/game-use-cases.mother';
 
-describe('Generic Game Use Cases (UC-001, UC-002, UC-003)', () => {
-  const GameStatus = GameUseCasesTestAPI.statuses();
-  const FailureCode = GameUseCasesTestAPI.failureCodes();
+describe('Generic game use cases (UC-001, UC-002, UC-003)', () => {
+  it('should_start_active_at_zero_when_initial_configuration_is_valid', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    api
+      .givenReadyToStart(GameUseCasesMother.readyToStart());
 
-  describe('UC-001 StartGameUseCase', () => {
-    it('should_create_active_initial_state_when_configuration_is_valid', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed();
+    // When (Act)
+    await api
+      .whenStarting();
 
-      // When (Act)
-      await api.whenStartingFreshGame();
-
-      // Then (Assert)
-      expect(api.startedStatus).toBe(GameStatus.PLAYING);
-      expect(api.startedScore).toBe(0);
-      expect(api.currentMoveCount).toBe(0);
-    });
-
-    it('should_reject_start_and_leave_game_unstarted_when_initial_state_is_not_playing', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed();
-
-      // When (Act)
-      await api.whenStartingWithAlreadyFinishedState();
-
-      // Then (Assert)
-      expect(api.errorMessage).toMatch(/initial state must have status PLAYING/i);
-      expect(api.startedStatus).toBeUndefined();
-    });
+    // Then (Assert)
+    api
+      .thenFreshGameIsActive();
   });
 
-  describe('UC-002 ApplyMoveUseCase', () => {
-    it('should_apply_valid_move_and_update_score_and_move_count', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed();
-      await api.whenStartingFreshGame();
+  it('should_reject_start_without_starting_engine_when_initial_game_is_finished', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    api
+      .givenReadyToStart(GameUseCasesMother.finishedInitialState());
 
-      // When (Act)
-      await api.whenApplyingMove(0, 0, 'piece-1', 20);
+    // When (Act)
+    await api
+      .whenStarting();
 
-      // Then (Assert)
-      expect(api.lastOutcomeSucceeded).toBe(true);
-      expect(api.currentScore).toBe(20);
-      expect(api.currentMoveCount).toBe(1);
-      expect(api.currentStatus).toBe(GameStatus.PLAYING);
-    });
-
-    it('should_reject_invalid_move_and_keep_previous_state_unchanged', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed();
-      await api.whenStartingFreshGame();
-
-      // When (Act)
-      await api.whenApplyingMove(99, 99, 'outside', 10);
-
-      // Then (Assert)
-      expect(api.lastOutcomeSucceeded).toBe(false);
-      expect(api.lastFailureCode).toBe(FailureCode.INVALID_MOVE);
-      expect(api.currentScore).toBe(0);
-      expect(api.currentMoveCount).toBe(0);
-    });
-
-    it('should_report_error_and_keep_state_unchanged_when_random_source_fails', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed();
-      await api.whenStartingFreshGame();
-      api.whenNextRandomDrawFails();
-
-      // When (Act)
-      await api.whenApplyingMove(0, 0, 'broken', 10);
-
-      // Then (Assert)
-      expect(api.errorMessage).toMatch(/random source unavailable/i);
-      expect(api.currentMoveCount).toBe(0);
-      expect(api.currentScore).toBe(0);
-    });
+    // Then (Assert)
+    api
+      .thenFinishedInitialStateIsRejected();
   });
 
-  describe('UC-003 UndoRedoUseCase', () => {
-    it('should_restore_previous_snapshot_and_report_updated_availability_when_undoing', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed();
-      await api.whenStartingFreshGame();
-      await api.whenApplyingMove(0, 0, 'opening', 15);
-      const firstRoll = api.currentRollTag;
+  it('should_apply_move_and_award_twenty_when_prepared_move_is_valid', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    await api
+      .givenStartedGameWithMove(GameUseCasesMother.validMove());
 
-      // When (Act)
-      await api.whenUndoingMove();
+    // When (Act)
+    await api
+      .whenApplyingMove();
 
-      // Then (Assert)
-      expect(api.lastOutcomeSucceeded).toBe(true);
-      expect(api.currentMoveCount).toBe(0);
-      expect(api.currentScore).toBe(0);
-      expect(api.reportedCanUndo).toBe(false);
-      expect(api.reportedCanRedo).toBe(true);
+    // Then (Assert)
+    api
+      .thenMoveEarnsTwentyPoints();
+  });
 
-      // Reapplying via redo restores the exact snapshot and roll
-      await api.whenRedoingMove();
-      expect(api.lastOutcomeSucceeded).toBe(true);
-      expect(api.currentMoveCount).toBe(1);
-      expect(api.currentRollTag).toBe(firstRoll);
-      expect(api.reportedCanUndo).toBe(true);
-      expect(api.reportedCanRedo).toBe(false);
-    });
+  it('should_preserve_state_when_move_is_outside_board', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    await api
+      .givenStartedGameWithMove(GameUseCasesMother.outsideMove());
 
-    it('should_preserve_state_and_report_unavailable_when_single_move_history_is_empty', async () => {
-      // Given (Arrange)
-      const api = GameUseCasesTestAPI.create().givenEngineReadyWithSeed(undefined, 'single');
-      await api.whenStartingFreshGame();
+    // When (Act)
+    await api
+      .whenApplyingMove();
 
-      // When (Act)
-      await api.whenUndoingMove();
+    // Then (Assert)
+    api
+      .thenInvalidMoveLeavesGameUnchanged();
+  });
 
-      // Then (Assert)
-      expect(api.lastOutcomeSucceeded).toBe(false);
-      expect(api.lastFailureCode).toBe(FailureCode.NOTHING_TO_UNDO);
-      expect(api.reportedCanUndo).toBe(false);
-      expect(api.reportedCanRedo).toBe(false);
-    });
+  it('should_report_error_without_changing_game_when_random_source_fails', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    await api
+      .givenStartedGameWithMove(GameUseCasesMother.failingMove(), true);
+
+    // When (Act)
+    await api
+      .whenApplyingMove();
+
+    // Then (Assert)
+    api
+      .thenRandomFailureLeavesGameUnchanged();
+  });
+
+  it('should_restore_initial_snapshot_and_availability_when_opening_move_is_undone', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    await api
+      .givenOpeningMovePlayed();
+
+    // When (Act)
+    await api
+      .whenUndoing();
+
+    // Then (Assert)
+    api
+      .thenUndoRestoresInitialGame();
+  });
+
+  it('should_restore_opening_snapshot_roll_and_availability_when_move_is_redone', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    await api
+      .givenOpeningMoveAlreadyUndone();
+
+    // When (Act)
+    await api
+      .whenRedoing();
+
+    // Then (Assert)
+    api
+      .thenRedoRestoresOpeningAndRoll();
+  });
+
+  it('should_reject_without_effects_when_single_move_history_is_empty', async () => {
+    // Given (Arrange)
+    const api = GameUseCasesTestAPI.create();
+    await api
+      .givenSingleMoveHistoryWithoutMoves();
+
+    // When (Act)
+    await api
+      .whenUndoing();
+
+    // Then (Assert)
+    api
+      .thenEmptyUndoIsRejected();
   });
 });

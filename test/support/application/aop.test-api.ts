@@ -11,12 +11,12 @@ import {
 } from '../../../src/application/use-cases/apply-move.use-case';
 import { GameEngine, MoveOutcome } from '../../../src/domain/engine';
 import { SeededRandom } from '../../../src/domain/random/seeded-random';
-import { GameStateMother } from '../engine/game-state-mother';
-import { SeededFakeGameRules } from '../engine/seeded-fake-game-rules';
-import type { FakeCell } from '../fake-cell';
-import type { FakeGameState, FakeMove } from '../fake-game-state';
-import { FakeScoringPolicy } from '../fake-scoring-policy';
-import { RandomMother } from '../random/random-mother';
+import { AopMother } from './aop.mother';
+import { SeededFakeGameRules } from '../../_support/engine/seeded-fake-game-rules';
+import type { FakeCell } from '../../_support/fake-cell';
+import type { FakeGameState, FakeMove } from '../../_support/fake-game-state';
+import { FakeScoringPolicy } from '../../_support/fake-scoring-policy';
+import { RandomMother } from '../../_support/random/random-mother';
 import {
   FakeClock,
   InMemoryErrorReporter,
@@ -24,7 +24,7 @@ import {
   InMemorySessionStore,
   LoggedEntry,
   ReportedError,
-} from './aop-doubles';
+} from '../../_support/application/aop-doubles';
 
 /**
  * AopAspectsTestAPI (Layer 2 Testing API)
@@ -43,6 +43,7 @@ export class AopAspectsTestAPI {
   private decoratedUseCase?: IUseCase<ApplyMoveRequest<FakeMove>, MoveOutcome<FakeGameState>>;
   private lastOutcome?: MoveOutcome<FakeGameState>;
   private capturedError?: Error;
+  private move!: FakeMove;
   private variantId = 'mode-alpha';
 
   private constructor() {}
@@ -135,7 +136,7 @@ export class AopAspectsTestAPI {
     return this;
   }
 
-  public whenArmingTurnFailure(): this {
+  public givenRandomTurnFailure(): this {
     if (!this.seededRules) {
       throw new Error('Seeded rules not configured');
     }
@@ -143,17 +144,14 @@ export class AopAspectsTestAPI {
     return this;
   }
 
-  public async whenExecutingMove(
-    q: number,
-    r: number,
-    id: string,
-    value: number,
-  ): Promise<this> {
+  public givenPreparedMove(move: FakeMove): this { this.move = move; return this; }
+
+  public async whenExecutingMove(): Promise<this> {
     this.capturedError = undefined;
     this.lastOutcome = undefined;
     try {
       this.lastOutcome = await this.requireUseCase().execute({
-        move: GameStateMother.moveAt(q, r, id, value),
+        move: this.move,
       });
     } catch (err) {
       this.capturedError = err as Error;
@@ -185,6 +183,76 @@ export class AopAspectsTestAPI {
     return this.capturedError?.message;
   }
 
+  public thenSuccessIsLogged(): this {
+    expect(this.lastOutcomeSucceeded).toBe(true);
+    expect(this.logs).toEqual([
+      { level: 'info', operation: 'ApplyMove', message: 'started' },
+      { level: 'info', operation: 'ApplyMove', message: 'completed' },
+    ]);
+    return this;
+  }
+  public thenFailureIsLoggedAndRethrown(): this {
+    this.thenRandomErrorIsRethrown();
+    expect(this.logs).toEqual([
+      { level: 'info', operation: 'ApplyMove', message: 'started' },
+      { level: 'error', operation: 'ApplyMove', message: 'failed: Random source unavailable during turn execution' },
+    ]);
+    return this;
+  }
+  public thenDurationIsThirtySevenMilliseconds(): this {
+    expect(this.lastOutcomeSucceeded).toBe(true);
+    expect(this.logs).toEqual([{ level: 'info', operation: 'ApplyMove', message: 'duration=37ms' }]);
+    return this;
+  }
+  public thenNegativeDriftIsZeroEvenOnFailure(): this {
+    this.thenRandomErrorIsRethrown();
+    expect(this.logs).toEqual([{ level: 'info', operation: 'ApplyMove', message: 'duration=0ms' }]);
+    return this;
+  }
+  public thenErrorIsReportedAndRethrown(): this {
+    this.thenRandomErrorIsRethrown();
+    expect(this.reportedErrors).toEqual([{ operation: 'ApplyMove', message: 'Random source unavailable during turn execution' }]);
+    return this;
+  }
+  public thenRecoveryReturnsCurrentState(): this {
+    expect(this.capturedError).toBeUndefined();
+    expect(this.lastOutcomeSucceeded).toBe(true);
+    expect(this.reportedErrors).toEqual([{ operation: 'ApplyMove', message: 'Random source unavailable during turn execution' }]);
+    return this;
+  }
+  public thenSuccessfulMoveIsSaved(): this {
+    expect(this.lastOutcomeSucceeded).toBe(true);
+    expect(this.savedSnapshotCount).toBe(1);
+    expect(this.savedSnapshotScore).toBe(25);
+    return this;
+  }
+  public thenRejectedMoveIsNotSaved(): this {
+    expect(this.lastOutcomeSucceeded).toBe(false);
+    expect(this.savedSnapshotCount).toBe(0);
+    return this;
+  }
+  public thenThrownMoveIsNotSaved(): this {
+    this.thenRandomErrorIsRethrown();
+    expect(this.savedSnapshotCount).toBe(0);
+    return this;
+  }
+  public thenAllAspectsRunInOrder(): this {
+    expect(this.lastOutcomeSucceeded).toBe(true);
+    expect(this.savedSnapshotCount).toBe(1);
+    expect(this.savedSnapshotScore).toBe(30);
+    expect(this.reportedErrors).toEqual([]);
+    expect(this.logs).toEqual([
+      { level: 'info', operation: 'ApplyMove', message: 'started' },
+      { level: 'info', operation: 'ApplyMove', message: 'duration=18ms' },
+      { level: 'info', operation: 'ApplyMove', message: 'completed' },
+    ]);
+    return this;
+  }
+  private thenRandomErrorIsRethrown(): void {
+    expect(this.capturedError).toBeInstanceOf(Error);
+    expect(this.errorMessage).toBe('Random source unavailable during turn execution');
+  }
+
   private buildStartedBaseUseCase(): ApplyMoveUseCase<FakeCell, FakeMove, FakeGameState> {
     const random = new SeededRandom(RandomMother.PRIMARY_SEED);
     this.seededRules = new SeededFakeGameRules(random);
@@ -193,7 +261,7 @@ export class AopAspectsTestAPI {
       scoring: new FakeScoringPolicy(),
       random,
     });
-    this.engine.start(GameStateMother.freshArena());
+    this.engine.start(AopMother.initialGame());
     return new ApplyMoveUseCase(this.engine);
   }
 
