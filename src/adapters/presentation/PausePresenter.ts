@@ -11,21 +11,40 @@ export interface IPausePresenter {
   present(snapshot: PauseSnapshot): void;
 }
 
-const CONFIRMATION_COPY_BY_KIND: Readonly<
-  Record<PauseConfirmationKind, Omit<PauseConfirmationDTO, 'kind'>>
+const EXIT_CONFIRM_MESSAGE_BY_ENTRY_KIND: Readonly<Record<string, string>> = {
+  LEVELS: 'pause.exit_confirm',
+  DIRECT: 'pause.exit_save_confirm',
+  ROGUELIKE: 'pause.exit_save_confirm',
+};
+
+const CONFIRMATION_COPY_BUILDERS: Readonly<
+  Record<
+    PauseConfirmationKind,
+    (entryKind?: string) => Omit<PauseConfirmationDTO, 'kind'>
+  >
 > = {
-  RESTART: {
+  RESTART: () => ({
     title: { key: 'pause.restart' },
     message: { key: 'pause.restart_confirm' },
-    cancelLabel: { key: 'common.cancel' },
-    confirmLabel: { key: 'common.confirm' },
-  },
-  EXIT: {
+    cancelLabel: { key: 'pause.keep_playing' },
+    confirmLabel: { key: 'pause.restart' },
+  }),
+  EXIT: (entryKind) => ({
     title: { key: 'pause.exit' },
-    message: { key: 'pause.exit_confirm' },
-    cancelLabel: { key: 'common.cancel' },
-    confirmLabel: { key: 'common.confirm' },
-  },
+    message: {
+      key:
+        (entryKind && EXIT_CONFIRM_MESSAGE_BY_ENTRY_KIND[entryKind]) ||
+        'pause.exit_confirm',
+    },
+    cancelLabel: { key: 'pause.keep_playing' },
+    confirmLabel: { key: 'pause.exit_action' },
+  }),
+  EXIT_TO_LEVELS: () => ({
+    title: { key: 'pause.exit_levels' },
+    message: { key: 'pause.exit_levels_confirm' },
+    cancelLabel: { key: 'pause.keep_playing' },
+    confirmLabel: { key: 'pause.exit_levels_action' },
+  }),
 };
 
 export class PausePresenter implements IPausePresenter {
@@ -39,7 +58,9 @@ export class PausePresenter implements IPausePresenter {
     const confirmation: PauseConfirmationDTO | null = snapshot.pendingConfirmation
       ? {
           kind: snapshot.pendingConfirmation,
-          ...CONFIRMATION_COPY_BY_KIND[snapshot.pendingConfirmation],
+          ...CONFIRMATION_COPY_BUILDERS[snapshot.pendingConfirmation](
+            descriptor?.entryKind,
+          ),
         }
       : null;
 

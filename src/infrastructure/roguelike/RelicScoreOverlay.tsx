@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type {
   RoguelikeLastHandDTO,
@@ -6,7 +6,7 @@ import type {
 } from '../../application/dtos';
 import { STANDARD_SOUND_EFFECTS } from '../../application/ports';
 import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
-import { useReducedMotion } from '../motion';
+import { MOTION_TIMINGS, useReducedMotion } from '../motion';
 import {
   blendHex,
   BORDER_WIDTH,
@@ -69,15 +69,39 @@ export function RelicScoreOverlay({
   const [cardOpacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   const [numScale] = useState(() => new Animated.Value(1));
   const [totalScale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.7));
+  const isDismissingRef = useRef(false);
+
+  const dismissOverlay = useCallback(() => {
+    if (isDismissingRef.current) return;
+    isDismissingRef.current = true;
+    if (reduceMotion) {
+      onFinish();
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(cardOpacity, {
+        toValue: 0,
+        duration: MOTION_TIMINGS.modalExit.durationMs,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(cardScale, {
+        toValue: 0.94,
+        duration: MOTION_TIMINGS.modalExit.durationMs,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(() => {
+      onFinish();
+    });
+  }, [cardOpacity, cardScale, onFinish, reduceMotion]);
 
   useEffect(() => {
     if (reduceMotion) {
       sfx.playSfx(STANDARD_SOUND_EFFECTS.CLEAR);
-      const autoClose = setTimeout(() => onFinish(), 1100);
+      const autoClose = setTimeout(() => dismissOverlay(), 1100);
       return () => clearTimeout(autoClose);
     }
 
-    Animated.parallel([
+    const enterAnim = Animated.parallel([
       Animated.spring(cardScale, {
         toValue: 1,
         stiffness: 200,
@@ -89,7 +113,8 @@ export function RelicScoreOverlay({
         duration: 180,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-    ]).start();
+    ]);
+    enterAnim.start();
 
     const popNums = () => {
       numScale.setValue(1.18);
@@ -165,20 +190,21 @@ export function RelicScoreOverlay({
 
     timers.push(
       setTimeout(() => {
-        onFinish();
+        dismissOverlay();
       }, totalDelay + 1150),
     );
 
     return () => {
+      enterAnim.stop();
       timers.forEach((timer) => clearTimeout(timer));
     };
   }, [
     accentColor,
     cardOpacity,
     cardScale,
+    dismissOverlay,
     hand,
     numScale,
-    onFinish,
     reduceMotion,
     relics,
     sfx,
@@ -191,7 +217,7 @@ export function RelicScoreOverlay({
       style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
       onPress={() => {
         sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
-        onFinish();
+        dismissOverlay();
       }}
     >
       <Animated.View

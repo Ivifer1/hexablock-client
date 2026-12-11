@@ -36,6 +36,8 @@ export interface SortClearAnimationDTO {
   readonly baseHeight: number;
   readonly color: string;
   readonly count: number;
+  readonly tiles?: readonly string[];
+  readonly badgeText?: string;
 }
 
 export interface SortPlacementAnimationDTO {

@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -19,6 +18,8 @@ import {
   blendHex,
   type Theme,
 } from '../theme';
+import { UndoActionIcon } from '../ui-icons/GameActionIcons';
+import { GameActionBar } from './GameActionBar';
 import { HexTileStackSvg } from './HexTileSvg';
 
 const PREVIEW_SVG_SIZE = 96;
@@ -66,6 +67,7 @@ interface SortStackTrayProps {
   readonly undoLabel: string;
   readonly canUndo: boolean;
   readonly isAnimating: boolean;
+  readonly isDragging?: boolean;
   readonly isDark: boolean;
   readonly theme: Theme;
   readonly accentColor: string;
@@ -76,117 +78,166 @@ interface SortStackTrayProps {
   readonly onDragCancel: () => void;
 }
 
-export function SortStackTray({
-  nextStack,
-  nextStackLabel,
-  subtitleHint,
-  undoLabel,
-  canUndo,
-  isAnimating,
-  isDark,
-  theme,
-  accentColor,
-  onUndo,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  onDragCancel,
-}: SortStackTrayProps) {
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !isAnimating,
-        onMoveShouldSetPanResponder: () => !isAnimating,
-        onPanResponderGrant: (evt: GestureResponderEvent) => {
-          onDragStart(evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-        },
-        onPanResponderMove: (
-          evt: GestureResponderEvent,
-          _gs: PanResponderGestureState,
-        ) => {
-          onDragMove(evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-        },
-        onPanResponderRelease: (evt: GestureResponderEvent) => {
-          onDragEnd(evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-        },
-        onPanResponderTerminate: () => {
-          onDragCancel();
-        },
-      }),
-    [isAnimating, onDragStart, onDragMove, onDragEnd, onDragCancel],
-  );
-
-  const styles = useMemo(() => createStyles(theme, accentColor), [theme, accentColor]);
-
-  return (
-    <View style={styles.wrapper}>
-      <View style={styles.controlsRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="sort-undo-button"
-          accessibilityState={{ disabled: !canUndo }}
-          disabled={!canUndo}
-          onPress={onUndo}
-          style={({ pressed }) => [
-            styles.historyButton,
-            !canUndo && styles.historyButtonDisabled,
-            pressed && canUndo && styles.historyButtonPressed,
-          ]}
-        >
-          <Text style={[styles.historyButtonText, !canUndo && styles.historyButtonTextDisabled]}>
-            ↩ {undoLabel}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View
-        style={styles.trayCard}
-        accessibilityLabel="sort-next-stack-tray"
-        {...panResponder.panHandlers}
-      >
-        <Text style={styles.trayLabel}>{nextStackLabel}</Text>
-        <View style={styles.stackPreviewWrap}>
-          <MiniStackSvg stack={nextStack} isDark={isDark} theme={theme} size={88} />
-        </View>
-        <Text style={styles.subtitleHint}>{subtitleHint}</Text>
-      </View>
-    </View>
-  );
+interface SortDragCallbacks {
+  readonly isAnimating: boolean;
+  readonly onDragStart: (pageX: number, pageY: number) => void;
+  readonly onDragMove: (pageX: number, pageY: number) => void;
+  readonly onDragEnd: (pageX: number, pageY: number) => void;
+  readonly onDragCancel: () => void;
 }
+
+function createStableSortDragController(initial: SortDragCallbacks) {
+  let callbacks = initial;
+  let lastX = 0;
+  let lastY = 0;
+
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => !callbacks.isAnimating,
+    onMoveShouldSetPanResponder: () => !callbacks.isAnimating,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (evt: GestureResponderEvent) => {
+      lastX = evt.nativeEvent.pageX;
+      lastY = evt.nativeEvent.pageY;
+      callbacks.onDragStart(lastX, lastY);
+    },
+    onPanResponderMove: (
+      evt: GestureResponderEvent,
+      gs: PanResponderGestureState,
+    ) => {
+      const x = gs.moveX || evt.nativeEvent.pageX || lastX;
+      const y = gs.moveY || evt.nativeEvent.pageY || lastY;
+      lastX = x;
+      lastY = y;
+      callbacks.onDragMove(x, y);
+    },
+    onPanResponderRelease: (
+      evt: GestureResponderEvent,
+      gs: PanResponderGestureState,
+    ) => {
+      const x = gs.moveX || evt.nativeEvent.pageX || lastX;
+      const y = gs.moveY || evt.nativeEvent.pageY || lastY;
+      callbacks.onDragEnd(x, y);
+    },
+    onPanResponderTerminate: () => {
+      callbacks.onDragCancel();
+    },
+  });
+
+  return {
+    panHandlers: panResponder.panHandlers,
+    setCallbacks(next: SortDragCallbacks) {
+      callbacks = next;
+    },
+  };
+}
+
+function areSortStacksEqual(a: SortStackViewDTO, b: SortStackViewDTO): boolean {
+  if (a === b) return true;
+  if (a.height !== b.height || a.tiles.length !== b.tiles.length) return false;
+  for (let i = 0; i < a.tiles.length; i += 1) {
+    if (a.tiles[i] !== b.tiles[i]) return false;
+  }
+  return true;
+}
+
+export const SortStackTray = memo(
+  function SortStackTray({
+    nextStack,
+    nextStackLabel,
+    subtitleHint,
+    undoLabel,
+    canUndo,
+    isAnimating,
+    isDragging = false,
+    isDark,
+    theme,
+    accentColor,
+    onUndo,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+    onDragCancel,
+  }: SortStackTrayProps) {
+    const [dragController] = useState(() =>
+      createStableSortDragController({
+        isAnimating,
+        onDragStart,
+        onDragMove,
+        onDragEnd,
+        onDragCancel,
+      }),
+    );
+
+    useEffect(() => {
+      dragController.setCallbacks({
+        isAnimating,
+        onDragStart,
+        onDragMove,
+        onDragEnd,
+        onDragCancel,
+      });
+    }, [dragController, isAnimating, onDragStart, onDragMove, onDragEnd, onDragCancel]);
+
+    const styles = useMemo(() => createStyles(theme, accentColor), [theme, accentColor]);
+
+    return (
+      <View style={styles.wrapper}>
+        <GameActionBar
+          theme={theme}
+          isDark={isDark}
+          accentColor={accentColor}
+          actions={[
+            {
+              key: 'undo',
+              testID: 'sort-undo-button',
+              accessibilityLabel: 'sort-undo-button',
+              label: undoLabel,
+              disabled: !canUndo,
+              soundEffect: 'none',
+              leftIcon: ({ color, size }) => <UndoActionIcon color={color} size={size} />,
+              onPress: onUndo,
+            },
+          ]}
+        />
+
+        <View
+          style={styles.trayCard}
+          accessibilityLabel="sort-next-stack-tray"
+          {...dragController.panHandlers}
+        >
+          <Text style={styles.trayLabel}>{nextStackLabel}</Text>
+          <View style={[styles.stackPreviewWrap, isDragging && styles.stackPreviewDragging]}>
+            <MiniStackSvg stack={nextStack} isDark={isDark} theme={theme} size={88} />
+          </View>
+          <Text style={styles.subtitleHint}>{subtitleHint}</Text>
+        </View>
+      </View>
+    );
+  },
+  (prev, next) =>
+    prev.nextStackLabel === next.nextStackLabel &&
+    prev.subtitleHint === next.subtitleHint &&
+    prev.undoLabel === next.undoLabel &&
+    prev.canUndo === next.canUndo &&
+    prev.isAnimating === next.isAnimating &&
+    prev.isDragging === next.isDragging &&
+    prev.isDark === next.isDark &&
+    prev.theme === next.theme &&
+    prev.accentColor === next.accentColor &&
+    prev.onUndo === next.onUndo &&
+    prev.onDragStart === next.onDragStart &&
+    prev.onDragMove === next.onDragMove &&
+    prev.onDragEnd === next.onDragEnd &&
+    prev.onDragCancel === next.onDragCancel &&
+    areSortStacksEqual(prev.nextStack, next.nextStack),
+);
 
 function createStyles(theme: Theme, accentColor: string) {
   return StyleSheet.create({
     wrapper: {
       width: '100%',
-      gap: SPACING.s2,
-    },
-    controlsRow: {
-      flexDirection: 'row',
-      justifyContent: 'center',
-    },
-    historyButton: {
-      paddingHorizontal: SPACING.s4,
-      paddingVertical: SPACING.s2,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surface,
-      borderWidth: BORDER_WIDTH.thin,
-      borderColor: blendHex(theme.borderDefault, accentColor, 0.35),
-    },
-    historyButtonPressed: {
-      opacity: 0.78,
-    },
-    historyButtonDisabled: {
-      opacity: 0.42,
-      borderColor: theme.borderDefault,
-    },
-    historyButtonText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      fontWeight: '700',
-      color: theme.textPrimary,
-      letterSpacing: LETTER_SPACING.wide,
-    },
-    historyButtonTextDisabled: {
-      color: theme.textSecondary,
+      alignItems: 'center',
+      gap: SPACING.s3,
     },
     trayCard: {
       width: '100%',
@@ -209,6 +260,9 @@ function createStyles(theme: Theme, accentColor: string) {
       alignItems: 'center',
       justifyContent: 'center',
       marginVertical: 2,
+    },
+    stackPreviewDragging: {
+      opacity: 0.25,
     },
     subtitleHint: {
       fontSize: 12,

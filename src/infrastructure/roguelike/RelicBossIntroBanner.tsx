@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useReducedMotion } from '../motion';
+import { MOTION_TIMINGS, useReducedMotion } from '../motion';
 import {
   blendHex,
   BORDER_WIDTH,
@@ -43,6 +43,30 @@ export function RelicBossIntroBanner({
   const [scale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.85));
   const [opacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   const [pulse] = useState(() => new Animated.Value(1));
+  const isDismissingRef = useRef(false);
+
+  const handleDismiss = useCallback(() => {
+    if (isDismissingRef.current) return;
+    isDismissingRef.current = true;
+    if (reduceMotion) {
+      onDismiss();
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: MOTION_TIMINGS.modalExit.durationMs,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(scale, {
+        toValue: 0.94,
+        duration: MOTION_TIMINGS.modalExit.durationMs,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(() => {
+      onDismiss();
+    });
+  }, [onDismiss, opacity, reduceMotion, scale]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -52,7 +76,7 @@ export function RelicBossIntroBanner({
       return undefined;
     }
 
-    Animated.parallel([
+    const enterAnim = Animated.parallel([
       Animated.spring(scale, {
         toValue: 1,
         stiffness: 200,
@@ -64,7 +88,8 @@ export function RelicBossIntroBanner({
         duration: 220,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-    ]).start();
+    ]);
+    enterAnim.start();
 
     const loop = Animated.loop(
       Animated.sequence([
@@ -81,14 +106,17 @@ export function RelicBossIntroBanner({
       ]),
     );
     loop.start();
-    return () => loop.stop();
+    return () => {
+      enterAnim.stop();
+      loop.stop();
+    };
   }, [opacity, pulse, reduceMotion, scale]);
 
   return (
     <Animated.View
       style={[styles.backdrop, { backgroundColor: theme.backdrop, opacity }]}
     >
-      <Pressable style={styles.hitArea} onPress={onDismiss}>
+      <Pressable style={styles.hitArea} onPress={handleDismiss}>
         <Animated.View
           style={[
             styles.card,
@@ -158,7 +186,7 @@ export function RelicBossIntroBanner({
             fullWidth
             theme={theme}
             isDark={isDark}
-            onPress={onDismiss}
+            onPress={handleDismiss}
           />
         </Animated.View>
       </Pressable>

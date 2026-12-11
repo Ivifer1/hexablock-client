@@ -14,6 +14,14 @@ export {
 } from './BoardViewportMath';
 export type { BoardViewportMetrics } from './BoardViewportMath';
 export { DefaultCellContentRenderer } from './DefaultCellContentRenderer';
+export {
+  HEX_EMPTY_STROKE_WIDTH,
+  HEX_FILLED_STROKE_WIDTH,
+  isDarkTheme,
+  resolveEmptyHexStyle,
+  resolveFilledHexStyle,
+} from './HexCellStyle';
+export type { HexSurfaceStyle } from './HexCellStyle';
 export { GameBoardView } from './GameBoardView';
 export type { GameBoardViewProps } from './GameBoardView';
 export type {

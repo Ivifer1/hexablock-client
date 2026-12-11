@@ -53,6 +53,8 @@ export const HOME_TEXT_CATALOG: Readonly<
     es: 'Niveles: {done} de {total}',
     en: 'Levels: {done} of {total}',
   },
+  'home.progress_levels_unit': { es: 'niveles', en: 'levels' },
+  'home.progress_best_label': { es: 'Récord', en: 'Best' },
   'home.error_progress': {
     es: 'No se pudo cargar tu progreso',
     en: "We couldn't load your progress",

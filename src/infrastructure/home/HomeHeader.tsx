@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { BackendConnectionStatus } from '../../application/dtos';
 import { BORDER_WIDTH, RADIUS, SPACING, type ButtonSize, type Theme } from '../theme';
 import { AppButton, AppLogo } from '../ui';
 import { SessionActionIcon } from '../ui-icons/MenuIcons';
@@ -7,6 +8,7 @@ import { SessionActionIcon } from '../ui-icons/MenuIcons';
 export interface HomeHeaderProps {
   readonly sessionLabel: string;
   readonly hasSession: boolean;
+  readonly backendStatus?: BackendConnectionStatus;
   readonly sessionButtonSize?: ButtonSize;
   readonly fontScale: number;
   readonly theme: Theme;
@@ -14,9 +16,22 @@ export interface HomeHeaderProps {
   readonly onPressSession: () => void;
 }
 
+function resolveBackendDotColor(status: BackendConnectionStatus, theme: Theme): string {
+  switch (status) {
+    case 'ONLINE':
+      return theme.success;
+    case 'CONNECTING':
+      return theme.warning;
+    case 'LOCAL':
+    case 'OFFLINE':
+      return theme.textTertiary;
+  }
+}
+
 export function HomeHeader({
   sessionLabel,
   hasSession,
+  backendStatus = 'OFFLINE',
   sessionButtonSize = 's',
   fontScale,
   theme,
@@ -25,6 +40,7 @@ export function HomeHeader({
 }: HomeHeaderProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const brandSize = Math.round(34 * fontScale);
+  const dotColor = resolveBackendDotColor(backendStatus, theme);
 
   return (
     <View style={styles.header}>
@@ -44,9 +60,11 @@ export function HomeHeader({
           <SessionActionIcon hasSession={hasSession} color={color} size={size} />
         )}
         badge={
-          hasSession ? (
-            <View testID="home-session-active-dot" style={styles.sessionActiveDot} />
-          ) : null
+          <View
+            testID="home-session-active-dot"
+            accessibilityLabel={`backend-status-${backendStatus.toLowerCase()}`}
+            style={[styles.sessionActiveDot, { backgroundColor: dotColor }]}
+          />
         }
       />
     </View>
@@ -77,7 +95,6 @@ function createStyles(theme: Theme) {
       height: 11,
       borderRadius: RADIUS.full,
       borderWidth: BORDER_WIDTH.thick,
-      backgroundColor: theme.success,
       borderColor: theme.bg,
     },
   });

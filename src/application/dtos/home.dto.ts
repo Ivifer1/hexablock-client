@@ -27,6 +27,8 @@ export interface HomeModeDTO {
   readonly isSelected: boolean;
 }
 
+export type BackendConnectionStatus = 'CONNECTING' | 'ONLINE' | 'LOCAL' | 'OFFLINE';
+
 export interface HomeViewDTO {
   readonly state: ScreenLoadState;
   readonly title: I18nKeyDTO;
@@ -39,4 +41,5 @@ export interface HomeViewDTO {
   readonly sessionLabel: I18nKeyDTO;
   readonly hasSession: boolean;
   readonly isPointsAvailable: boolean;
+  readonly backendStatus: BackendConnectionStatus;
 }

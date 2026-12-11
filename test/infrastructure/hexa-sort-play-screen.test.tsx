@@ -65,7 +65,7 @@ function createStubControllers(): {
 }
 
 describe('HexaSortPlayScreen', () => {
-  it('should_render_level_goal_hud_board_stacks_tray_and_trigger_undo', async () => {
+  it('should_render_level_header_goal_hud_board_stacks_tray_and_trigger_undo', async () => {
     const { session, actions } = createStubControllers();
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
     const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
@@ -83,14 +83,14 @@ describe('HexaSortPlayScreen', () => {
       />,
     );
 
-    expect(getByTestId('sort-level-value').props.children).toBe('5');
+    expect(getByTestId('sort-level-value').props.children).toBe('NIVEL 5 / 10');
     expect(getByLabelText('sort-goal-progress').props.children).toBe('2 / 6');
     expect(getByLabelText('sort-score-value').props.children).toBe('320');
     expect(getByTestId('sort-combo-banner')).toBeTruthy();
     expect(getByLabelText('sort-game-board')).toBeTruthy();
     expect(getByLabelText('sort-next-stack-tray')).toBeTruthy();
 
-    await fireEvent.press(getByLabelText('sort-undo-button'));
+    await fireEvent.press(getByTestId('sort-undo-button'));
     expect(actions.undo).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(getByTestId('sort-back-button'));

@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.24,
     shadowRadius: 12,
-    elevation: 4,
+    elevation: 0,
   },
   iconLayer: {
     ...StyleSheet.absoluteFill,
