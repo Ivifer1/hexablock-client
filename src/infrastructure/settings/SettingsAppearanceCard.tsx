@@ -48,7 +48,6 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       gap: SPACING.s3,
-      ...theme.shadowLow,
     },
     eyebrow: {
       fontSize: TYPOGRAPHY.overline.fontSize + 1,

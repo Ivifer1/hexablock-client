@@ -24,7 +24,14 @@ export class PauseController implements IPauseController {
     this.confirmHandlers = {
       RESTART: (snapshot) =>
         this.navigation.restart(snapshot.gameId, snapshot.levelNumber),
-      EXIT: () => this.navigation.exitToHome(),
+      EXIT: (snapshot) => this.navigation.exitToHome(snapshot.gameId),
+      EXIT_TO_LEVELS: (snapshot) => {
+        if (this.navigation.exitToLevels) {
+          this.navigation.exitToLevels(snapshot.gameId);
+          return;
+        }
+        this.navigation.exitToHome(snapshot.gameId);
+      },
     };
   }
 

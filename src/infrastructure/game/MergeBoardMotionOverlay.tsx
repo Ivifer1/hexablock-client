@@ -88,7 +88,7 @@ interface HexTileGraphicProps {
   readonly cell: BoardCellViewDTO<NumericTileVisualDTO>;
   readonly scale: number;
   readonly boxSize: number;
-  readonly visual: NumericTileVisualDTO;
+  readonly visual: NumericTileVisualDTO & { readonly strokeWidth?: number };
   readonly theme: Theme;
 }
 
@@ -101,7 +101,7 @@ function HexTileGraphic({ cell, scale, boxSize, visual, theme }: HexTileGraphicP
   const path = buildRoundedPolygonPath(localVertices, CORNER_RADIUS_RATIO);
   const label = String(visual.value);
   const fontSize = computeTileFontSize(cell.radius, label) * scale;
-  const strokeWidth = HEX_STROKE_WIDTH * scale;
+  const strokeWidth = (visual.strokeWidth ?? HEX_STROKE_WIDTH) * scale;
   const textFill = visual.textColor ?? theme.primaryFg;
 
   return (
@@ -238,7 +238,9 @@ export function MergeBoardMotionOverlay({
               cell={toCell}
               scale={viewport.scale}
               boxSize={boxSize}
-              visual={slide}
+              visual={
+                toCell.visual && toCell.visual.value === slide.value ? toCell.visual : slide
+              }
               theme={theme}
             />
           </AnimatedTileSlide>

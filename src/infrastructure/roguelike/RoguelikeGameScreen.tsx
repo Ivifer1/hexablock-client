@@ -1,41 +1,56 @@
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Platform,
+  AppState,
+  BackHandler,
   Pressable,
-  SafeAreaView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Svg, { Polygon, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import type {
   RoguelikeHandTileDTO,
   RoguelikeRelicDTO,
   RoguelikeViewDTO,
 } from '../../application/dtos';
-import type {
-  IRoguelikeActionsController,
-  IRoguelikeController,
-  IRoguelikePackController,
-  IRoguelikeShopController,
-  IThemeController,
+import {
+  STANDARD_SOUND_EFFECTS,
+  type IRoguelikeActionsController,
+  type IRoguelikeController,
+  type IRoguelikePackController,
+  type IRoguelikeShopController,
+  type ITextCatalog,
+  type IThemeController,
+  type LocaleCode,
 } from '../../application/ports';
+import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
+import { buildRoundedHexPath } from '../board/BoardViewportMath';
+import {
+  STANDARD_DRAG_GHOST_HALF_SIZE,
+  STANDARD_DRAG_GHOST_SIZE,
+  useBoardTouchPreview,
+} from '../game/dragInteraction';
+import { GameActionBar } from '../game/GameActionBar';
+import { GameScreenLayout } from '../game/GameScreenLayout';
 import {
   CELL_COLOR_PALETTE,
-  hexPolygonPoints,
-  pixelToAxial,
+  resolvePieceBorderColor,
 } from '../game/HexBoardSvg';
+import { useHexDragAndDrop, type BoardGridLayout } from '../game/useHexDragAndDrop';
 import {
-  BORDER_WIDTH,
-  RADIUS,
+  AnimatedDragGhost,
+  AnimatedPulse,
+  AnimatedScale,
+  MOTION_SPRINGS,
+} from '../motion';
+import {
+  LETTER_SPACING,
   resolveAccentColor,
   SPACING,
   TYPOGRAPHY,
   useTheme,
 } from '../theme';
-import { AppButton, MenuBackground } from '../ui';
+import { DiscardTileIcon, PlayHandIcon } from '../ui-icons/GameActionIcons';
 import {
   RELIC_BOARD_HEX_SIZE,
   RELIC_BOARD_VIEW_HEIGHT,
@@ -45,12 +60,11 @@ import {
 import { RelicBossIntroBanner } from './RelicBossIntroBanner';
 import { RelicDetailModal } from './RelicDetailModal';
 import { RelicHandTray } from './RelicHandTray';
-import { RelicHudHeader } from './RelicHudHeader';
+import { RelicLevelStepper, RelicMetricsFooter } from './RelicHudHeader';
 import { RelicPatternsSheet } from './RelicPatternsSheet';
 import { RelicRoadmapSheet } from './RelicRoadmapSheet';
 import { RelicScoreOverlay } from './RelicScoreOverlay';
 import { RelicShopSheet } from './RelicShopSheet';
-import { RelicEmblem } from './RelicSvgIcons';
 
 export interface RoguelikeGameScreenProps {
   readonly view: RoguelikeViewDTO;
@@ -58,21 +72,12 @@ export interface RoguelikeGameScreenProps {
   readonly actionsController: IRoguelikeActionsController;
   readonly shopController: IRoguelikeShopController;
   readonly packController: IRoguelikePackController;
+  readonly textCatalog: ITextCatalog;
   readonly themeController: IThemeController;
-}
-
-interface BoardBounds {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-interface DragState {
-  readonly tile: RoguelikeHandTileDTO;
-  readonly x: number;
-  readonly y: number;
-  readonly moved: boolean;
+  readonly locale: LocaleCode;
+  readonly onBack?: () => void;
+  readonly onPause?: () => void;
+  readonly onDefeatReady?: () => void;
 }
 
 interface PendingScoreSnapshot {
@@ -81,9 +86,26 @@ interface PendingScoreSnapshot {
   readonly preHandScore: number;
 }
 
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const ANDROID_TOP_INSET =
-  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 0;
+function InfoCircleIcon({ color, size = 16 }: { readonly color: string; readonly size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={12} r={9.5} stroke={color} strokeWidth={2} />
+      <Path d="M12 16v-4.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+      <Circle cx={12} cy={8} r={1.1} fill={color} />
+    </Svg>
+  );
+}
+
+const RELIC_BOARD_LAYOUT: BoardGridLayout = {
+  viewWidth: RELIC_BOARD_VIEW_WIDTH,
+  viewHeight: RELIC_BOARD_VIEW_HEIGHT,
+  hexSize: RELIC_BOARD_HEX_SIZE,
+  offsetX: RELIC_BOARD_VIEW_WIDTH / 2,
+  offsetY: RELIC_BOARD_VIEW_HEIGHT / 2,
+  edgeMarginPx: 16,
+};
+
+const SINGLE_RELIC_CELLS = [{ q: 0, r: 0 }] as const;
 
 export function RoguelikeGameScreen({
   view,
@@ -91,101 +113,179 @@ export function RoguelikeGameScreen({
   actionsController,
   shopController,
   packController,
+  textCatalog,
   themeController,
+  locale,
+  onBack,
+  onPause,
+  onDefeatReady,
 }: RoguelikeGameScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const accentColor = resolveAccentColor(view.accentColor, theme);
+  const cyanAccent = theme.modeAccents.cyan ?? theme.primary;
+  const sfx = useSoundEffects();
+
+  const t = useCallback(
+    (key: string, params?: Readonly<Record<string, string | number>>) =>
+      params
+        ? textCatalog.resolve({ key, parameters: params }, locale)
+        : textCatalog.resolve(key, locale),
+    [textCatalog, locale],
+  );
+
   const [showPatterns, setShowPatterns] = useState(false);
   const [showRoadmap, setShowRoadmap] = useState(false);
+  const [infoPressed, setInfoPressed] = useState(false);
   const [inspectedRelic, setInspectedRelic] = useState<RoguelikeRelicDTO | null>(null);
   const [dismissedBossTag, setDismissedBossTag] = useState<string | null>(null);
-  const [dragState, setDragState] = useState<DragState | null>(null);
-  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [draggedTile, setDraggedTile] = useState<RoguelikeHandTileDTO | null>(null);
+  const [isDraggingMoved, setIsDraggingMoved] = useState(false);
   const [settledMoveNumber, setSettledMoveNumber] = useState<number>(0);
   const [scoreSnap, setScoreSnap] = useState<PendingScoreSnapshot | null>(null);
 
-  const boardRef = useRef<ComponentRef<typeof View>>(null);
-  const boardBoundsRef = useRef<BoardBounds | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragLastRef = useRef<{ x: number; y: number } | null>(null);
-  const [scoreScale] = useState(() => new Animated.Value(1));
+  const isDraggingMovedRef = useRef(false);
+  const cellsRef = useRef(view.cells);
+  const defeatNotifiedRef = useRef(false);
+  const prevPhaseRef = useRef(view.phase);
+
+  const cellAvailabilityMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const cell of view.cells) {
+      map.set(cell.key, cell.color === null && !cell.frozen);
+    }
+    return map;
+  }, [view.cells]);
+
+  useEffect(() => {
+    cellsRef.current = view.cells;
+  }, [view.cells]);
+
+  const {
+    setBoardNode,
+    dragGhost,
+    previewController,
+    reduceMotion,
+    measureBoard,
+    resolveCoord,
+    previewAtCoord,
+    clearPreview,
+    startDrag,
+    moveDrag,
+    endDrag,
+  } = useHexDragAndDrop<null>({
+    layout: RELIC_BOARD_LAYOUT,
+    getPieceCells: () => SINGLE_RELIC_CELLS,
+    isCellOnBoard: (q, r) => cellAvailabilityMap.has(`${q},${r}`),
+    isCellAvailable: (q, r) => cellAvailabilityMap.get(`${q},${r}`) === true,
+    showOverhang: false,
+  });
+
+  // Play victory chime when transitioning into SHOP after clearing a round
+  useEffect(() => {
+    if (view.phase === 'SHOP' && prevPhaseRef.current !== 'SHOP') {
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.VICTORY);
+    }
+    prevPhaseRef.current = view.phase;
+  }, [sfx, view.phase]);
+
+  // Reset local run state whenever a fresh run begins
+  if (view.lastHand === null && settledMoveNumber > 0) {
+    setSettledMoveNumber(0);
+    setScoreSnap(null);
+    setDismissedBossTag(null);
+  }
 
   const isScoreOverlayOpen =
     view.lastHand !== null && view.lastHand.moveNumber > settledMoveNumber;
+
+  useEffect(() => {
+    if (!view.isDefeated) {
+      defeatNotifiedRef.current = false;
+      return;
+    }
+    if (!isScoreOverlayOpen && !defeatNotifiedRef.current) {
+      defeatNotifiedRef.current = true;
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.DEFEAT);
+      onDefeatReady?.();
+    }
+  }, [view.isDefeated, isScoreOverlayOpen, onDefeatReady, sfx]);
+
+  const handleBackPress = useCallback(() => {
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    if (onBack) {
+      onBack();
+    } else {
+      controller.exitToHome();
+    }
+  }, [onBack, controller, sfx]);
+
+  const handlePausePress = useCallback(() => {
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+    onPause?.();
+  }, [onPause, sfx]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      handlePausePress();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [handlePausePress]);
+
+  useEffect(() => {
+    if (!onPause) return undefined;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        onPause();
+      }
+    });
+    return () => subscription.remove();
+  }, [onPause]);
 
   const handleFinishScoreOverlay = useCallback(() => {
     if (view.lastHand) {
       setSettledMoveNumber(view.lastHand.moveNumber);
     }
     setScoreSnap(null);
-    scoreScale.setValue(1.22);
-    Animated.spring(scoreScale, {
-      toValue: 1,
-      stiffness: 200,
-      damping: 12,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
-  }, [scoreScale, view.lastHand]);
+  }, [view.lastHand]);
 
   const handlePlayHand = useCallback(() => {
     if (!view.canPlayHand || isScoreOverlayOpen) return;
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_CONFIRM);
     setScoreSnap({
       initialChips: view.previewChips,
       initialMult: view.previewMult,
       preHandScore: view.roundScore,
     });
     controller.playHand();
-  }, [controller, isScoreOverlayOpen, view]);
+  }, [controller, isScoreOverlayOpen, sfx, view]);
 
-  const measureBoard = useCallback(() => {
-    const node = boardRef.current as
-      | (ComponentRef<typeof View> & {
-          getBoundingClientRect?: () => { left: number; top: number; width: number; height: number };
-          measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
-        })
-      | null;
-    if (!node) return;
-    if (Platform.OS === 'web' && typeof node.getBoundingClientRect === 'function') {
-      const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        boardBoundsRef.current = {
-          x: rect.left,
-          y: rect.top,
-          width: rect.width,
-          height: rect.height,
-        };
-      }
-      return;
-    }
-    node.measureInWindow?.((x, y, width, height) => {
-      if (width > 0 && height > 0) {
-        boardBoundsRef.current = { x, y, width, height };
-      }
-    });
-  }, []);
+  const handleDiscard = useCallback(() => {
+    if (!view.canDiscard || isScoreOverlayOpen) return;
+    sfx.playSfx(STANDARD_SOUND_EFFECTS.TRAY_REFILL);
+    actionsController.discardSelected();
+  }, [actionsController, isScoreOverlayOpen, sfx, view.canDiscard]);
 
-  const resolveAxialFromPage = useCallback(
-    (pageX: number, pageY: number): { q: number; r: number } | null => {
-      const b = boardBoundsRef.current;
-      if (!b) return null;
-      const inside =
-        pageX >= b.x && pageX <= b.x + b.width && pageY >= b.y && pageY <= b.y + b.height;
-      if (!inside) return null;
-      const svgX = ((pageX - b.x) / b.width) * RELIC_BOARD_VIEW_WIDTH - RELIC_BOARD_VIEW_WIDTH / 2;
-      const svgY = ((pageY - b.y) / b.height) * RELIC_BOARD_VIEW_HEIGHT - RELIC_BOARD_VIEW_HEIGHT / 2;
-      return pixelToAxial(svgX, svgY, RELIC_BOARD_HEX_SIZE);
+  const handleSelectTile = useCallback(
+    (index: number) => {
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
+      controller.selectHandTile(index);
     },
-    [],
+    [controller, sfx],
   );
 
   const handleDragStart = useCallback(
     (tile: RoguelikeHandTileDTO, x: number, y: number) => {
-      measureBoard();
       dragStartRef.current = { x, y };
       dragLastRef.current = { x, y };
-      setDragState({ tile, x, y, moved: false });
+      isDraggingMovedRef.current = false;
+      setDraggedTile(tile);
+      setIsDraggingMoved(false);
+      startDrag(null, x, y);
     },
-    [measureBoard],
+    [startDrag],
   );
 
   const handleDragMove = useCallback(
@@ -194,14 +294,18 @@ export function RoguelikeGameScreen({
       const nextY = y || dragLastRef.current?.y || 0;
       dragLastRef.current = { x: nextX, y: nextY };
       const start = dragStartRef.current;
-      const moved = start ? Math.hypot(nextX - start.x, nextY - start.y) >= 8 : false;
-      setDragState((prev) => (prev ? { ...prev, x: nextX, y: nextY, moved } : null));
+      const moved =
+        isDraggingMovedRef.current ||
+        (start ? Math.hypot(nextX - start.x, nextY - start.y) >= 8 : false);
       if (moved) {
-        const axial = resolveAxialFromPage(nextX, nextY);
-        setHoverKey(axial ? `${axial.q},${axial.r}` : null);
+        if (!isDraggingMovedRef.current) {
+          isDraggingMovedRef.current = true;
+          setIsDraggingMoved(true);
+        }
+        moveDrag(null, nextX, nextY);
       }
     },
-    [resolveAxialFromPage],
+    [moveDrag],
   );
 
   const handleDragEnd = useCallback(
@@ -209,19 +313,68 @@ export function RoguelikeGameScreen({
       const finalX = x || dragLastRef.current?.x || 0;
       const finalY = y || dragLastRef.current?.y || 0;
       const start = dragStartRef.current;
-      const moved = start ? Math.hypot(finalX - start.x, finalY - start.y) >= 8 : false;
-      const axial = moved ? resolveAxialFromPage(finalX, finalY) : null;
+      const moved =
+        isDraggingMovedRef.current ||
+        (start ? Math.hypot(finalX - start.x, finalY - start.y) >= 8 : false);
+      const axial = moved ? endDrag(null, finalX, finalY) : null;
+      if (!moved) {
+        clearPreview();
+      }
       dragStartRef.current = null;
       dragLastRef.current = null;
-      setDragState(null);
-      setHoverKey(null);
+      isDraggingMovedRef.current = false;
+      setDraggedTile(null);
+      setIsDraggingMoved(false);
       if (axial) {
         controller.selectHandTile(index);
         controller.pressBoardCell(axial.q, axial.r);
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
       }
     },
-    [controller, resolveAxialFromPage],
+    [clearPreview, controller, endDrag, sfx],
   );
+
+  const handleBoardCellPress = useCallback(
+    (q: number, r: number) => {
+      if (isScoreOverlayOpen) return;
+      const targetCell = cellsRef.current.find((c) => c.q === q && c.r === r);
+      if (!targetCell) return;
+      if (targetCell.frozen) {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.MOVE_REJECTED);
+      } else if (targetCell.color) {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.UNDO);
+      } else {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.PIECE_PLACE);
+      }
+      controller.pressBoardCell(q, r);
+    },
+    [controller, isScoreOverlayOpen, sfx],
+  );
+
+  const resolveDirectCoord = useCallback(
+    (pageX: number, liftedPageY: number) => resolveCoord(null, pageX, liftedPageY),
+    [resolveCoord],
+  );
+
+  const handleDirectPreview = useCallback(
+    (q: number, r: number) => previewAtCoord(null, q, r),
+    [previewAtCoord],
+  );
+
+  const boardTouchResponder = useBoardTouchPreview({
+    enabled: !isScoreOverlayOpen && view.phase === 'PLAYING' && !view.isDefeated,
+    onMeasureBoard: measureBoard,
+    resolveCoord: resolveDirectCoord,
+    onPreview: handleDirectPreview,
+    onClearPreview: clearPreview,
+    onCommit: useCallback(
+      (q: number, r: number) => {
+        clearPreview();
+        handleBoardCellPress(q, r);
+      },
+      [clearPreview, handleBoardCellPress],
+    ),
+  });
 
   const showBossIntro =
     view.isBoss &&
@@ -233,452 +386,435 @@ export function RoguelikeGameScreen({
   const shownRoundScore =
     isScoreOverlayOpen && scoreSnap ? scoreSnap.preHandScore : view.roundScore;
 
-  return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg }]}>
-      <MenuBackground theme={theme} isDark={isDark} />
+  const goalAccent = view.isBoss ? theme.danger : accentColor;
+  const isPatternHidden = view.hideHandColors && view.pendingCount > 0;
+  const hasPattern = Boolean(view.previewPatternName) && !isPatternHidden;
 
-      <View style={styles.container}>
-        <RelicHudHeader
-          ante={view.ante}
+  const playButtonLabel = view.canPlayHand
+    ? t('relic.play_hand')
+    : view.minTilesToPlay > 1 && view.pendingCount < view.minTilesToPlay
+      ? t('relic.min_tiles', { n: view.minTilesToPlay })
+      : t('relic.place_tiles');
+
+  const ghostFill = draggedTile
+    ? view.hideHandColors
+      ? theme.textTertiary
+      : (CELL_COLOR_PALETTE[draggedTile.color] ?? accentColor)
+    : accentColor;
+
+  return (
+    <GameScreenLayout
+      title={t(view.titleKey)}
+      backLabel={t('common.back')}
+      backTestID="relic-back-button"
+      pauseLabel={t('game.pause')}
+      pauseTestID="relic-pause-button"
+      transitionKey="relic-gameplay-screen"
+      theme={theme}
+      isDark={isDark}
+      accentColor={accentColor}
+      onBackPress={handleBackPress}
+      onPausePress={handlePausePress}
+      metricsHeader={
+        <RelicLevelStepper
+          label={
+            view.isBoss
+              ? t('relic.level_boss_label', { n: view.ante })
+              : t('relic.level_label', { n: view.ante })
+          }
+          accessibilityLabel={t('relic.roadmap_a11y')}
           anteStages={view.anteStages}
-          stageName={view.stageName}
           isBoss={view.isBoss}
-          bossRule={view.bossRule}
+          accentColor={accentColor}
+          theme={theme}
+          onPress={() => {
+            sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+            setShowRoadmap(true);
+          }}
+        />
+      }
+      primaryMetrics={[
+        {
+          key: 'score',
+          label: t('common.score'),
+          value: String(shownRoundScore),
+          testID: 'relic-score-value',
+        },
+        {
+          key: 'target',
+          label: view.isBoss ? t('relic.boss_goal_short') : t('relic.goal_short'),
+          value: String(view.targetScore),
+          accented: true,
+          labelAccentColor: view.isBoss ? theme.danger : undefined,
+          valueAccentColor: goalAccent,
+          testID: 'relic-target-value',
+        },
+      ]}
+      metricsFooter={
+        <RelicMetricsFooter
           roundScore={shownRoundScore}
           targetScore={view.targetScore}
-          handsRemaining={view.handsRemaining}
-          discardsRemaining={view.discardsRemaining}
-          coins={view.coins}
+          isBoss={view.isBoss}
+          stageName={view.stageName}
+          bossRule={view.bossRule}
+          relics={view.relics}
+          maxRelics={view.maxRelics}
           accentColor={accentColor}
-          scoreScale={scoreScale}
           theme={theme}
-          onExitHome={() => controller.exitToHome()}
-          onOpenPatterns={() => setShowPatterns(true)}
-          onOpenRoadmap={() => setShowRoadmap(true)}
+          onInspectRelic={(relic) => {
+            sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+            setInspectedRelic(relic);
+          }}
         />
-
-        {/* Active Relics Strip */}
-        <View style={styles.relicStrip}>
-          {Array.from({ length: view.maxRelics }).map((_, idx) => {
-            const relic = view.relics[idx];
-            if (!relic) {
-              return (
-                <View
-                  key={`empty-${idx}`}
-                  style={[
-                    styles.relicSlot,
-                    styles.relicEmpty,
-                    { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderDefault },
-                  ]}
-                />
-              );
-            }
-            return (
-              <Pressable
-                key={`${relic.id}-${idx}`}
-                onPress={() => setInspectedRelic(relic)}
-                style={[
-                  styles.relicSlot,
-                  { backgroundColor: theme.surface, borderColor: relic.accentColor },
-                ]}
-              >
-                <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={30} />
-                <Text
-                  style={[styles.relicName, { color: theme.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  {relic.name}
+      }
+      feedbackNode={
+        <View style={styles.patternFeedbackRow}>
+          <AnimatedPulse
+            triggerKey={`${view.previewPatternName ?? 'none'}-${view.previewChips}-${view.previewMult}-${view.pendingCount}`}
+            fromScale={hasPattern ? 1.12 : 1.03}
+            spring={MOTION_SPRINGS.snappy}
+            reduceMotion={reduceMotion}
+            style={styles.patternReadoutGroup}
+          >
+            {isPatternHidden ? (
+              <>
+                <Text style={[styles.patternTitle, { color: theme.textPrimary }]}>
+                  {t('relic.pattern_hidden')}
                 </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Live Pattern Preview Bar */}
-        <View
-          style={[
-            styles.evalBar,
-            { backgroundColor: theme.surface, borderColor: theme.borderDefault },
-          ]}
-        >
-          <View style={styles.evalLeft}>
-            <Text
-              style={[
-                styles.evalPattern,
-                {
-                  color: view.previewPatternName ? theme.textPrimary : theme.textTertiary,
-                },
-              ]}
-              numberOfLines={1}
+                <View style={[styles.dotSep, { backgroundColor: theme.borderStrong }]} />
+                <Text style={styles.formulaText}>
+                  <Text style={{ color: cyanAccent }}>?</Text>
+                  <Text style={{ color: theme.textTertiary }}> × </Text>
+                  <Text style={{ color: accentColor }}>?</Text>
+                </Text>
+              </>
+            ) : hasPattern ? (
+              <>
+                <Text style={[styles.patternTitle, { color: theme.textPrimary }]} numberOfLines={1}>
+                  {view.previewPatternName}{' '}
+                  <Text style={[styles.patternLevel, { color: theme.textSecondary }]}>
+                    {t('relic.lvl_prefix', { n: view.previewPatternLevel })}
+                  </Text>
+                </Text>
+                <View style={[styles.dotSep, { backgroundColor: theme.borderStrong }]} />
+                <Text style={styles.formulaText}>
+                  <Text style={{ color: cyanAccent }}>{view.previewChips}</Text>
+                  <Text style={{ color: theme.textTertiary }}> × </Text>
+                  <Text style={{ color: accentColor }}>{view.previewMult}</Text>
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.patternHint, { color: theme.textSecondary }]} numberOfLines={1}>
+                {t('relic.pattern_empty')}
+              </Text>
+            )}
+          </AnimatedPulse>
+          <AnimatedScale
+            scale={infoPressed ? 0.85 : 1}
+            spring={MOTION_SPRINGS.snappy}
+            reduceMotion={reduceMotion}
+          >
+            <Pressable
+              testID="relic-patterns-info-button"
+              accessibilityRole="button"
+              accessibilityLabel={t('relic.patterns_a11y')}
+              hitSlop={10}
+              onPressIn={() => setInfoPressed(true)}
+              onPressOut={() => setInfoPressed(false)}
+              onPress={() => {
+                sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                setShowPatterns(true);
+              }}
+              style={[styles.infoBtn, infoPressed && styles.pressed]}
             >
-              {view.hideHandColors && view.pendingCount > 0
-                ? 'Figura Oculta (Jefe)'
-                : view.previewPatternName
-                  ? `${view.previewPatternName} · Nv.${view.previewPatternLevel}`
-                  : 'Arrastra o toca fichas al tablero'}
-            </Text>
-            <Text style={[styles.evalSub, { color: theme.textSecondary }]} numberOfLines={1}>
-              {view.hideHandColors && view.pendingCount > 0
-                ? `${view.pendingCount} fichas colocadas · se revelan al puntuar`
-                : view.previewPatternName
-                  ? `${view.previewCount} fichas activas`
-                  : 'Forma figuras para multiplicar puntos'}
-            </Text>
-          </View>
-          <View style={styles.formulaRow}>
-            <View style={[styles.numPill, { backgroundColor: '#0891B2' }]}>
-              <Text style={styles.numText}>
-                {view.hideHandColors && view.pendingCount > 0
-                  ? '?'
-                  : view.previewPatternName
-                    ? view.previewChips
-                    : 0}
-              </Text>
-            </View>
-            <Text style={[styles.timesText, { color: theme.textTertiary }]}>×</Text>
-            <View style={[styles.numPill, { backgroundColor: accentColor }]}>
-              <Text style={styles.numText}>
-                {view.hideHandColors && view.pendingCount > 0
-                  ? '?'
-                  : view.previewPatternName
-                    ? view.previewMult
-                    : 0}
-              </Text>
-            </View>
-          </View>
+              <InfoCircleIcon color={theme.textSecondary} size={17} />
+            </Pressable>
+          </AnimatedScale>
         </View>
-
-        {/* Compact Dynamic-Shape Board */}
-        <View ref={boardRef} onLayout={measureBoard} style={styles.boardBox}>
+      }
+      board={
+        <View
+          ref={setBoardNode}
+          onLayout={measureBoard}
+          collapsable={false}
+          style={styles.boardBox}
+          {...boardTouchResponder.panHandlers}
+        >
           <RelicBoardView
             cells={view.cells}
-            hoverKey={isScoreOverlayOpen ? null : hoverKey}
+            previewController={isScoreOverlayOpen ? undefined : previewController}
             hideBoardTiles={view.hideHandColors}
             disabledColor={view.disabledColor}
             theme={theme}
             isDark={isDark}
-            onCellPress={(q, r) => {
-              if (!isScoreOverlayOpen) controller.pressBoardCell(q, r);
-            }}
+            onCellPress={handleBoardCellPress}
           />
         </View>
-
-        {/* Bottom Hand Dock */}
-        <View
-          style={[
-            styles.dock,
-            { backgroundColor: theme.surface, borderColor: theme.borderDefault },
-          ]}
-        >
-          <View style={styles.dockHeader}>
-            <Text style={[styles.dockLabel, { color: theme.textSecondary }]}>
-              {view.hideHandColors ? 'MANO OCULTA' : 'TU MANO'}
-            </Text>
-            <Pressable
-              disabled={view.pendingCount === 0 || isScoreOverlayOpen}
-              onPress={() => actionsController.recallAll()}
-            >
-              <Text
-                style={[
-                  styles.recallText,
-                  { color: view.pendingCount > 0 ? accentColor : theme.textTertiary },
-                ]}
-              >
-                Devolver fichas
-              </Text>
-            </Pressable>
-          </View>
+      }
+      stats={[
+        {
+          key: 'hands',
+          label: t('relic.hands_short'),
+          value: String(view.handsRemaining),
+          testID: 'relic-hands-value',
+        },
+        {
+          key: 'discards',
+          label: t('relic.discards_short'),
+          value: String(view.discardsRemaining),
+          testID: 'relic-discards-value',
+        },
+        {
+          key: 'coins',
+          label: t('relic.coins_short'),
+          value: String(view.coins),
+          testID: 'relic-coins-value',
+        },
+      ]}
+      tray={
+        <View style={styles.trayWrap}>
+          <GameActionBar
+            theme={theme}
+            isDark={isDark}
+            accentColor={accentColor}
+            actions={[
+              {
+                key: 'discard',
+                testID: 'relic-discard-button',
+                label: t('relic.discard_tile'),
+                tone: 'secondary',
+                flex: 1,
+                disabled: !view.canDiscard || isScoreOverlayOpen,
+                soundEffect: 'none',
+                leftIcon: ({ color, size }) => <DiscardTileIcon color={color} size={size} />,
+                onPress: handleDiscard,
+              },
+              {
+                key: 'play-hand',
+                testID: 'relic-play-hand-button',
+                label: playButtonLabel,
+                tone: 'primary',
+                flex: 1.35,
+                disabled: !view.canPlayHand || isScoreOverlayOpen,
+                soundEffect: 'none',
+                leftIcon: ({ color, size }) => <PlayHandIcon color={color} size={size} />,
+                onPress: handlePlayHand,
+              },
+            ]}
+          />
 
           <RelicHandTray
             hand={view.hand}
             hideHandColors={view.hideHandColors}
             disabledColor={view.disabledColor}
-            draggingIndex={dragState?.moved ? dragState.tile.index : null}
+            draggingIndex={isDraggingMoved && draggedTile ? draggedTile.index : null}
             accentColor={accentColor}
             theme={theme}
-            onSelectTile={(idx) => controller.selectHandTile(idx)}
+            isDark={isDark}
+            onSelectTile={handleSelectTile}
             onDragStart={handleDragStart}
             onDragMove={handleDragMove}
             onDragEnd={handleDragEnd}
           />
-
-          <View style={styles.actionsRow}>
-            <View style={styles.discardWrap}>
-              <AppButton
-                label="Descartar"
-                size="m"
-                variant="secondary"
-                fullWidth
-                theme={theme}
-                isDark={isDark}
-                disabled={!view.canDiscard || isScoreOverlayOpen}
-                onPress={() => actionsController.discardSelected()}
-              />
-            </View>
-            <View style={styles.playWrap}>
-              <AppButton
-                label={
-                  view.canPlayHand
-                    ? 'Jugar Mano'
-                    : view.minTilesToPlay > 1 && view.pendingCount < view.minTilesToPlay
-                      ? `Min. ${view.minTilesToPlay} fichas`
-                      : 'Coloca fichas'
-                }
-                size="m"
-                variant="primary"
-                fullWidth
-                theme={theme}
-                isDark={isDark}
-                disabled={!view.canPlayHand || isScoreOverlayOpen}
-                onPress={handlePlayHand}
-              />
-            </View>
-          </View>
         </View>
-      </View>
+      }
+      overlay={
+        <>
+          {isDraggingMoved && draggedTile ? (
+            <AnimatedDragGhost
+              controller={dragGhost}
+              offsetX={STANDARD_DRAG_GHOST_HALF_SIZE}
+              offsetY={STANDARD_DRAG_GHOST_HALF_SIZE}
+              style={styles.floatingGhost}
+            >
+              <Svg
+                width={STANDARD_DRAG_GHOST_SIZE}
+                height={STANDARD_DRAG_GHOST_SIZE}
+                viewBox="-26 -26 52 52"
+              >
+                <Path
+                  d={buildRoundedHexPath(0, 0, 21)}
+                  fill={ghostFill}
+                  stroke={resolvePieceBorderColor(ghostFill, isDark)}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                />
+                <SvgText
+                  x={0}
+                  y={5}
+                  fontSize={13}
+                  fontWeight="800"
+                  fill={theme.primaryFg}
+                  textAnchor="middle"
+                >
+                  {view.hideHandColors ? '?' : String(draggedTile.value)}
+                </SvgText>
+              </Svg>
+            </AnimatedDragGhost>
+          ) : null}
 
-      {/* Drag Ghost Hex */}
-      {dragState?.moved ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.dragGhost,
-            { left: dragState.x - 28, top: dragState.y - 42 },
-          ]}
-        >
-          <Svg width={56} height={56} viewBox="-26 -26 52 52">
-            <Polygon
-              points={hexPolygonPoints(0, 0, 22)}
-              fill={
-                view.hideHandColors
-                  ? '#475569'
-                  : (CELL_COLOR_PALETTE[dragState.tile.color] ?? accentColor)
-              }
-              stroke="#FFFFFF"
-              strokeWidth={2}
+          {isScoreOverlayOpen && view.lastHand ? (
+            <RelicScoreOverlay
+              key={`score-${view.lastHand.moveNumber}`}
+              hand={view.lastHand}
+              patternKey={view.lastHand.steps[0]?.sourceId ?? 'triangle'}
+              initialChips={scoreSnap?.initialChips ?? view.lastHand.baseChips}
+              initialMult={scoreSnap?.initialMult ?? view.lastHand.baseMult}
+              relics={view.relics}
+              accentColor={accentColor}
+              theme={theme}
+              t={t}
+              onFinish={handleFinishScoreOverlay}
             />
-            <SvgText
-              x={0}
-              y={5}
-              fontSize={13}
-              fontWeight="800"
-              fill="#FFFFFF"
-              textAnchor="middle"
-            >
-              {view.hideHandColors ? '?' : String(dragState.tile.value)}
-            </SvgText>
-          </Svg>
-        </View>
-      ) : null}
+          ) : null}
 
-      {/* Centered Balatro-Style Scoring Overlay Modal */}
-      {isScoreOverlayOpen && view.lastHand ? (
-        <RelicScoreOverlay
-          key={`score-${view.lastHand.moveNumber}`}
-          hand={view.lastHand}
-          patternKey={view.lastHand.steps[0]?.sourceId ?? 'triangle'}
-          initialChips={scoreSnap?.initialChips ?? view.lastHand.baseChips}
-          initialMult={scoreSnap?.initialMult ?? view.lastHand.baseMult}
-          relics={view.relics}
-          accentColor={accentColor}
-          theme={theme}
-          onFinish={handleFinishScoreOverlay}
-        />
-      ) : null}
-
-      {view.phase === 'SHOP' && view.shop && !isScoreOverlayOpen ? (
-        <RelicShopSheet
-          shop={view.shop}
-          equippedRelics={view.relics}
-          coins={view.coins}
-          maxRelics={view.maxRelics}
-          nextStageName={view.nextStageName}
-          nextStageIsBoss={view.nextStageIsBoss}
-          accentColor={accentColor}
-          theme={theme}
-          isDark={isDark}
-          shopController={shopController}
-          packController={packController}
-        />
-      ) : null}
-
-      {showBossIntro && view.bossRule ? (
-        <RelicBossIntroBanner
-          level={view.ante}
-          bossName={view.stageName}
-          bossRule={view.bossRule}
-          targetScore={view.targetScore}
-          theme={theme}
-          isDark={isDark}
-          onDismiss={() => setDismissedBossTag(view.stageTag)}
-        />
-      ) : null}
-
-      {showPatterns ? (
-        <RelicPatternsSheet
-          patterns={view.patterns}
-          accentColor={accentColor}
-          theme={theme}
-          onClose={() => setShowPatterns(false)}
-        />
-      ) : null}
-
-      {showRoadmap ? (
-        <RelicRoadmapSheet
-          ante={view.ante}
-          stages={view.anteStages}
-          accentColor={accentColor}
-          theme={theme}
-          isDark={isDark}
-          onClose={() => setShowRoadmap(false)}
-        />
-      ) : null}
-
-      {inspectedRelic ? (
-        <RelicDetailModal
-          relic={inspectedRelic}
-          theme={theme}
-          isDark={isDark}
-          onClose={() => setInspectedRelic(null)}
-        />
-      ) : null}
-
-      {view.isDefeated && !isScoreOverlayOpen ? (
-        <View style={[styles.defeatBackdrop, { backgroundColor: theme.backdrop }]}>
-          <View
-            style={[
-              styles.defeatCard,
-              { backgroundColor: theme.surface, borderColor: theme.borderDefault },
-            ]}
-          >
-            <Text style={[TYPOGRAPHY.title1, { color: theme.textPrimary }]}>
-              Fin de la Run
-            </Text>
-            <Text
-              style={[TYPOGRAPHY.body, { color: theme.textSecondary, textAlign: 'center' }]}
-            >
-              Te quedaste sin manos en {view.stageTag} ({view.roundScore} / {view.targetScore} pts).
-            </Text>
-            <Text style={[TYPOGRAPHY.title2, { color: accentColor }]}>
-              Total: {view.totalScore} pts
-            </Text>
-            <AppButton
-              label="Nueva Run"
-              size="l"
-              fullWidth
+          {view.phase === 'SHOP' && view.shop && !isScoreOverlayOpen ? (
+            <RelicShopSheet
+              shop={view.shop}
+              equippedRelics={view.relics}
+              coins={view.coins}
+              maxRelics={view.maxRelics}
+              nextStageName={view.nextStageName}
+              nextStageIsBoss={view.nextStageIsBoss}
+              accentColor={accentColor}
               theme={theme}
               isDark={isDark}
-              onPress={() => {
-                setDismissedBossTag(null);
-                setSettledMoveNumber(0);
-                setScoreSnap(null);
-                controller.restartRun();
+              t={t}
+              shopController={shopController}
+              packController={packController}
+            />
+          ) : null}
+
+          {showBossIntro && view.bossRule ? (
+            <RelicBossIntroBanner
+              level={view.ante}
+              bossName={view.stageName}
+              bossRule={view.bossRule}
+              targetScore={view.targetScore}
+              theme={theme}
+              isDark={isDark}
+              t={t}
+              onDismiss={() => {
+                sfx.playSfx(UI_SOUND_EFFECTS.GAME_START);
+                setDismissedBossTag(view.stageTag);
               }}
             />
-            <AppButton
-              label="Volver al Inicio"
-              size="m"
-              variant="secondary"
-              fullWidth
+          ) : null}
+
+          {showPatterns ? (
+            <RelicPatternsSheet
+              patterns={view.patterns}
+              accentColor={accentColor}
+              theme={theme}
+              t={t}
+              onClose={() => {
+                sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                setShowPatterns(false);
+              }}
+            />
+          ) : null}
+
+          {showRoadmap ? (
+            <RelicRoadmapSheet
+              ante={view.ante}
+              stages={view.anteStages}
+              accentColor={accentColor}
               theme={theme}
               isDark={isDark}
-              onPress={() => controller.exitToHome()}
+              t={t}
+              onClose={() => {
+                sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                setShowRoadmap(false);
+              }}
             />
-          </View>
-        </View>
-      ) : null}
-    </SafeAreaView>
+          ) : null}
+
+          {inspectedRelic ? (
+            <RelicDetailModal
+              relic={inspectedRelic}
+              theme={theme}
+              isDark={isDark}
+              t={t}
+              onClose={() => {
+                sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                setInspectedRelic(null);
+              }}
+            />
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    paddingTop: ANDROID_TOP_INSET,
-  },
-  container: {
-    flex: 1,
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    paddingHorizontal: SPACING.s3,
-    paddingVertical: SPACING.s2,
+  patternFeedbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: SPACING.s2,
+    paddingHorizontal: SPACING.s2,
   },
-  relicStrip: { flexDirection: 'row', gap: 6, height: 54 },
-  relicSlot: {
-    flex: 1,
-    height: 54,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    gap: 2,
-  },
-  relicEmpty: { borderStyle: 'dashed', opacity: 0.35 },
-  relicName: { fontSize: 8.5, fontWeight: '700' },
-  evalBar: {
+  patternReadoutGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: RADIUS.md,
-    borderWidth: BORDER_WIDTH.thin,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    gap: 8,
+    justifyContent: 'center',
+    gap: SPACING.s2,
+    flexShrink: 1,
   },
-  evalLeft: { flex: 1 },
-  evalPattern: { fontSize: 13, fontWeight: '800' },
-  evalSub: { fontSize: 10 },
-  formulaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  numPill: {
-    minWidth: 42,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
+  patternTitle: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '800',
+    letterSpacing: LETTER_SPACING.overline,
+    textTransform: 'uppercase',
+    flexShrink: 1,
+  },
+  patternLevel: {
+    fontWeight: '600',
+    textTransform: 'none',
+  },
+  patternHint: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '500',
+  },
+  dotSep: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+  formulaText: {
+    fontSize: TYPOGRAPHY.body.fontSize,
+    lineHeight: TYPOGRAPHY.body.lineHeight,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  infoBtn: {
+    width: 28,
+    height: 28,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  numText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  timesText: { fontSize: 13, fontWeight: '800' },
+  pressed: {
+    opacity: 0.6,
+  },
   boardBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    maxHeight: 225,
-  },
-  dock: {
-    borderRadius: RADIUS.xl,
-    borderWidth: BORDER_WIDTH.thin,
-    padding: 10,
-    gap: 8,
-  },
-  dockHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dockLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  recallText: { fontSize: 11, fontWeight: '700' },
-  actionsRow: { flexDirection: 'row', gap: 8 },
-  discardWrap: { flex: 1 },
-  playWrap: { flex: 1.6 },
-  dragGhost: { position: 'absolute', zIndex: 80 },
-  defeatBackdrop: {
-    position: 'absolute',
-    inset: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.s6,
-    zIndex: 70,
-  },
-  defeatCard: {
     width: '100%',
-    maxWidth: 340,
-    borderRadius: RADIUS.xl,
-    borderWidth: BORDER_WIDTH.thin,
-    padding: SPACING.s6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trayWrap: {
+    width: '100%',
     alignItems: 'center',
     gap: SPACING.s3,
+  },
+  floatingGhost: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: STANDARD_DRAG_GHOST_SIZE,
+    height: STANDARD_DRAG_GHOST_SIZE,
+    zIndex: 80,
   },
 });

@@ -62,8 +62,8 @@ describe('Pause presentation (Screen 08 · Pausa / SUI-09, SUI-10, SUI-08)', () 
       kind: 'RESTART',
       title: { key: 'pause.restart' },
       message: { key: 'pause.restart_confirm' },
-      cancelLabel: { key: 'common.cancel' },
-      confirmLabel: { key: 'common.confirm' },
+      cancelLabel: { key: 'pause.keep_playing' },
+      confirmLabel: { key: 'pause.restart' },
     });
 
     // When (Act)
@@ -77,8 +77,8 @@ describe('Pause presentation (Screen 08 · Pausa / SUI-09, SUI-10, SUI-08)', () 
     ]);
   });
 
-  it('should_require_confirmation_before_exiting_and_navigate_home_only_on_confirm', () => {
-    // Given (Arrange)
+  it('should_require_confirmation_before_exiting_to_home_from_pause_menu', () => {
+    // Given (Arrange) — even inside a level-based game, Pause → Exit goes to Home and warns progress loss
     const api = new PauseTestAPI().build().whenPauseIsOpened('sort', 2);
 
     // When (Act)
@@ -91,8 +91,8 @@ describe('Pause presentation (Screen 08 · Pausa / SUI-09, SUI-10, SUI-08)', () 
       kind: 'EXIT',
       title: { key: 'pause.exit' },
       message: { key: 'pause.exit_confirm' },
-      cancelLabel: { key: 'common.cancel' },
-      confirmLabel: { key: 'common.confirm' },
+      cancelLabel: { key: 'pause.keep_playing' },
+      confirmLabel: { key: 'pause.exit_action' },
     });
 
     // When (Act)
@@ -101,7 +101,52 @@ describe('Pause presentation (Screen 08 · Pausa / SUI-09, SUI-10, SUI-08)', () 
     // Then (Assert)
     expect(api.currentView()?.isOpen).toBe(false);
     expect(api.currentView()?.confirmation).toBeNull();
-    expect(api.navigationEvents()).toEqual([{ kind: 'EXIT_TO_HOME' }]);
+    expect(api.navigationEvents()).toEqual([{ kind: 'EXIT_TO_HOME', gameId: 'sort' }]);
+  });
+
+  it('should_inform_score_will_be_saved_when_exiting_endless_mode', () => {
+    // Given (Arrange)
+    const api = new PauseTestAPI().build().whenExitConfirmationIsOpened('lines', null, 'EXIT');
+
+    // Then (Assert)
+    expect(api.currentView()?.confirmation).toEqual({
+      kind: 'EXIT',
+      title: { key: 'pause.exit' },
+      message: { key: 'pause.exit_save_confirm' },
+      cancelLabel: { key: 'pause.keep_playing' },
+      confirmLabel: { key: 'pause.exit_action' },
+    });
+
+    // When (Act)
+    api.whenPendingActionIsConfirmed();
+
+    // Then (Assert)
+    expect(api.navigationEvents()).toEqual([{ kind: 'EXIT_TO_HOME', gameId: 'lines' }]);
+  });
+
+  it('should_navigate_to_levels_when_back_exit_to_levels_is_confirmed', () => {
+    // Given (Arrange) — in-game Back on a level-based game opens EXIT_TO_LEVELS
+    const api = new PauseTestAPI()
+      .build()
+      .whenExitConfirmationIsOpened('fit', 4, 'EXIT_TO_LEVELS');
+
+    // Then (Assert)
+    expect(api.currentView()?.isOpen).toBe(true);
+    expect(api.currentView()?.confirmation).toEqual({
+      kind: 'EXIT_TO_LEVELS',
+      title: { key: 'pause.exit_levels' },
+      message: { key: 'pause.exit_levels_confirm' },
+      cancelLabel: { key: 'pause.keep_playing' },
+      confirmLabel: { key: 'pause.exit_levels_action' },
+    });
+
+    // When (Act)
+    api.whenPendingActionIsConfirmed();
+
+    // Then (Assert)
+    expect(api.currentView()?.isOpen).toBe(false);
+    expect(api.currentView()?.confirmation).toBeNull();
+    expect(api.navigationEvents()).toEqual([{ kind: 'EXIT_TO_LEVELS', gameId: 'fit' }]);
   });
 
   it('should_return_to_pause_menu_without_navigating_when_canceling_confirmation', () => {

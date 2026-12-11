@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
-import Svg, { Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Text as SvgText } from 'react-native-svg';
 import type { MergePlayViewDTO } from '../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
@@ -25,9 +25,9 @@ import {
   GameBoardView,
   NumericTileContentRenderer,
   boardPointToScreenPoint,
-  buildRoundedHexPath,
   computeBoardViewport,
 } from './board';
+import { HexFilledTileSvg } from './game/HexTileSvg';
 import {
   EndlessFeedbackBanner,
   MilestoneMedalBadge,
@@ -191,17 +191,11 @@ export function HexaMergePlayScreen({
     return () => clearTimeout(timer);
   }, [vanishingBoard]);
 
-  const reservedVerticalSpace = showDirectionPad
-    ? layout.compact
-      ? 395
-      : 425
-    : layout.compact
-      ? 260
-      : 290;
+  const reservedVerticalSpace = layout.compact ? 360 : 390;
   const maxBoardSize = Math.max(
     180,
     Math.min(
-      showDirectionPad ? 340 : 360,
+      340,
       viewportWidth - layout.horizontalPadding * 2,
       viewportHeight - reservedVerticalSpace,
     ),
@@ -237,13 +231,14 @@ export function HexaMergePlayScreen({
     };
   }, [activeTransition]);
 
+  const highlightedBoard = useMemo(
+    () => highlightHighestMergeTile(view.board, view.highestTile),
+    [view.board, view.highestTile],
+  );
+
   const displayBoard = useMemo(
-    () =>
-      highlightHighestMergeTile(
-        maskAnimatedBoardCells(view.board, activeTransition),
-        view.highestTile,
-      ),
-    [view.board, view.highestTile, activeTransition],
+    () => maskAnimatedBoardCells(highlightedBoard, activeTransition),
+    [highlightedBoard, activeTransition],
   );
 
   const handleBackPress = useCallback(() => {
@@ -468,12 +463,16 @@ export function HexaMergePlayScreen({
                         style={[styles.vanishTileBox, { width: boxSize, height: boxSize }]}
                       >
                         <Svg width={boxSize} height={boxSize} viewBox={`0 0 ${boxSize} ${boxSize}`}>
-                          <Path
-                            d={buildRoundedHexPath(halfBox, halfBox, screenR)}
-                            fill={visual.fill ?? theme.primary}
-                            stroke={visual.stroke ?? theme.borderStrong}
-                            strokeWidth={1.6}
-                            strokeLinejoin="round"
+                          <HexFilledTileSvg
+                            cx={halfBox}
+                            cy={halfBox}
+                            radius={screenR}
+                            colorKey="cyan"
+                            fillOverride={visual.fill ?? theme.primary}
+                            strokeOverride={visual.stroke ?? theme.borderStrong}
+                            strokeWidthOverride={1.6}
+                            theme={theme}
+                            isDark={isDark}
                           />
                           <SvgText
                             x={halfBox}
@@ -494,7 +493,7 @@ export function HexaMergePlayScreen({
             })() : null}
             {activeTransition ? (
               <MergeBoardMotionOverlay
-                board={view.board}
+                board={highlightedBoard}
                 transition={activeTransition}
                 width={boardSize?.width ?? 320}
                 height={boardSize?.height ?? 320}
@@ -509,6 +508,7 @@ export function HexaMergePlayScreen({
         <HexDirectionPad
           accentColor={resolvedAccent}
           theme={theme}
+          isDark={isDark}
           canUndo={view.canUndo}
           disabled={isInteractionDisabled}
           showDirections={showDirectionPad}

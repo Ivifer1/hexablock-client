@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import type { PauseConfirmationKind } from '../../application/dtos';
 import {
   BORDER_WIDTH,
   ICON_SIZE,
@@ -9,10 +10,11 @@ import {
   type Theme,
 } from '../theme';
 import { AppButton, EmblemMedal } from '../ui';
+import { LevelsGridIcon } from '../ui-icons/OutcomeIcons';
 import { HomeMenuIcon, RestartIcon } from '../ui-icons/PauseIcons';
 
 export interface PauseConfirmDialogProps {
-  readonly kind?: 'RESTART' | 'EXIT';
+  readonly kind?: PauseConfirmationKind;
   readonly title: string;
   readonly message: string;
   readonly cancelLabel: string;
@@ -26,6 +28,14 @@ export interface PauseConfirmDialogProps {
 const DIALOG_MAX_WIDTH = 326;
 const EMBLEM_SIZE = 58;
 
+const CONFIRM_ICON_BY_KIND: Readonly<
+  Record<PauseConfirmationKind, (color: string) => ReactNode>
+> = {
+  RESTART: (color) => <RestartIcon color={color} size={ICON_SIZE.lg} />,
+  EXIT: (color) => <HomeMenuIcon color={color} size={ICON_SIZE.lg} />,
+  EXIT_TO_LEVELS: (color) => <LevelsGridIcon color={color} size={ICON_SIZE.lg} />,
+};
+
 export function PauseConfirmDialog({
   kind = 'EXIT',
   title,
@@ -38,12 +48,7 @@ export function PauseConfirmDialog({
   onConfirm,
 }: PauseConfirmDialogProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const icon =
-    kind === 'RESTART' ? (
-      <RestartIcon color={theme.primaryFg} size={ICON_SIZE.lg} />
-    ) : (
-      <HomeMenuIcon color={theme.primaryFg} size={ICON_SIZE.lg} />
-    );
+  const icon = CONFIRM_ICON_BY_KIND[kind](theme.primaryFg);
 
   return (
     <View testID="pause-confirm-dialog" style={styles.card}>
@@ -70,7 +75,7 @@ export function PauseConfirmDialog({
             theme={theme}
             isDark={isDark}
             variant="secondary"
-            size="l"
+            size="m"
             fullWidth
           />
         </View>
@@ -82,7 +87,7 @@ export function PauseConfirmDialog({
             theme={theme}
             isDark={isDark}
             variant="primary"
-            size="l"
+            size="m"
             fullWidth
           />
         </View>

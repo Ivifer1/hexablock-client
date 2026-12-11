@@ -39,7 +39,7 @@ function applyDelta(
  * Wraps any variant's base IScoringPolicy and applies an ordered chain of
  * IScoringModifier instances using the `baseChips * multiplier` scoring model.
  */
-export class CompositeScoringPolicy<TState extends BaseGameState<any>>
+export class CompositeScoringPolicy<TState extends BaseGameState<unknown>>
   implements IScoringPolicy<TState>
 {
   public constructor(

@@ -60,6 +60,8 @@ export interface GameScreenLayoutProps {
   readonly isDark: boolean;
   readonly accentColor: string;
   readonly primaryMetrics: readonly GamePrimaryMetric[];
+  readonly metricsHeader?: ReactNode;
+  readonly metricsFooter?: ReactNode;
   readonly scoreShimmerTriggerKey?: number;
   readonly feedbackText?: string | null;
   readonly feedbackTriggerKey?: string;
@@ -90,6 +92,8 @@ export function GameScreenLayout({
   isDark,
   accentColor,
   primaryMetrics,
+  metricsHeader,
+  metricsFooter,
   scoreShimmerTriggerKey = 0,
   feedbackText = null,
   feedbackTriggerKey = 'feedback',
@@ -178,6 +182,9 @@ export function GameScreenLayout({
     >
       <View style={styles.body}>
         <View style={styles.scoreSection}>
+          {metricsHeader ? (
+            <View style={styles.metricsHeader}>{metricsHeader}</View>
+          ) : null}
           {scoreShimmerTriggerKey > 0 && !reduceMotion ? (
             <View pointerEvents="none" style={styles.shimmerClip}>
               <Animated.View
@@ -226,6 +233,9 @@ export function GameScreenLayout({
               </View>
             ))}
           </View>
+          {metricsFooter ? (
+            <View style={styles.metricsFooter}>{metricsFooter}</View>
+          ) : null}
         </View>
 
         <View style={styles.feedbackSlot}>
@@ -309,10 +319,20 @@ function createStyles(theme: Theme, accentColor: string) {
       width: '100%',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingTop: SPACING.s4,
+      paddingTop: SPACING.s3,
       paddingBottom: SPACING.s1,
       position: 'relative',
       overflow: 'hidden',
+    },
+    metricsHeader: {
+      width: '100%',
+      alignItems: 'center',
+      marginBottom: SPACING.s2,
+    },
+    metricsFooter: {
+      width: '100%',
+      alignItems: 'center',
+      marginTop: SPACING.s2,
     },
     shimmerClip: {
       position: 'absolute',

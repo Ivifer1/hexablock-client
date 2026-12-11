@@ -4,7 +4,9 @@ import {
   CompositeGameEventSoundPolicy,
   GameAudioEventListener,
   GameEventSoundMapPolicy,
+  MapScreenMusicPolicy,
   MusicChannel,
+  RelicEventSoundPolicy,
   SilentAudioOutputDriver,
   SoundEffectChannel,
 } from '../../src/adapters/audio';
@@ -145,6 +147,53 @@ describe('SOLID Audio Subsystem', () => {
       expect(driver.stopCount).toBe(1);
       expect(channel.getActiveTrackId()).toBeNull();
     });
+
+    it('should_not_restart_track_when_same_track_is_already_playing_and_should_switch_on_new_track', () => {
+      // Arrange
+      const driver = new RecordingAudioOutputDriver();
+      const catalog = new AudioCatalog({
+        music: {
+          [STANDARD_MUSIC_TRACKS.MENU]: 'music/menu.m4a',
+          'music.relic': 'music/relic.m4a',
+        },
+      });
+      const channel = new MusicChannel({ driver, catalog, initialEnabled: true });
+
+      // Act
+      channel.playMusic(STANDARD_MUSIC_TRACKS.MENU);
+      channel.playMusic(STANDARD_MUSIC_TRACKS.MENU);
+      channel.playMusic('music.relic');
+
+      // Assert
+      expect(driver.playedTracks).toEqual(['music/menu.m4a', 'music/relic.m4a']);
+      expect(channel.getActiveTrackId()).toBe('music.relic');
+    });
+  });
+
+  describe('MapScreenMusicPolicy (Strategy / OCP)', () => {
+    it('should_resolve_configured_routes_fallback_and_registered_extensions', () => {
+      // Arrange
+      const policy = new MapScreenMusicPolicy({
+        routes: {
+          HOME: STANDARD_MUSIC_TRACKS.MENU,
+          GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          ROGUELIKE: 'music.relic',
+          SILENT_CUTSCENE: null,
+        },
+        fallbackTrackId: STANDARD_MUSIC_TRACKS.MENU,
+      });
+
+      // Act
+      policy.registerRoute('HEX_FILL', 'music.hex-fill');
+
+      // Assert
+      expect(policy.resolveTrack('HOME')).toBe(STANDARD_MUSIC_TRACKS.MENU);
+      expect(policy.resolveTrack('GAME')).toBe(STANDARD_MUSIC_TRACKS.GAMEPLAY);
+      expect(policy.resolveTrack('ROGUELIKE')).toBe('music.relic');
+      expect(policy.resolveTrack('SILENT_CUTSCENE')).toBeNull();
+      expect(policy.resolveTrack('UNKNOWN_SCREEN')).toBe(STANDARD_MUSIC_TRACKS.MENU);
+      expect(policy.resolveTrack('HEX_FILL')).toBe('music.hex-fill');
+    });
   });
 
   describe('AudioManager Facade', () => {
@@ -255,6 +304,25 @@ describe('SOLID Audio Subsystem', () => {
       // Assert
       expect(driver.playedEffects).toEqual(['sfx/cascade.wav']);
     });
+
+    it('should_map_hexa_relic_events_to_clear_combo_and_victory_cues', () => {
+      // Arrange
+      const policy = new RelicEventSoundPolicy();
+
+      // Act & Assert
+      expect(
+        policy.resolveSounds({ type: 'HEXA_RELIC_HAND_PLAYED', payload: { patternKey: 'SINGLE' } }),
+      ).toEqual([STANDARD_SOUND_EFFECTS.CLEAR]);
+      expect(
+        policy.resolveSounds({ type: 'HEXA_RELIC_HAND_PLAYED', payload: { patternKey: 'TRIANGLE' } }),
+      ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+      expect(policy.resolveSounds({ type: 'HEXA_RELIC_ROUND_CLEARED' })).toEqual([
+        STANDARD_SOUND_EFFECTS.VICTORY,
+      ]);
+      expect(policy.resolveSounds({ type: 'HEXA_RELIC_POWERUP_USED' })).toEqual([
+        STANDARD_SOUND_EFFECTS.UI_CONFIRM,
+      ]);
+    });
   });
 
   describe('AudioFeedbackUseCaseDecorator (AOP)', () => {
@@ -325,6 +393,30 @@ describe('SOLID Audio Subsystem', () => {
 
       // Assert
       expect(driver.playedEffects).toEqual(['sfx/confirm.wav', 'sfx/place.wav', 'sfx/clear.wav']);
+    });
+
+    it('should_route_menu_gameplay_and_relic_to_distinct_registered_music_tracks', () => {
+      // Arrange
+      const driver = new RecordingAudioOutputDriver();
+      const root = new CompositionRoot(undefined, undefined, undefined, {
+        audioOutputDriver: driver,
+      });
+
+      // Act
+      const menuTrack = root.screenMusicPolicy.resolveTrack('HOME');
+      const gameplayTrack = root.screenMusicPolicy.resolveTrack('GAME');
+      const relicTrack = root.screenMusicPolicy.resolveTrack('ROGUELIKE');
+      if (menuTrack) root.musicPlayer.playMusic(menuTrack);
+      if (gameplayTrack) root.musicPlayer.playMusic(gameplayTrack);
+      if (relicTrack) root.musicPlayer.playMusic(relicTrack);
+
+      // Assert
+      expect(menuTrack).toBe(STANDARD_MUSIC_TRACKS.MENU);
+      expect(gameplayTrack).toBe(STANDARD_MUSIC_TRACKS.GAMEPLAY);
+      expect(relicTrack).toBe('music.relic');
+      expect(relicTrack).not.toBe(gameplayTrack);
+      expect(driver.playedTracks).toHaveLength(3);
+      expect(new Set(driver.playedTracks).size).toBe(3);
     });
   });
 });

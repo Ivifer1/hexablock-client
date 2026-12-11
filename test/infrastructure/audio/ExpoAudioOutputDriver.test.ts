@@ -42,6 +42,7 @@ describe('ExpoAudioOutputDriver', () => {
 
     // Then
     expect(createdCount).toBe(1);
+    expect(fake.player.volume).toBeCloseTo(1.0);
     expect(fake.calls).toEqual(['play', 'seek:0', 'play']);
   });
 
@@ -60,6 +61,7 @@ describe('ExpoAudioOutputDriver', () => {
 
     // Then
     expect(fake.player.loop).toBe(true);
+    expect(fake.player.volume).toBeCloseTo(0.22);
     expect(fake.calls).toEqual(['play', 'pause', 'play', 'pause', 'remove']);
   });
 
@@ -77,5 +79,31 @@ describe('ExpoAudioOutputDriver', () => {
       driver.resumeTrack();
       driver.stopTrack();
     }).not.toThrow();
+  });
+
+  it('preloads SFX players once and configures audio mode on construction', () => {
+    // Given
+    let createdCount = 0;
+    let configured = false;
+    const fake = createFakePlayer();
+    const driver = new ExpoAudioOutputDriver({
+      playerFactory: () => {
+        createdCount += 1;
+        return fake.player;
+      },
+      configureAudioMode: () => {
+        configured = true;
+      },
+    });
+
+    // When
+    driver.preloadEffects([101, 101]);
+    driver.playEffect(101);
+
+    // Then
+    expect(configured).toBe(true);
+    expect(createdCount).toBe(1);
+    expect(fake.player.volume).toBeCloseTo(1.0);
+    expect(fake.calls).toEqual(['play']);
   });
 });

@@ -2,8 +2,7 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -11,20 +10,99 @@ concurrency:
 
 jobs:
   checks:
-    name: SOLID, Architecture & Tests
+    name: checks # SOLID, Architecture & Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect code changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node - <<'EOF' >> "$GITHUB_OUTPUT"
+          const { execFileSync } = require('node:child_process');
+
+          const eventName = process.env.EVENT_NAME;
+          if (eventName !== 'pull_request') {
+            console.error(`Event "${eventName}": running full checks.`);
+            console.log('should_run=true');
+            process.exit(0);
+          }
+
+          const baseSha = process.env.BASE_SHA;
+          const headSha = process.env.HEAD_SHA;
+          const mergeBase = execFileSync('git', ['merge-base', baseSha, headSha], { encoding: 'utf8' }).trim();
+          const files = execFileSync('git', ['diff', '--name-only', mergeBase, headSha], { encoding: 'utf8' })
+            .split('\n')
+            .map((f) => f.trim())
+            .filter(Boolean);
+
+          function isVersionOnlyJsonChange(filePath, stripFields) {
+            try {
+              const before = JSON.parse(execFileSync('git', ['show', `${mergeBase}:${filePath}`], { encoding: 'utf8' }));
+              const after = JSON.parse(execFileSync('git', ['show', `${headSha}:${filePath}`], { encoding: 'utf8' }));
+              stripFields(before);
+              stripFields(after);
+              return JSON.stringify(before) === JSON.stringify(after);
+            } catch {
+              return false;
+            }
+          }
+
+          function requiresChecks(file) {
+            if (file.endsWith('.md')) return false;
+            if (file.startsWith('docs/')) return false;
+            if (file.startsWith('assets/')) return false;
+            if (file === 'app.json') return false;
+            if (file.startsWith('.github/') && file !== '.github/workflows/ci.yml') return false;
+            if (file === 'package.json') {
+              return !isVersionOnlyJsonChange('package.json', (obj) => {
+                delete obj.version;
+              });
+            }
+            if (file === 'package-lock.json') {
+              return !isVersionOnlyJsonChange('package-lock.json', (obj) => {
+                delete obj.version;
+                if (obj.packages && obj.packages['']) {
+                  delete obj.packages[''].version;
+                }
+              });
+            }
+            return true;
+          }
+
+          const triggering = files.filter(requiresChecks);
+          if (triggering.length === 0) {
+            console.error(`Only non-code/version files changed (${files.join(', ') || 'none'}); skipping full checks.`);
+            console.log('should_run=false');
+          } else {
+            console.error(`Code/config changes detected (${triggering.join(', ')}); running full checks.`);
+            console.log('should_run=true');
+          }
+          EOF
+      - name: Skip (no code or dependency changes)
+        if: steps.changes.outputs.should_run == 'false'
+        run: echo "No code, test, lint/TS config, or dependency changes detected — skipping SOLID & test checks."
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.should_run == 'true'
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - if: steps.changes.outputs.should_run == 'true'
+        run: npm ci
       - name: SOLID & Architecture — Lint
+        if: steps.changes.outputs.should_run == 'true'
         run: npm run lint
       - name: Typecheck
+        if: steps.changes.outputs.should_run == 'true'
         run: npm run typecheck
       - name: SOLID & Architecture — Tests
+        if: steps.changes.outputs.should_run == 'true'
         run: npm run test:arch
       - name: Unit & Integration Tests
+        if: steps.changes.outputs.should_run == 'true'
         run: npm test -- --testPathIgnorePatterns=test/architecture

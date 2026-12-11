@@ -1,63 +1,122 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RoguelikeRelicDTO } from '../../application/dtos';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import {
+  AnimatedFade,
+  MOTION_SPRINGS,
+  MOTION_TIMINGS,
+  useReducedMotion,
+} from '../motion';
+import {
+  blendHex,
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  TYPOGRAPHY,
+  type Theme,
+} from '../theme';
 import { AppButton } from '../ui';
 import { RelicEmblem } from './RelicSvgIcons';
+
+type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 interface RelicDetailModalProps {
   readonly relic: RoguelikeRelicDTO;
   readonly theme: Theme;
   readonly isDark: boolean;
+  readonly t: TranslateFn;
   readonly onClose: () => void;
 }
 
-const RARITY_LABELS: Readonly<Record<RoguelikeRelicDTO['rarity'], string>> = {
-  common: 'COMUN',
-  rare: 'RARA',
-  epic: 'EPICA',
-  legendary: 'LEGENDARIA',
+const RARITY_KEYS: Readonly<Record<RoguelikeRelicDTO['rarity'], string>> = {
+  common: 'relic.rarity_common',
+  rare: 'relic.rarity_rare',
+  epic: 'relic.rarity_epic',
+  legendary: 'relic.rarity_legendary',
 };
 
-const RARITY_COLORS: Readonly<Record<RoguelikeRelicDTO['rarity'], string>> = {
-  common: '#64748B',
-  rare: '#0891B2',
-  epic: '#7C3AED',
-  legendary: '#D97706',
-};
+function resolveRarityColor(rarity: RoguelikeRelicDTO['rarity'], theme: Theme): string {
+  switch (rarity) {
+    case 'rare':
+      return theme.modeAccents.cyan ?? theme.primary;
+    case 'epic':
+      return theme.modeAccents.violet ?? theme.primary;
+    case 'legendary':
+      return theme.modeAccents.amber ?? theme.warning;
+    default:
+      return theme.textSecondary;
+  }
+}
 
 export function RelicDetailModal({
   relic,
   theme,
   isDark,
+  t,
   onClose,
 }: RelicDetailModalProps) {
-  const rarityColor = RARITY_COLORS[relic.rarity];
+  const rarityColor = resolveRarityColor(relic.rarity, theme);
+  const reduceMotion = useReducedMotion();
+  const [isClosing, setIsClosing] = useState(false);
+
+  const handleClose = () => {
+    if (isClosing) return;
+    setIsClosing(true);
+  };
 
   return (
-    <Pressable
+    <AnimatedFade
+      triggerKey={`relic-detail-backdrop-${relic.id}`}
+      visible={!isClosing}
+      onExited={onClose}
+      animateOnMount
+      fromOpacity={0}
+      durationMs={MOTION_TIMINGS.modalBackdrop.durationMs}
+      exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
+      reduceMotion={reduceMotion}
       style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
-      onPress={onClose}
     >
-      <Pressable
-        style={[
-          styles.card,
-          { backgroundColor: theme.surface, borderColor: rarityColor },
-        ]}
-        onPress={(e) => e.stopPropagation()}
-      >
+      <Pressable style={styles.backdropHit} onPress={handleClose}>
+        <AnimatedFade
+          triggerKey={`relic-detail-card-${relic.id}`}
+          visible={!isClosing}
+          animateOnMount
+          fromOpacity={0}
+          fromScale={0.9}
+          fromTranslateY={14}
+          exitScale={0.95}
+          exitTranslateY={6}
+          spring={MOTION_SPRINGS.modal}
+          durationMs={MOTION_TIMINGS.modalFade.durationMs}
+          exitDurationMs={MOTION_TIMINGS.modalExit.durationMs}
+          reduceMotion={reduceMotion}
+          style={styles.cardAnimWrap}
+        >
+          <Pressable
+            style={[
+              styles.card,
+              { backgroundColor: theme.surface, borderColor: rarityColor },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
         <View
           style={[
             styles.rarityBadge,
-            { backgroundColor: `${rarityColor}1E`, borderColor: rarityColor },
+            {
+              backgroundColor: blendHex(theme.surface, rarityColor, TINT_RATIO.subtle),
+              borderColor: rarityColor,
+            },
           ]}
         >
           <Text style={[styles.rarityText, { color: rarityColor }]}>
-            {RARITY_LABELS[relic.rarity]}
+            {t(RARITY_KEYS[relic.rarity])}
           </Text>
         </View>
 
         <View style={styles.emblemWrap}>
-          <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={76} />
+          <RelicEmblem iconKey={relic.iconKey} color={relic.accentColor} size={72} />
         </View>
 
         <Text style={[TYPOGRAPHY.title1, { color: theme.textPrimary, textAlign: 'center' }]}>
@@ -71,7 +130,7 @@ export function RelicDetailModal({
           ]}
         >
           <Text style={[styles.effectTitle, { color: theme.textSecondary }]}>
-            EFECTO PASIVO
+            {t('relic.detail_passive')}
           </Text>
           <Text style={[TYPOGRAPHY.bodyLg, { color: theme.textPrimary, textAlign: 'center' }]}>
             {relic.description}
@@ -79,23 +138,25 @@ export function RelicDetailModal({
         </View>
 
         <Text style={[styles.sellLine, { color: theme.textSecondary }]}>
-          Valor de venta:{' '}
-          <Text style={{ color: theme.warning, fontWeight: '800' }}>
-            +{relic.sellPrice} Hexcoin
+          {t('relic.detail_sell_value')}{' '}
+          <Text style={[styles.sellValue, { color: theme.warning }]}>
+            +{relic.sellPrice} {t('relic.coins_short')}
           </Text>
         </Text>
 
         <AppButton
-          label="Cerrar"
+          label={t('relic.close')}
           size="m"
           variant="secondary"
           fullWidth
           theme={theme}
           isDark={isDark}
-          onPress={onClose}
+          onPress={handleClose}
         />
+          </Pressable>
+        </AnimatedFade>
       </Pressable>
-    </Pressable>
+    </AnimatedFade>
   );
 }
 
@@ -103,14 +164,20 @@ const styles = StyleSheet.create({
   backdrop: {
     position: 'absolute',
     inset: 0,
+    zIndex: 60,
+  },
+  backdropHit: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.s6,
-    zIndex: 60,
+  },
+  cardAnimWrap: {
+    width: '100%',
+    maxWidth: 310,
   },
   card: {
     width: '100%',
-    maxWidth: 310,
     borderRadius: RADIUS.xl,
     borderWidth: BORDER_WIDTH.thick,
     padding: SPACING.s5,
@@ -118,21 +185,41 @@ const styles = StyleSheet.create({
     gap: SPACING.s3,
   },
   rarityBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingHorizontal: SPACING.s3,
+    paddingVertical: SPACING.s1,
     borderRadius: RADIUS.full,
     borderWidth: BORDER_WIDTH.thin,
   },
-  rarityText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.9 },
-  emblemWrap: { marginVertical: 2 },
+  rarityText: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.wide,
+  },
+  emblemWrap: {
+    marginVertical: 2,
+  },
   effectBox: {
     width: '100%',
     borderRadius: RADIUS.lg,
     borderWidth: BORDER_WIDTH.thin,
     padding: SPACING.s3,
     alignItems: 'center',
-    gap: 4,
+    gap: SPACING.s1,
   },
-  effectTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
-  sellLine: { fontSize: 12, fontWeight: '600' },
+  effectTitle: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+  },
+  sellLine: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '600',
+  },
+  sellValue: {
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
 });

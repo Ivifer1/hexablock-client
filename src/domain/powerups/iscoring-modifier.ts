@@ -22,7 +22,7 @@ export interface ScoringModifierTrace {
  * Variant-agnostic passive modifier (e.g. Roguelike Relics, score boosters)
  * that inspects a turn transition and augments base points or multiplier.
  */
-export interface IScoringModifier<TState extends BaseGameState<any>> {
+export interface IScoringModifier<TState extends BaseGameState<unknown>> {
   readonly id: string;
   evaluate(
     context: TurnScoreContext<TState>,

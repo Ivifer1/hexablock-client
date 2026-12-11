@@ -7,16 +7,22 @@ import {
   FitEventSoundPolicy,
   GameAudioEventListener,
   GameEventSoundMapPolicy,
+  MapScreenMusicPolicy,
   MergeEventSoundPolicy,
   MusicChannel,
+  RelicEventSoundPolicy,
   SilentAudioOutputDriver,
   SortEventSoundPolicy,
   SoundEffectChannel,
   TieredLineClearSoundPolicy,
+  type IScreenMusicPolicy,
 } from '../adapters/audio';
 import {
+  DEFAULT_NATIVE_MUSIC_CATALOG,
   DEFAULT_NATIVE_SFX_CATALOG,
+  DEFAULT_SYNTH_MUSIC_CATALOG,
   DEFAULT_SYNTH_SFX_CATALOG,
+  EXTENDED_MUSIC_TRACKS,
   ExpoAudioOutputDriver,
   UI_SOUND_EFFECTS,
   WebAudioSynthDriver,
@@ -26,6 +32,7 @@ import {
 import { GameModeRegistry } from '../adapters/GameModeRegistry';
 import {
   HttpAuthGateway,
+  HttpBackendStatusAdapter,
   HttpClient,
   HttpFriendsGateway,
   HttpLeaderboardGateway,
@@ -63,6 +70,7 @@ import {
   PersistentAudioSettingsPreference,
   PersistentHomeSelectionPreference,
   PersistentLocalePreference,
+  PersistentMatchHistoryStore,
   PersistentThemePreference,
 } from '../adapters/persistence';
 import {
@@ -148,6 +156,7 @@ import {
 } from '../application/aspects';
 import type { GameModeDescriptor } from '../application/modes';
 import {
+  STANDARD_MUSIC_TRACKS,
   STANDARD_SOUND_EFFECTS,
   type IAssetResolver,
   type IAudioAssetCatalog,
@@ -160,6 +169,7 @@ import {
   type IAuthMockModeController,
   type IAuthNavigationPort,
   type IAuthValidationPolicy,
+  type IBackendStatusPort,
   type IClockPort,
   type IDefeatController,
   type IDefeatNavigationPort,
@@ -296,6 +306,7 @@ export interface CompositionRootOptions {
   readonly audioSettingsPreference?: IAudioSettingsPreference;
   readonly audioOutputDriver?: IAudioOutputDriver;
   readonly audioCatalog?: IAudioAssetCatalog;
+  readonly screenMusicPolicy?: IScreenMusicPolicy;
   readonly gameEventSoundPolicies?: readonly IGameEventSoundPolicy[];
   readonly audioEngine?: IAudioEnginePort;
   readonly localeCatalog?: ILocaleCatalog;
@@ -306,6 +317,7 @@ export interface CompositionRootOptions {
   readonly isAccountSectionEnabled?: boolean;
   readonly apiBaseUrl?: string;
   readonly fetchFn?: HttpFetch;
+  readonly backendStatusPort?: IBackendStatusPort;
   readonly tokenStorage?: ITokenStoragePort;
   readonly keyValueStorage?: IKeyValueStoragePort;
   readonly logger?: ILoggerPort;
@@ -363,12 +375,14 @@ export class CompositionRoot {
   public readonly progressProvider: IHomeProgressProvider;
   public readonly sessionReader: IHomeSessionReader;
   public readonly sessionActions: ISessionActionsPort;
+  public readonly backendStatusPort: IBackendStatusPort;
   public readonly themePreference: IThemePreference;
   public readonly themeController: IThemeController;
   public readonly audioSettingsPreference: IAudioSettingsPreference;
   public readonly audioCatalog: IAudioAssetCatalog;
   public readonly soundEffectPlayer: ISoundEffectPlayer;
   public readonly musicPlayer: IMusicPlayer;
+  public readonly screenMusicPolicy: IScreenMusicPolicy;
   public readonly gameAudioListener: IGameAudioEventListener;
   public readonly audioEngine: IAudioEnginePort;
   public readonly localeCatalog: ILocaleCatalog;
@@ -428,7 +442,7 @@ export class CompositionRoot {
   private readonly levelSelectionState: LevelSelectionStateHolder;
   private readonly sessionBestScores = new Map<GameId, number>();
   private readonly sessionCompletedLevels = new Map<GameId, number>();
-  private readonly matchHistoryByGameId = new Map<GameId, MatchCompletedSummary[]>();
+  private readonly matchHistoryStore: PersistentMatchHistoryStore;
   private readonly progressRepository: IProgressRepository;
   private readonly keyValueStorage: IKeyValueStoragePort;
   private readonly persistentAudioPreference?: PersistentAudioSettingsPreference;
@@ -502,6 +516,7 @@ export class CompositionRoot {
     this.keyValueStorage =
       options.keyValueStorage ??
       (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
+    this.matchHistoryStore = new PersistentMatchHistoryStore(this.keyValueStorage);
     this.persistentHomeSelectionPreference = new PersistentHomeSelectionPreference(
       this.keyValueStorage,
     );
@@ -509,10 +524,10 @@ export class CompositionRoot {
     this.progressProvider =
       options.progressProvider ??
       new DefaultHomeProgressProvider({
-        bestScore: (descriptor) => ({
-          kind: 'BEST_SCORE',
-          bestScore: this.sessionBestScores.get(descriptor.id) ?? 0,
-        }),
+        best: (descriptor) => {
+          const best = this.sessionBestScores.get(descriptor.id) ?? 0;
+          return best > 0 ? { kind: 'BEST', value: best } : { kind: 'NONE' };
+        },
         levels: (descriptor) => ({
           kind: 'LEVELS',
           completed: this.sessionCompletedLevels.get(descriptor.id) ?? 0,
@@ -537,6 +552,13 @@ export class CompositionRoot {
             fetchFn: options.fetchFn,
           })
         : undefined;
+    const allowLiveStatusCheck = !isTestRuntime() || options.fetchFn !== undefined;
+    this.backendStatusPort =
+      options.backendStatusPort ??
+      new HttpBackendStatusAdapter({
+        baseUrl: allowLiveStatusCheck ? resolvedApiBaseUrl : '',
+        httpClient: allowLiveStatusCheck ? httpClient : undefined,
+      });
     this.sessionReader = options.sessionReader ?? defaultSessionReader;
     const mutableSession = isMutableSessionReader(this.sessionReader)
       ? this.sessionReader
@@ -563,25 +585,50 @@ export class CompositionRoot {
       new InMemoryAudioSettingsPreference();
     const useWebAudio = hasWebAudioSupport();
     const useNativeAudio = !useWebAudio && !isTestRuntime();
+    const nativeDriver = useNativeAudio ? new ExpoAudioOutputDriver() : null;
+    if (nativeDriver) {
+      nativeDriver.preloadEffects(Object.values(DEFAULT_NATIVE_SFX_CATALOG));
+    }
     const audioDriver =
       options.audioOutputDriver ??
       (useWebAudio
         ? new WebAudioSynthDriver()
-        : useNativeAudio
-          ? new ExpoAudioOutputDriver()
-          : new SilentAudioOutputDriver());
+        : nativeDriver ?? new SilentAudioOutputDriver());
     this.audioCatalog =
       options.audioCatalog ??
       new AudioCatalog({
         sfx: useNativeAudio ? DEFAULT_NATIVE_SFX_CATALOG : DEFAULT_SYNTH_SFX_CATALOG,
+        music: useNativeAudio ? DEFAULT_NATIVE_MUSIC_CATALOG : DEFAULT_SYNTH_MUSIC_CATALOG,
       });
+    this.screenMusicPolicy =
+      options.screenMusicPolicy ??
+      new MapScreenMusicPolicy({
+        routes: {
+          HOME: STANDARD_MUSIC_TRACKS.MENU,
+          SETTINGS: STANDARD_MUSIC_TRACKS.MENU,
+          AUTH: STANDARD_MUSIC_TRACKS.MENU,
+          LEVELS: STANDARD_MUSIC_TRACKS.MENU,
+          POINTS: STANDARD_MUSIC_TRACKS.MENU,
+          VICTORY: STANDARD_MUSIC_TRACKS.MENU,
+          DEFEAT: STANDARD_MUSIC_TRACKS.MENU,
+          GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          MERGE_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          SORT_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          TEMP_MATCH: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          ROGUELIKE: EXTENDED_MUSIC_TRACKS.RELIC,
+        },
+        fallbackTrackId: STANDARD_MUSIC_TRACKS.MENU,
+      });
+    const initialAudioSettings = this.audioSettingsPreference.load();
     const sfxChannel = new SoundEffectChannel({
       driver: audioDriver,
       catalog: this.audioCatalog,
+      initialEnabled: initialAudioSettings.sfxEnabled,
     });
     const musicChannel = new MusicChannel({
       driver: audioDriver,
       catalog: this.audioCatalog,
+      initialEnabled: initialAudioSettings.musicEnabled,
     });
     const audioManager = new AudioManager({ sfxChannel, musicChannel });
     this.soundEffectPlayer = audioManager;
@@ -612,6 +659,13 @@ export class CompositionRoot {
       megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
       clearSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
     });
+    const relicSoundPolicy = new RelicEventSoundPolicy({
+      singleHandSoundId: STANDARD_SOUND_EFFECTS.CLEAR,
+      comboHandSoundId: STANDARD_SOUND_EFFECTS.COMBO,
+      roundClearedSoundId: STANDARD_SOUND_EFFECTS.VICTORY,
+      powerUpSoundId: STANDARD_SOUND_EFFECTS.UI_CONFIRM,
+      relicActionSoundId: STANDARD_SOUND_EFFECTS.UI_CONFIRM,
+    });
     const fitSoundPolicy = new FitEventSoundPolicy({
       placeSoundId: STANDARD_SOUND_EFFECTS.PIECE_PLACE,
       rotateSoundId: STANDARD_SOUND_EFFECTS.PIECE_ROTATE,
@@ -626,6 +680,7 @@ export class CompositionRoot {
       defaultLinesSoundPolicy,
       mergeSoundPolicy,
       sortSoundPolicy,
+      relicSoundPolicy,
       fitSoundPolicy,
       ...(options.gameEventSoundPolicies ?? []),
     ]);
@@ -653,6 +708,7 @@ export class CompositionRoot {
       this.modeRegistry,
       this.progressProvider,
       this.sessionReader,
+      { backendStatusReader: this.backendStatusPort },
     );
     this.homeController = new HomeController(
       this.modeRegistry,
@@ -890,8 +946,7 @@ export class CompositionRoot {
         submitScoreIfSignedIn(gameId, bestScore);
       },
       onMatchCompleted: (summary) => {
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        this.matchHistoryStore.record(summary);
         submitScoreIfSignedIn(summary.gameId, summary.score);
       },
     });
@@ -901,6 +956,8 @@ export class CompositionRoot {
       output: this.roguelikeOutput,
       catalog: this.modeRegistry,
       progressRepository,
+      audioListener: this.gameAudioListener,
+      sfxPlayer: this.soundEffectPlayer,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -930,8 +987,7 @@ export class CompositionRoot {
         submitScoreIfSignedIn(gameId, bestScore);
       },
       onMatchCompleted: (summary) => {
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(summary.gameId, [summary, ...list].slice(0, 20));
+        this.matchHistoryStore.record(summary);
         submitScoreIfSignedIn(summary.gameId, summary.score);
       },
     });
@@ -967,21 +1023,14 @@ export class CompositionRoot {
         }
         const remoteId = levelIdRegistry.resolveRemoteId(summary.gameId, summary.levelNumber);
         submitScoreIfSignedIn(summary.gameId, summary.score, remoteId);
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(
-          summary.gameId,
-          [
-            {
-              gameId: summary.gameId,
-              score: summary.score,
-              moves: summary.moves,
-              linesCleared: summary.goalsCompleted,
-              maxStreak: 0,
-              finishedAtIso: summary.finishedAtIso,
-            },
-            ...list,
-          ].slice(0, 20),
-        );
+        this.matchHistoryStore.record({
+          gameId: summary.gameId,
+          score: summary.score,
+          moves: summary.moves,
+          linesCleared: summary.goalsCompleted,
+          maxStreak: 0,
+          finishedAtIso: summary.finishedAtIso,
+        });
       },
     });
     this.sortSessionController = sortController;
@@ -1018,21 +1067,14 @@ export class CompositionRoot {
         }
         const remoteId = levelIdRegistry.resolveRemoteId(summary.gameId, summary.levelNumber);
         submitScoreIfSignedIn(summary.gameId, summary.score, remoteId);
-        const list = this.matchHistoryByGameId.get(summary.gameId) ?? [];
-        this.matchHistoryByGameId.set(
-          summary.gameId,
-          [
-            {
-              gameId: summary.gameId,
-              score: summary.score,
-              moves: summary.moves,
-              linesCleared: summary.stars,
-              maxStreak: 0,
-              finishedAtIso: summary.finishedAtIso,
-            },
-            ...list,
-          ].slice(0, 20),
-        );
+        this.matchHistoryStore.record({
+          gameId: summary.gameId,
+          score: summary.score,
+          moves: summary.moves,
+          linesCleared: summary.stars,
+          maxStreak: 0,
+          finishedAtIso: summary.finishedAtIso,
+        });
       },
     });
     this.fitSessionController = fitController;
@@ -1061,6 +1103,7 @@ export class CompositionRoot {
       this.persistentLocalePreference?.hydrate(),
       this.persistentThemePreference?.hydrate(),
       this.persistentHomeSelectionPreference?.hydrate(),
+      this.matchHistoryStore.hydrate(),
     ]);
 
     if (audio) {
@@ -1074,6 +1117,7 @@ export class CompositionRoot {
       this.themeController.setMode(themeMode);
     }
 
+    await this.matchHistoryStore.hydrate();
     const modes = this.modeRegistry.findAll();
     await Promise.all(
       modes.map(async (mode) => {
@@ -1126,28 +1170,60 @@ export class CompositionRoot {
     if (state === 'NORMAL') {
       void this.hydrateHomeProgress(isPointsAvailable);
     }
+    void this.refreshBackendStatus(state, isPointsAvailable);
+  }
+
+  private async refreshBackendStatus(
+    state: ScreenLoadState,
+    isPointsAvailable: boolean,
+  ): Promise<void> {
+    const previous = this.backendStatusPort.getStatus();
+    const checkPromise = this.backendStatusPort.checkHealth();
+    const whileChecking = this.backendStatusPort.getStatus();
+    if (whileChecking !== previous) {
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state,
+        isPointsAvailable,
+      });
+    }
+    const next = await checkPromise;
+    if (next !== whileChecking) {
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state,
+        isPointsAvailable,
+      });
+    }
+    if (next === 'ONLINE' && state === 'NORMAL') {
+      void this.hydrateHomeProgress(isPointsAvailable);
+    }
   }
 
   private async hydrateHomeProgress(isPointsAvailable: boolean): Promise<void> {
     if (!this.progressRepository || !this.sessionReader.getSnapshot().isAuthenticated) {
       return;
     }
-    const levelModes = this.modeRegistry
-      .findAll()
-      .filter((mode) => mode.entryKind === 'LEVELS');
+    await this.matchHistoryStore.hydrate();
+    const modes = this.modeRegistry.findAll();
     let changed = false;
     await Promise.all(
-      levelModes.map(async (mode) => {
+      modes.map(async (mode) => {
         try {
           const remote = await this.progressRepository?.findByVariant(mode.id);
           if (!remote) return;
-          const prev = this.sessionCompletedLevels.get(mode.id) ?? 0;
-          if (remote.completedCount !== prev) {
+          const prevBest = this.sessionBestScores.get(mode.id) ?? 0;
+          if (remote.bestScore > prevBest) {
+            this.sessionBestScores.set(mode.id, remote.bestScore);
+            changed = true;
+          }
+          const prevCompleted = this.sessionCompletedLevels.get(mode.id) ?? 0;
+          if (remote.completedCount !== prevCompleted) {
             this.sessionCompletedLevels.set(mode.id, remote.completedCount);
             changed = true;
           }
         } catch {
-          // Keep current local count when offline.
+          // Keep current local progress when offline.
         }
       }),
     );
@@ -1205,6 +1281,36 @@ export class CompositionRoot {
 
   public initializeRoguelike(gameId: GameId): void {
     this.roguelikeController.startRun(gameId);
+  }
+
+  public presentRoguelikeDefeat(view: {
+    readonly gameId: GameId;
+    readonly totalScore: number;
+    readonly bestScore: number;
+    readonly ante: number;
+  }): void {
+    this.defeatPresenter.present({
+      gameId: view.gameId,
+      title: { key: 'defeat.title_relic' },
+      reasonLabel: { key: 'defeat.reason_relic' },
+      score: view.totalScore,
+      reason: 'NO_VALID_MOVES',
+      completedGoals: null,
+      totalGoals: null,
+      bestScore: view.bestScore,
+      isNewBest: view.totalScore > 0 && view.totalScore >= view.bestScore,
+      secondaryStats: [
+        {
+          key: 'ante',
+          icon: 'GRID',
+          label: { key: 'relic.level_short' },
+          value: view.ante,
+          format: 'NUMBER',
+        },
+      ],
+      tone: 'NEUTRAL',
+      availableActions: ['RETRY', 'GO_HOME'],
+    });
   }
 
   public initializeMergeGame(gameId: GameId): void {
@@ -1374,6 +1480,7 @@ export class CompositionRoot {
       readonly history: readonly MatchCompletedSummary[];
     }[]
   > {
+    await this.matchHistoryStore.hydrate();
     const modes = this.modeRegistry.findAll();
     const results = await Promise.all(
       modes.map(async (mode) => {
@@ -1395,7 +1502,7 @@ export class CompositionRoot {
               .catch(() => undefined);
           }
         }
-        const sessionHistory = this.matchHistoryByGameId.get(mode.id) ?? [];
+        const sessionHistory = this.matchHistoryStore.getByGame(mode.id);
         const history: readonly MatchCompletedSummary[] =
           sessionHistory.length > 0
             ? sessionHistory

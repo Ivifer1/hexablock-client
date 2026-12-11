@@ -4,19 +4,22 @@ import type { IAssetResolver, ITextCatalog, SupportedLocale } from '../../applic
 import type { I18nKeyDTO } from '../../application/dtos';
 import type { HomeLayoutMetrics } from '../homeLayout';
 import type { ModeIconComponent } from '../mode-icons';
-import { AnimatedFade, MOTION_TIMINGS } from '../motion';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { AnimatedFade } from '../motion';
+import { RADIUS, SPACING, TYPOGRAPHY, resolveAccentColor, type Theme } from '../theme';
+import { TrophyIcon } from '../ui-icons/OutcomeIcons';
 import {
+  formatHomeNumber,
   formatHomeProgress,
   type HomeProgressFormatterMap,
 } from './progressFormatters';
-import { renderModeIcon, withAlpha, type ExtendedHomeModeDTO } from './shared';
+import { renderModeIcon, type ExtendedHomeModeDTO } from './shared';
 
 export interface HomeModeCardProps {
   readonly mode: ExtendedHomeModeDTO;
   readonly shortLabel: string;
   readonly errorMessage: I18nKeyDTO | null;
   readonly transitionKey: string;
+  readonly transitionDirection?: 1 | -1;
   readonly reduceMotion: boolean;
   readonly layout: HomeLayoutMetrics;
   readonly theme: Theme;
@@ -32,16 +35,17 @@ export function HomeModeCard({
   shortLabel,
   errorMessage,
   transitionKey,
+  transitionDirection = 1,
   reduceMotion,
   layout,
   theme,
-  isDark,
   textCatalog,
   locale,
   modeIconResolver,
   progressFormatters,
 }: HomeModeCardProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const accent = resolveAccentColor(mode.accentColor, theme);
   const entryKindLabel = textCatalog.resolve(mode.entryKindLabel, locale);
   const progressLabel = formatHomeProgress(
     mode.progress,
@@ -52,10 +56,139 @@ export function HomeModeCard({
   const resolvedError =
     errorMessage ?? (mode.progress.kind === 'ERROR' ? (mode.progress.message ?? null) : null);
 
+  const hasCustomFormatter = Boolean(
+    progressFormatters &&
+      Object.prototype.hasOwnProperty.call(progressFormatters, mode.progress.kind),
+  );
+  const isLevelsProgress =
+    !hasCustomFormatter &&
+    mode.progress.kind === 'LEVELS' &&
+    typeof mode.progress.completed === 'number' &&
+    typeof mode.progress.total === 'number' &&
+    mode.progress.total > 0;
+  const isBestProgress =
+    !hasCustomFormatter &&
+    mode.progress.kind === 'BEST' &&
+    typeof mode.progress.value === 'number';
+  const isEmptyProgress = !hasCustomFormatter && mode.progress.kind === 'NONE';
+
+  const progressAccessibilityLabel = progressLabel
+    ? `${entryKindLabel}, ${progressLabel}`
+    : entryKindLabel;
+
+  const progressValueSize = Math.round(12 * layout.fontScale);
+  const progressBestValueSize = Math.round(13 * layout.fontScale);
+  const progressLabelSize = Math.round(12 * layout.fontScale);
+
+  const renderProgressIndicator = () => {
+    if (isLevelsProgress) {
+      const done = mode.progress.completed as number;
+      const total = mode.progress.total as number;
+      const ratio = Math.max(0, Math.min(1, done / total));
+      const levelsUnit = textCatalog.resolve('home.progress_levels_unit', locale);
+
+      return (
+        <View
+          testID="home-progress-indicator"
+          accessible
+          accessibilityLabel={progressAccessibilityLabel}
+          style={styles.levelsBlock}
+        >
+          <View style={styles.levelsTextRow}>
+            <Text
+              style={[
+                styles.progressAccentValue,
+                { color: accent, fontSize: progressValueSize },
+              ]}
+              numberOfLines={1}
+            >
+              {`${done}/${total}`}
+            </Text>
+            <Text
+              style={[styles.progressMutedLabel, { fontSize: progressLabelSize }]}
+              numberOfLines={1}
+            >
+              {levelsUnit}
+            </Text>
+          </View>
+          <View style={[styles.progressTrack, { backgroundColor: theme.borderDefault }]}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${Math.round(ratio * 100)}%`,
+                  backgroundColor: accent,
+                },
+              ]}
+            />
+          </View>
+        </View>
+      );
+    }
+
+    if (isBestProgress) {
+      const formattedBest = formatHomeNumber(mode.progress.value as number, locale);
+      const bestLabel = textCatalog.resolve('home.progress_best_label', locale);
+
+      return (
+        <View
+          testID="home-progress-indicator"
+          accessible
+          accessibilityLabel={progressAccessibilityLabel}
+          style={styles.bestRow}
+        >
+          <TrophyIcon color={accent} size={Math.round(14 * layout.fontScale)} />
+          <Text
+            style={[styles.progressMutedLabel, { fontSize: progressLabelSize }]}
+            numberOfLines={1}
+          >
+            {bestLabel}
+          </Text>
+          <Text
+            style={[
+              styles.progressAccentValue,
+              { color: accent, fontSize: progressBestValueSize },
+            ]}
+            numberOfLines={1}
+          >
+            {formattedBest}
+          </Text>
+        </View>
+      );
+    }
+
+    if (progressLabel) {
+      return (
+        <View
+          testID="home-progress-indicator"
+          accessible
+          accessibilityLabel={progressAccessibilityLabel}
+          style={styles.bestRow}
+        >
+          <Text
+            style={[
+              isEmptyProgress ? styles.progressEmptyText : styles.progressMutedLabel,
+              { fontSize: progressLabelSize },
+            ]}
+            numberOfLines={1}
+          >
+            {progressLabel}
+          </Text>
+        </View>
+      );
+    }
+
+    return null;
+  };
+
   return (
     <AnimatedFade
+      key={transitionKey}
       triggerKey={transitionKey}
-      durationMs={MOTION_TIMINGS.cardFade.durationMs}
+      animateOnMount
+      fromOpacity={0.2}
+      fromTranslateX={transitionDirection * 14}
+      durationMs={170}
       reduceMotion={reduceMotion}
       style={styles.container}
     >
@@ -70,8 +203,8 @@ export function HomeModeCard({
       >
         {renderModeIcon(
           mode,
-          theme.primary,
-          Math.round(20 * layout.fontScale),
+          accent,
+          Math.round(24 * layout.fontScale),
           true,
           modeIconResolver,
         )}
@@ -79,8 +212,8 @@ export function HomeModeCard({
           style={[
             styles.modePillText,
             {
-              fontSize: Math.round(16 * layout.fontScale),
-              lineHeight: Math.round(20 * layout.fontScale),
+              fontSize: Math.round(22 * layout.fontScale),
+              lineHeight: Math.round(26 * layout.fontScale),
             },
           ]}
           numberOfLines={1}
@@ -95,7 +228,7 @@ export function HomeModeCard({
           {
             fontSize: layout.descriptionFontSize,
             lineHeight: layout.descriptionLineHeight,
-            height: layout.descriptionHeight,
+            maxHeight: layout.descriptionHeight,
           },
         ]}
         numberOfLines={2}
@@ -105,46 +238,7 @@ export function HomeModeCard({
       </Text>
 
       <View style={[styles.metadataRow, { minHeight: layout.metadataRowHeight }]}>
-        <View
-          testID="home-entry-kind-badge"
-          style={[
-            styles.entryKindBadge,
-            {
-              backgroundColor: theme.surfaceSubdued,
-              borderColor: theme.borderDefault,
-            },
-          ]}
-        >
-          <Text
-            style={[styles.entryKindText, { fontSize: Math.round(11 * layout.fontScale) }]}
-            numberOfLines={1}
-          >
-            {entryKindLabel}
-          </Text>
-        </View>
-
-        {progressLabel ? (
-          <View
-            testID="home-progress-badge"
-            style={[
-              styles.progressBadge,
-              {
-                minHeight: layout.progressBadgeMinHeight,
-                backgroundColor: withAlpha(theme.primary, isDark ? '2B' : '1A'),
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.progressBadgeText,
-                { color: isDark ? theme.primaryHover : theme.primary, fontSize: 11 * layout.fontScale },
-              ]}
-              numberOfLines={1}
-            >
-              {progressLabel}
-            </Text>
-          </View>
-        ) : null}
+        {renderProgressIndicator()}
       </View>
 
       {resolvedError ? (
@@ -172,8 +266,8 @@ function createStyles(theme: Theme) {
     },
     modePillText: {
       color: theme.textPrimary,
-      fontWeight: '700',
-      letterSpacing: -0.2,
+      fontWeight: '800',
+      letterSpacing: -0.3,
     },
     description: {
       marginTop: SPACING.s1,
@@ -182,31 +276,48 @@ function createStyles(theme: Theme) {
       paddingHorizontal: SPACING.s2,
     },
     metadataRow: {
-      marginTop: SPACING.s1,
+      marginTop: SPACING.s2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    levelsBlock: {
+      width: 152,
+      alignItems: 'center',
+      gap: 5,
+    },
+    levelsTextRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'center',
+      gap: SPACING.s1,
+    },
+    bestRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      flexWrap: 'wrap',
-      gap: SPACING.s2,
+      gap: 5,
     },
-    entryKindBadge: {
-      paddingHorizontal: SPACING.s2 + 2,
-      paddingVertical: 2,
-      borderRadius: RADIUS.full,
-      borderWidth: BORDER_WIDTH.thin,
+    progressAccentValue: {
+      fontWeight: '800',
+      fontVariant: ['tabular-nums'],
     },
-    entryKindText: {
+    progressMutedLabel: {
       color: theme.textSecondary,
-      fontWeight: '600',
+      fontWeight: '500',
     },
-    progressBadge: {
+    progressEmptyText: {
+      color: theme.textTertiary,
+      fontWeight: '500',
+    },
+    progressTrack: {
+      width: '100%',
+      height: 3,
       borderRadius: RADIUS.full,
-      paddingHorizontal: SPACING.s3,
-      paddingVertical: 2,
-      justifyContent: 'center',
+      overflow: 'hidden',
     },
-    progressBadgeText: {
-      fontWeight: '700',
+    progressFill: {
+      height: '100%',
+      borderRadius: RADIUS.full,
     },
     errorHint: {
       marginTop: SPACING.s1,

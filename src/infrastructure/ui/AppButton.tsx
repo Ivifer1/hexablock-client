@@ -48,6 +48,7 @@ export interface AppButtonProps {
 const BUTTON_SHAPE_RADIUS: Readonly<Record<AppButtonShape, number>> = {
   pill: RADIUS.full,
   rounded: RADIUS.lg,
+  squircle: RADIUS.md,
 };
 
 export function AppButton({

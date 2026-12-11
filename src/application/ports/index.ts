@@ -34,6 +34,11 @@ export type { IGameAudioEventListener } from './IGameAudioEventListener';
 export type { IGameEventSoundPolicy } from './IGameEventSoundPolicy';
 export type { IMusicPlayer } from './IMusicPlayer';
 export type { ISoundEffectPlayer } from './ISoundEffectPlayer';
+export type {
+  IBackendHealthChecker,
+  IBackendStatusPort,
+  IBackendStatusReader,
+} from './IBackendStatusPort';
 export type { IClockPort } from './IClockPort';
 export type { IDefeatController } from './IDefeatController';
 export type { IDefeatNavigationPort } from './IDefeatNavigationPort';

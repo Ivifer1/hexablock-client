@@ -87,7 +87,7 @@ describe('HexaFitPlayScreen', () => {
     const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
 
     // When (Act)
-    const { getByTestId } = await render(
+    const { getByTestId, getByText } = await render(
       <HexaFitPlayScreen
         view={SAMPLE_FIT_VIEW}
         sessionController={session}
@@ -100,12 +100,18 @@ describe('HexaFitPlayScreen', () => {
     );
 
     // Then (Assert)
+    expect(getByText('Hexa Fit')).toBeTruthy();
+    expect(getByText('Nivel 3 · La corona')).toBeTruthy();
     expect(getByTestId('fit-board-svg')).toBeTruthy();
     expect(getByTestId('fit-piece-tray')).toBeTruthy();
-    expect(getByTestId('fit-hud-coverage').props.children).toBe('3/12');
+    expect(getByTestId('fit-feedback-banner')).toBeTruthy();
+    expect(getByText('¡A MITAD!')).toBeTruthy();
     expect(getByTestId('fit-hud-moves').props.children).toBe(4);
+    expect(getByTestId('fit-hud-star-goal').props.children).toBe('≤ 13');
+    expect(getByTestId('fit-hud-time').props.children).toBe('00:00 / 00:55');
+    expect(getByTestId('fit-hud-pieces').props.children).toBe(1);
 
-    await fireEvent.press(getByTestId('fit-rotate-button'));
+    await fireEvent.press(getByTestId('fit-rotate-piece-p2'));
     expect(actions.rotatePiece).toHaveBeenCalledWith('p2', 1);
 
     await fireEvent.press(getByTestId('fit-undo-button'));

@@ -1,9 +1,15 @@
 import type { ViewStyle } from 'react-native';
 import { BORDER_WIDTH, blendHex, withAlpha, type Theme } from '../theme';
 
-export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+export type AppButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'outline'
+  | 'ghost'
+  | 'danger'
+  | 'dangerOutline';
 
-export type AppButtonShape = 'pill' | 'rounded';
+export type AppButtonShape = 'pill' | 'rounded' | 'squircle';
 
 export interface AppButtonVariantStyle {
   readonly backgroundColor: string;
@@ -26,7 +32,7 @@ export const APP_BUTTON_VARIANTS: Readonly<
   primary: (theme) => ({
     backgroundColor: theme.primary,
     borderColor: 'transparent',
-    borderWidth: 0,
+    borderWidth: BORDER_WIDTH.none,
     textColor: theme.primaryFg,
     iconColor: theme.primaryFg,
     fontWeight: '700',
@@ -46,8 +52,8 @@ export const APP_BUTTON_VARIANTS: Readonly<
   }),
   outline: (theme, isDark) => ({
     backgroundColor: isDark ? blendHex(theme.surface, theme.primary, 0.1) : theme.surface,
-    borderColor: withAlpha(isDark ? theme.primaryHover : theme.primary, '88'),
-    borderWidth: 1.5,
+    borderColor: withAlpha(isDark ? theme.primaryHover : theme.primary, isDark ? '88' : '66'),
+    borderWidth: BORDER_WIDTH.thin,
     textColor: theme.textPrimary,
     iconColor: isDark ? theme.textPrimary : theme.primary,
     fontWeight: '600',
@@ -56,7 +62,7 @@ export const APP_BUTTON_VARIANTS: Readonly<
   ghost: (theme, isDark) => ({
     backgroundColor: 'transparent',
     borderColor: 'transparent',
-    borderWidth: 0,
+    borderWidth: BORDER_WIDTH.none,
     textColor: isDark ? theme.primaryHover : theme.primary,
     iconColor: isDark ? theme.primaryHover : theme.primary,
     fontWeight: '600',
@@ -64,9 +70,20 @@ export const APP_BUTTON_VARIANTS: Readonly<
   danger: (theme) => ({
     backgroundColor: theme.danger,
     borderColor: 'transparent',
-    borderWidth: 0,
+    borderWidth: BORDER_WIDTH.none,
     textColor: theme.primaryFg,
     iconColor: theme.primaryFg,
+    fontWeight: '700',
+    shadowStyle: theme.shadowLow,
+  }),
+  dangerOutline: (theme, isDark) => ({
+    backgroundColor: isDark
+      ? blendHex(theme.surface, theme.danger, 0.12)
+      : blendHex(theme.surface, theme.danger, 0.04),
+    borderColor: withAlpha(theme.danger, isDark ? '88' : '55'),
+    borderWidth: BORDER_WIDTH.thin,
+    textColor: theme.danger,
+    iconColor: theme.danger,
     fontWeight: '700',
     shadowStyle: theme.shadowLow,
   }),

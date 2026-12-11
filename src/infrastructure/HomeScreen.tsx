@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Platform,
   StatusBar as RNStatusBar,
@@ -81,6 +81,24 @@ export function HomeScreen({
   const modesList = view.modes;
   const selectedId = view.selectedModeId ?? modesList[0]?.id ?? null;
   const [selectedMenu, setSelectedMenu] = useState<HomeMenuItemKey>('PLAY');
+  const [navState, setNavState] = useState<{
+    readonly lastId: string | null;
+    readonly direction: 1 | -1;
+  }>({ lastId: selectedId, direction: 1 });
+
+  let cardDirection: 1 | -1 = navState.direction;
+  if (selectedId !== navState.lastId) {
+    const count = modesList.length;
+    const fromIdx = modesList.findIndex((item) => item.id === navState.lastId);
+    const toIdx = modesList.findIndex((item) => item.id === selectedId);
+    if (count > 1 && fromIdx >= 0 && toIdx >= 0) {
+      let diff = (toIdx - fromIdx) % count;
+      if (diff > count / 2) diff -= count;
+      if (diff <= -count / 2) diff += count;
+      cardDirection = diff >= 0 ? 1 : -1;
+    }
+    setNavState({ lastId: selectedId, direction: cardDirection });
+  }
 
   const selected = useMemo(
     () =>
@@ -98,10 +116,13 @@ export function HomeScreen({
     controller.selectMode(mode.id);
   };
 
-  const resolveShortLabel = (mode: HomeModeDTO) =>
-    mode.shortName
-      ? textCatalog.resolve(mode.shortName, locale)
-      : textCatalog.resolve(mode.name, locale);
+  const resolveShortLabel = useCallback(
+    (mode: HomeModeDTO) =>
+      mode.shortName
+        ? textCatalog.resolve(mode.shortName, locale)
+        : textCatalog.resolve(mode.name, locale),
+    [textCatalog, locale],
+  );
 
   const { lead: titleLead, tail: titleTail } = splitHeroTitle(
     textCatalog.resolve(view.title, locale),
@@ -130,6 +151,7 @@ export function HomeScreen({
         <HomeHeader
           sessionLabel={textCatalog.resolve(view.sessionLabel, locale)}
           hasSession={view.hasSession}
+          backendStatus={view.backendStatus}
           fontScale={layout.fontScale}
           theme={theme}
           isDark={isDark}
@@ -245,6 +267,7 @@ export function HomeScreen({
                         shortLabel={resolveShortLabel(selected)}
                         errorMessage={view.errorMessage}
                         transitionKey={selected.id}
+                        transitionDirection={cardDirection}
                         reduceMotion={reduceMotion}
                         layout={layout}
                         theme={theme}

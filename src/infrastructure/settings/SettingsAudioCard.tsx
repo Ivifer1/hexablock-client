@@ -63,7 +63,6 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       gap: SPACING.s3,
-      ...theme.shadowLow,
     },
     divider: {
       height: BORDER_WIDTH.thin,

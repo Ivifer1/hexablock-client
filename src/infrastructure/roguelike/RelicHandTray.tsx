@@ -1,9 +1,17 @@
-import { useMemo } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
-import Svg, { Polygon, Text as SvgText } from 'react-native-svg';
+import { memo, useEffect, useState } from 'react';
+import { PanResponder, StyleSheet, View } from 'react-native';
+import Svg, { Text as SvgText } from 'react-native-svg';
 import type { RoguelikeHandTileDTO } from '../../application/dtos';
-import { CELL_COLOR_PALETTE, hexPolygonPoints } from '../game/HexBoardSvg';
-import { RADIUS, type Theme } from '../theme';
+import { CELL_COLOR_PALETTE, HexFilledTileSvg } from '../game/HexTileSvg';
+import { AnimatedScale, MOTION_SPRINGS, useReducedMotion } from '../motion';
+import {
+  blendHex,
+  BORDER_WIDTH,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  type Theme,
+} from '../theme';
 
 interface RelicHandTrayProps {
   readonly hand: readonly RoguelikeHandTileDTO[];
@@ -12,13 +20,13 @@ interface RelicHandTrayProps {
   readonly draggingIndex: number | null;
   readonly accentColor: string;
   readonly theme: Theme;
+  readonly isDark: boolean;
   readonly onSelectTile: (index: number) => void;
   readonly onDragStart: (tile: RoguelikeHandTileDTO, clientX: number, clientY: number) => void;
   readonly onDragMove: (clientX: number, clientY: number) => void;
   readonly onDragEnd: (index: number, clientX: number, clientY: number) => void;
 }
 
-const BLIND_TILE_COLOR = '#475569';
 const TILES_PER_ROW = 4;
 
 interface DraggableTileProps {
@@ -28,10 +36,62 @@ interface DraggableTileProps {
   readonly isDragging: boolean;
   readonly accentColor: string;
   readonly theme: Theme;
+  readonly isDark: boolean;
+  readonly reduceMotion: boolean;
   readonly onSelectTile: (index: number) => void;
   readonly onDragStart: (tile: RoguelikeHandTileDTO, clientX: number, clientY: number) => void;
   readonly onDragMove: (clientX: number, clientY: number) => void;
   readonly onDragEnd: (index: number, clientX: number, clientY: number) => void;
+}
+
+interface RelicDragCallbacks {
+  readonly tile: RoguelikeHandTileDTO;
+  readonly onSelectTile: (index: number) => void;
+  readonly onDragStart: (tile: RoguelikeHandTileDTO, clientX: number, clientY: number) => void;
+  readonly onDragMove: (clientX: number, clientY: number) => void;
+  readonly onDragEnd: (index: number, clientX: number, clientY: number) => void;
+}
+
+function createStableRelicDragController(initial: RelicDragCallbacks) {
+  let callbacks = initial;
+  let lastX = 0;
+  let lastY = 0;
+
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => !callbacks.tile.isPlaced,
+    onMoveShouldSetPanResponder: () => !callbacks.tile.isPlaced,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (evt) => {
+      lastX = evt.nativeEvent.pageX;
+      lastY = evt.nativeEvent.pageY;
+      callbacks.onSelectTile(callbacks.tile.index);
+      callbacks.onDragStart(callbacks.tile, lastX, lastY);
+    },
+    onPanResponderMove: (evt, gesture) => {
+      const x = gesture.moveX || evt.nativeEvent.pageX || lastX;
+      const y = gesture.moveY || evt.nativeEvent.pageY || lastY;
+      lastX = x;
+      lastY = y;
+      callbacks.onDragMove(x, y);
+    },
+    onPanResponderRelease: (evt, gesture) => {
+      const x = gesture.moveX || evt.nativeEvent.pageX || lastX;
+      const y = gesture.moveY || evt.nativeEvent.pageY || lastY;
+      callbacks.onDragEnd(callbacks.tile.index, x, y);
+    },
+    onPanResponderTerminate: (evt, gesture) => {
+      const x = gesture.moveX || evt.nativeEvent.pageX || lastX;
+      const y = gesture.moveY || evt.nativeEvent.pageY || lastY;
+      callbacks.onDragEnd(callbacks.tile.index, x, y);
+    },
+  });
+
+  return {
+    panHandlers: panResponder.panHandlers,
+    setCallbacks(next: RelicDragCallbacks) {
+      callbacks = next;
+    },
+  };
 }
 
 function DraggableHandSlot({
@@ -41,150 +101,206 @@ function DraggableHandSlot({
   isDragging,
   accentColor,
   theme,
+  isDark,
+  reduceMotion,
   onSelectTile,
   onDragStart,
   onDragMove,
   onDragEnd,
 }: DraggableTileProps) {
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !tile.isPlaced,
-        onMoveShouldSetPanResponder: () => !tile.isPlaced,
-        onPanResponderGrant: (evt) => {
-          onSelectTile(tile.index);
-          onDragStart(tile, evt.nativeEvent.pageX, evt.nativeEvent.pageY);
-        },
-        onPanResponderMove: (evt, gesture) => {
-          const x = evt.nativeEvent.pageX || gesture.moveX;
-          const y = evt.nativeEvent.pageY || gesture.moveY;
-          onDragMove(x, y);
-        },
-        onPanResponderRelease: (evt, gesture) => {
-          const x = evt.nativeEvent.pageX || gesture.moveX;
-          const y = evt.nativeEvent.pageY || gesture.moveY;
-          onDragEnd(tile.index, x, y);
-        },
-        onPanResponderTerminate: (evt, gesture) => {
-          const x = evt.nativeEvent.pageX || gesture.moveX;
-          const y = evt.nativeEvent.pageY || gesture.moveY;
-          onDragEnd(tile.index, x, y);
-        },
-      }),
-    [tile, onSelectTile, onDragStart, onDragMove, onDragEnd],
+  const [dragController] = useState(() =>
+    createStableRelicDragController({
+      tile,
+      onSelectTile,
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    }),
   );
+
+  useEffect(() => {
+    dragController.setCallbacks({
+      tile,
+      onSelectTile,
+      onDragStart,
+      onDragMove,
+      onDragEnd,
+    });
+  }, [dragController, tile, onSelectTile, onDragStart, onDragMove, onDragEnd]);
 
   const fill = hideColor
-    ? BLIND_TILE_COLOR
+    ? theme.textTertiary
     : (CELL_COLOR_PALETTE[tile.color] ?? accentColor);
 
-  const label = hideColor ? 'Oculto' : isDebuffed ? '0' : `+${tile.value}`;
+  const slotBg = tile.isSelected
+    ? blendHex(theme.surfaceSubdued, accentColor, TINT_RATIO.soft)
+    : theme.surfaceSubdued;
+  const slotBorder = tile.isSelected
+    ? accentColor
+    : isDebuffed && !hideColor
+      ? blendHex(theme.borderDefault, theme.danger, TINT_RATIO.strong)
+      : theme.borderDefault;
+
+  const isLifted = tile.isSelected && !isDragging && !tile.isPlaced;
 
   return (
-    <View
-      {...responder.panHandlers}
-      style={[
-        styles.handSlot,
-        {
-          backgroundColor: tile.isSelected ? `${accentColor}1E` : theme.surfaceSubdued,
-          borderColor: tile.isSelected ? accentColor : theme.borderDefault,
-          opacity: tile.isPlaced || isDragging ? 0.25 : 1,
-          transform: [{ translateY: tile.isSelected && !isDragging ? -4 : 0 }],
-        },
-      ]}
+    <AnimatedScale
+      scale={isLifted ? 1.05 : 1}
+      translateY={isLifted ? -4 : 0}
+      opacity={tile.isPlaced || isDragging ? 0.25 : 1}
+      spring={MOTION_SPRINGS.tileSelection}
+      reduceMotion={reduceMotion}
+      style={styles.slotMotionWrap}
     >
-      <Svg width={28} height={28} viewBox="-22 -22 44 44">
-        <Polygon
-          points={hexPolygonPoints(0, 0, 18)}
-          fill={fill}
-          fillOpacity={!hideColor && isDebuffed ? 0.42 : 1}
-          stroke="#FFFFFF"
-          strokeWidth={1.6}
-        />
-        <SvgText
-          x={0}
-          y={4}
-          fontSize={11}
-          fontWeight="800"
-          fill="#FFFFFF"
-          textAnchor="middle"
-        >
-          {hideColor ? '?' : isDebuffed ? '0' : String(tile.value)}
-        </SvgText>
-      </Svg>
-      <Text
+      <View
+        {...dragController.panHandlers}
         style={[
-          styles.tileTag,
-          { color: isDebuffed && !hideColor ? theme.danger : theme.textSecondary },
+          styles.handSlot,
+          {
+            backgroundColor: slotBg,
+            borderColor: slotBorder,
+          },
         ]}
       >
-        {label}
-      </Text>
-    </View>
+        <Svg width={34} height={34} viewBox="-22 -22 44 44">
+          <HexFilledTileSvg
+            cx={0}
+            cy={0}
+            radius={18.5}
+            colorKey={tile.color}
+            fillOverride={fill}
+            fillOpacity={!hideColor && isDebuffed ? 0.4 : 1}
+            strokeWidthOverride={1.5}
+            theme={theme}
+            isDark={isDark}
+          />
+          <SvgText
+            x={0}
+            y={4.5}
+            fontSize={12}
+            fontWeight="800"
+            fill={theme.primaryFg}
+            textAnchor="middle"
+          >
+            {hideColor ? '?' : isDebuffed ? '0' : String(tile.value)}
+          </SvgText>
+        </Svg>
+      </View>
+    </AnimatedScale>
   );
 }
 
-export function RelicHandTray({
-  hand,
-  hideHandColors,
-  disabledColor,
-  draggingIndex,
-  accentColor,
-  theme,
-  onSelectTile,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-}: RelicHandTrayProps) {
-  const rows: (readonly RoguelikeHandTileDTO[])[] = [];
-  for (let i = 0; i < hand.length; i += TILES_PER_ROW) {
-    rows.push(hand.slice(i, i + TILES_PER_ROW));
+function areHandTilesEqual(
+  a: readonly RoguelikeHandTileDTO[],
+  b: readonly RoguelikeHandTileDTO[],
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      left.id !== right.id ||
+      left.index !== right.index ||
+      left.color !== right.color ||
+      left.value !== right.value ||
+      left.isSelected !== right.isSelected ||
+      left.isPlaced !== right.isPlaced
+    ) {
+      return false;
+    }
   }
-
-  return (
-    <View style={styles.grid}>
-      {rows.map((row, rowIdx) => {
-        const missing = TILES_PER_ROW - row.length;
-        return (
-          <View key={`hand-row-${rowIdx}`} style={styles.handRow}>
-            {row.map((tile) => (
-              <DraggableHandSlot
-                key={tile.id}
-                tile={tile}
-                hideColor={hideHandColors}
-                isDebuffed={disabledColor === tile.color}
-                isDragging={draggingIndex === tile.index}
-                accentColor={accentColor}
-                theme={theme}
-                onSelectTile={onSelectTile}
-                onDragStart={onDragStart}
-                onDragMove={onDragMove}
-                onDragEnd={onDragEnd}
-              />
-            ))}
-            {Array.from({ length: missing }).map((_, padIdx) => (
-              <View key={`pad-${rowIdx}-${padIdx}`} style={styles.emptySpacer} />
-            ))}
-          </View>
-        );
-      })}
-    </View>
-  );
+  return true;
 }
+
+export const RelicHandTray = memo(
+  function RelicHandTray({
+    hand,
+    hideHandColors,
+    disabledColor,
+    draggingIndex,
+    accentColor,
+    theme,
+    isDark,
+    onSelectTile,
+    onDragStart,
+    onDragMove,
+    onDragEnd,
+  }: RelicHandTrayProps) {
+    const reduceMotion = useReducedMotion();
+    const rows: (readonly RoguelikeHandTileDTO[])[] = [];
+    for (let i = 0; i < hand.length; i += TILES_PER_ROW) {
+      rows.push(hand.slice(i, i + TILES_PER_ROW));
+    }
+
+    return (
+      <View style={styles.grid}>
+        {rows.map((row, rowIdx) => {
+          const missing = TILES_PER_ROW - row.length;
+          return (
+            <View key={`hand-row-${rowIdx}`} style={styles.handRow}>
+              {row.map((tile) => (
+                <DraggableHandSlot
+                  key={tile.id}
+                  tile={tile}
+                  hideColor={hideHandColors}
+                  isDebuffed={disabledColor === tile.color}
+                  isDragging={draggingIndex === tile.index}
+                  accentColor={accentColor}
+                  theme={theme}
+                  isDark={isDark}
+                  reduceMotion={reduceMotion}
+                  onSelectTile={onSelectTile}
+                  onDragStart={onDragStart}
+                  onDragMove={onDragMove}
+                  onDragEnd={onDragEnd}
+                />
+              ))}
+              {Array.from({ length: missing }).map((_, padIdx) => (
+                <View key={`pad-${rowIdx}-${padIdx}`} style={styles.emptySpacer} />
+              ))}
+            </View>
+          );
+        })}
+      </View>
+    );
+  },
+  (prev, next) =>
+    prev.hideHandColors === next.hideHandColors &&
+    prev.disabledColor === next.disabledColor &&
+    prev.draggingIndex === next.draggingIndex &&
+    prev.accentColor === next.accentColor &&
+    prev.theme === next.theme &&
+    prev.isDark === next.isDark &&
+    prev.onSelectTile === next.onSelectTile &&
+    prev.onDragStart === next.onDragStart &&
+    prev.onDragMove === next.onDragMove &&
+    prev.onDragEnd === next.onDragEnd &&
+    areHandTilesEqual(prev.hand, next.hand),
+);
 
 const styles = StyleSheet.create({
-  grid: { gap: 4 },
-  handRow: { flexDirection: 'row', gap: 4 },
-  handSlot: {
+  grid: {
+    width: '100%',
+    gap: SPACING.s2,
+  },
+  handRow: {
+    flexDirection: 'row',
+    gap: SPACING.s2,
+  },
+  slotMotionWrap: {
     flex: 1,
+  },
+  handSlot: {
+    width: '100%',
+    minHeight: 46,
     borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    paddingVertical: 3,
+    borderWidth: BORDER_WIDTH.thin,
+    paddingVertical: SPACING.s1,
     alignItems: 'center',
-    gap: 1,
+    justifyContent: 'center',
   },
   emptySpacer: {
     flex: 1,
   },
-  tileTag: { fontSize: 8.5, fontWeight: '800' },
 });

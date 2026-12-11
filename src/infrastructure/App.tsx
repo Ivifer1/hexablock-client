@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Appearance } from 'react-native';
+import { Appearance, AppState } from 'react-native';
 import type {
   IAuthNavigationPort,
   IDefeatNavigationPort,
@@ -213,8 +213,18 @@ const pauseNavigator: IPauseNavigationPort = {
   openSettings: () => {
     navigationHandlers.onOpenSettings('PAUSE');
   },
-  exitToHome: () => {
+  exitToHome: (gameId) => {
+    const handler = gameId
+      ? navigationHandlers.modeNavigation.resolve(gameId)
+      : null;
+    if (handler?.exitToHome) {
+      handler.exitToHome();
+      return;
+    }
     navigationHandlers.onGoBackHome();
+  },
+  exitToLevels: (gameId) => {
+    navigationHandlers.onOpenLevels(gameId);
   },
 };
 
@@ -310,6 +320,7 @@ export default function App() {
     };
     navigationHandlers.onOpenLevels = (gameId) => {
       setSortPlayView(null);
+      setFitPlayView(null);
       compositionRoot.initializeLevelSelection(gameId);
       setActiveScreen('LEVELS');
     };
@@ -331,6 +342,9 @@ export default function App() {
             void compositionRoot.gamePlayController.restart();
             setActiveScreen('GAME');
           },
+          exitToHome: () => {
+            compositionRoot.gamePlayController.exitToHome();
+          },
         },
         ['hexa-lines'],
       )
@@ -350,6 +364,9 @@ export default function App() {
             navigationHandlers.defeatOrigin = 'MERGE_GAME';
             void compositionRoot.mergeGamePlayController.restart();
             setActiveScreen('MERGE_GAME');
+          },
+          exitToHome: () => {
+            compositionRoot.mergeGamePlayController.exitToHome();
           },
         },
         ['hexa-merge'],
@@ -375,6 +392,9 @@ export default function App() {
             navigationHandlers.defeatOrigin = 'SORT_GAME';
             compositionRoot.sortSessionController.nextLevel();
             setActiveScreen('SORT_GAME');
+          },
+          exitToHome: () => {
+            compositionRoot.sortSessionController.exitToHome();
           },
         },
         ['hexa-sort'],
@@ -402,6 +422,9 @@ export default function App() {
             compositionRoot.fitSessionController.nextLevel();
             setActiveScreen('FIT_GAME');
           },
+          exitToHome: () => {
+            compositionRoot.fitSessionController.exitToHome();
+          },
         },
         ['hexa-fit'],
       )
@@ -413,13 +436,17 @@ export default function App() {
             navigationHandlers.pauseOrigin = 'ROGUELIKE';
             navigationHandlers.defeatOrigin = 'ROGUELIKE';
             compositionRoot.initializeRoguelike(gameId);
+            compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
             setActiveScreen('ROGUELIKE');
           },
-          restart: (gameId) => {
+          restart: () => {
             navigationHandlers.pauseOrigin = 'ROGUELIKE';
             navigationHandlers.defeatOrigin = 'ROGUELIKE';
-            compositionRoot.initializeRoguelike(gameId);
+            compositionRoot.roguelikeController.restartRun();
             setActiveScreen('ROGUELIKE');
+          },
+          exitToHome: () => {
+            compositionRoot.roguelikeController.exitToHome();
           },
         },
         ['hexa-relic'],
@@ -513,6 +540,46 @@ export default function App() {
     };
   }, []);
 
+  const isPauseOpen = pauseView?.isOpen ?? false;
+  const pauseOpenRef = useRef(isPauseOpen);
+
+  useEffect(() => {
+    pauseOpenRef.current = isPauseOpen;
+  }, [isPauseOpen]);
+
+  useEffect(() => {
+    if (isBooting) return;
+    const trackId = compositionRoot.screenMusicPolicy.resolveTrack(activeScreen);
+    if (trackId === null) {
+      compositionRoot.musicPlayer.stopMusic();
+      return;
+    }
+    compositionRoot.musicPlayer.playMusic(trackId);
+  }, [activeScreen, isBooting]);
+
+  useEffect(() => {
+    if (isBooting) return;
+    if (isPauseOpen) {
+      compositionRoot.musicPlayer.pauseMusic();
+    } else {
+      compositionRoot.musicPlayer.resumeMusic();
+    }
+  }, [isPauseOpen, isBooting]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        compositionRoot.musicPlayer.pauseMusic();
+      } else if (!pauseOpenRef.current) {
+        compositionRoot.musicPlayer.resumeMusic();
+      }
+    });
+    return () => {
+      subscription.remove();
+      compositionRoot.musicPlayer.stopMusic();
+    };
+  }, []);
+
   const pauseAudioControls = {
     sfxEnabled:
       settingsView?.sfxEnabled ?? compositionRoot.soundEffectPlayer.isSfxEnabled(),
@@ -538,14 +605,39 @@ export default function App() {
 
     if (activeScreen === 'ROGUELIKE' && roguelikeView) {
       return (
-        <RoguelikeGameScreen
-          view={roguelikeView}
-          controller={compositionRoot.roguelikeController}
-          actionsController={compositionRoot.roguelikeActionsController}
-          shopController={compositionRoot.roguelikeShopController}
-          packController={compositionRoot.roguelikePackController}
-          themeController={compositionRoot.themeController}
-        />
+        <>
+          <RoguelikeGameScreen
+            view={roguelikeView}
+            controller={compositionRoot.roguelikeController}
+            actionsController={compositionRoot.roguelikeActionsController}
+            shopController={compositionRoot.roguelikeShopController}
+            packController={compositionRoot.roguelikePackController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            onBack={() => {
+              navigationHandlers.pauseOrigin = 'ROGUELIKE';
+              compositionRoot.pauseController.open(roguelikeView.gameId, null, 'EXIT');
+            }}
+            onPause={() => {
+              navigationHandlers.pauseOrigin = 'ROGUELIKE';
+              compositionRoot.pauseController.open(roguelikeView.gameId, null);
+            }}
+            onDefeatReady={() => {
+              navigationHandlers.defeatOrigin = 'ROGUELIKE';
+              compositionRoot.presentRoguelikeDefeat(roguelikeView);
+              setActiveScreen('DEFEAT');
+            }}
+          />
+          <PauseOverlay
+            view={pauseView}
+            controller={compositionRoot.pauseController}
+            textCatalog={compositionRoot.textCatalog}
+            themeController={compositionRoot.themeController}
+            locale={locale}
+            audioControls={pauseAudioControls}
+          />
+        </>
       );
     }
 
@@ -596,7 +688,7 @@ export default function App() {
               compositionRoot.pauseController.open(
                 fitPlayView.gameId,
                 fitPlayView.levelNumber,
-                'EXIT',
+                'EXIT_TO_LEVELS',
               );
             }}
             onPause={() => {
@@ -634,7 +726,7 @@ export default function App() {
               compositionRoot.pauseController.open(
                 sortPlayView.gameId,
                 sortPlayView.levelNumber,
-                'EXIT',
+                'EXIT_TO_LEVELS',
               );
             }}
             onPause={() => {

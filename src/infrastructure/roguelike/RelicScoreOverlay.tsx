@@ -1,11 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type {
   RoguelikeLastHandDTO,
   RoguelikeRelicDTO,
 } from '../../application/dtos';
-import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
+import { STANDARD_SOUND_EFFECTS } from '../../application/ports';
+import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
+import { MOTION_TIMINGS, useReducedMotion } from '../motion';
+import {
+  blendHex,
+  BORDER_WIDTH,
+  LETTER_SPACING,
+  RADIUS,
+  SPACING,
+  TINT_RATIO,
+  TYPOGRAPHY,
+  type Theme,
+} from '../theme';
 import { MiniPatternDiagram, RelicEmblem } from './RelicSvgIcons';
+
+type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 interface RelicScoreOverlayProps {
   readonly hand: RoguelikeLastHandDTO;
@@ -15,6 +29,7 @@ interface RelicScoreOverlayProps {
   readonly relics: readonly RoguelikeRelicDTO[];
   readonly accentColor: string;
   readonly theme: Theme;
+  readonly t: TranslateFn;
   readonly onFinish: () => void;
 }
 
@@ -26,7 +41,7 @@ interface ActiveRelicBanner {
 }
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const STEP_MS = 760;
+const STEP_MS = 720;
 
 export function RelicScoreOverlay({
   hand,
@@ -36,40 +51,77 @@ export function RelicScoreOverlay({
   relics,
   accentColor,
   theme,
+  t,
   onFinish,
 }: RelicScoreOverlayProps) {
-  const [chips, setChips] = useState(initialChips);
-  const [mult, setMult] = useState(initialMult);
-  const [stepCaption, setStepCaption] = useState('Patron formado');
+  const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
+  const cyanAccent = theme.modeAccents.cyan ?? theme.primary;
+  const [chips, setChips] = useState(reduceMotion ? hand.finalChips : initialChips);
+  const [mult, setMult] = useState(reduceMotion ? hand.finalMult : initialMult);
+  const [stepCaption, setStepCaption] = useState(
+    reduceMotion ? t('relic.score_final') : t('relic.score_pattern_formed'),
+  );
   const [activeRelic, setActiveRelic] = useState<ActiveRelicBanner | null>(null);
-  const [showTotal, setShowTotal] = useState(false);
+  const [showTotal, setShowTotal] = useState(reduceMotion);
 
-  const [cardScale] = useState(() => new Animated.Value(0.65));
-  const [cardOpacity] = useState(() => new Animated.Value(0));
+  const [cardScale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.85));
+  const [cardOpacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   const [numScale] = useState(() => new Animated.Value(1));
-  const [totalScale] = useState(() => new Animated.Value(0.5));
+  const [totalScale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.7));
+  const isDismissingRef = useRef(false);
+
+  const dismissOverlay = useCallback(() => {
+    if (isDismissingRef.current) return;
+    isDismissingRef.current = true;
+    if (reduceMotion) {
+      onFinish();
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(cardOpacity, {
+        toValue: 0,
+        duration: MOTION_TIMINGS.modalExit.durationMs,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(cardScale, {
+        toValue: 0.94,
+        duration: MOTION_TIMINGS.modalExit.durationMs,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(() => {
+      onFinish();
+    });
+  }, [cardOpacity, cardScale, onFinish, reduceMotion]);
 
   useEffect(() => {
-    Animated.parallel([
+    if (reduceMotion) {
+      sfx.playSfx(STANDARD_SOUND_EFFECTS.CLEAR);
+      const autoClose = setTimeout(() => dismissOverlay(), 1100);
+      return () => clearTimeout(autoClose);
+    }
+
+    const enterAnim = Animated.parallel([
       Animated.spring(cardScale, {
         toValue: 1,
         stiffness: 200,
-        damping: 14,
+        damping: 16,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(cardOpacity, {
         toValue: 1,
-        duration: 200,
+        duration: 180,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-    ]).start();
+    ]);
+    enterAnim.start();
 
     const popNums = () => {
-      numScale.setValue(1.22);
+      numScale.setValue(1.18);
       Animated.spring(numScale, {
         toValue: 1,
         stiffness: 210,
-        damping: 12,
+        damping: 13,
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
     };
@@ -78,86 +130,102 @@ export function RelicScoreOverlay({
     const relicSteps = hand.steps.filter((s) => s.kind === 'RELIC');
     const timers: ReturnType<typeof setTimeout>[] = [];
 
-    // Step 1: Add tile chip values
     timers.push(
       setTimeout(() => {
         setChips(hand.baseChips);
         setMult(hand.baseMult);
-        setStepCaption('Valor de fichas sumado');
+        setStepCaption(t('relic.score_tiles_added'));
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.CLEAR);
         popNums();
-      }, 520),
+      }, 480),
     );
 
-    // Step 2..N: Each triggered Relic pops inside the card
     relicSteps.forEach((step, idx) => {
       timers.push(
         setTimeout(() => {
           const r = relicById.get(step.sourceId);
           setActiveRelic({
-            name: r?.name ?? 'Reliquia',
+            name: r?.name ?? 'Relic',
             iconKey: r?.iconKey ?? 'prism',
             accentColor: r?.accentColor ?? accentColor,
             label: step.label,
           });
-          setStepCaption(`${r?.name ?? 'Reliquia'} activada`);
+          setStepCaption(t('relic.score_relic_triggered', { name: r?.name ?? 'Relic' }));
           setChips(step.chipsAfter);
           setMult(step.multAfter);
+          const relicCue =
+            idx === 0
+              ? STANDARD_SOUND_EFFECTS.COMBO
+              : idx === 1
+                ? UI_SOUND_EFFECTS.COMBO_SUPER
+                : UI_SOUND_EFFECTS.COMBO_MEGA;
+          sfx.playSfx(relicCue);
           popNums();
-        }, 520 + (idx + 1) * STEP_MS),
+        }, 480 + (idx + 1) * STEP_MS),
       );
     });
 
-    // Final Step: Reveal Total Points
-    const totalDelay = 520 + (relicSteps.length + 1) * STEP_MS;
+    const totalDelay = 480 + (relicSteps.length + 1) * STEP_MS;
     timers.push(
       setTimeout(() => {
         setActiveRelic(null);
         setChips(hand.finalChips);
         setMult(hand.finalMult);
-        setStepCaption('Puntuacion final');
+        setStepCaption(t('relic.score_final'));
         setShowTotal(true);
-        totalScale.setValue(0.5);
+        sfx.playSfx(
+          relicSteps.length >= 2
+            ? UI_SOUND_EFFECTS.COMBO_MEGA
+            : STANDARD_SOUND_EFFECTS.UI_CONFIRM,
+        );
+        totalScale.setValue(0.75);
         Animated.spring(totalScale, {
           toValue: 1,
-          stiffness: 180,
-          damping: 11,
+          stiffness: 190,
+          damping: 13,
           useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }, totalDelay),
     );
 
-    // Auto-close smoothly
     timers.push(
       setTimeout(() => {
-        onFinish();
-      }, totalDelay + 1250),
+        dismissOverlay();
+      }, totalDelay + 1150),
     );
 
     return () => {
-      timers.forEach((t) => clearTimeout(t));
+      enterAnim.stop();
+      timers.forEach((timer) => clearTimeout(timer));
     };
   }, [
     accentColor,
     cardOpacity,
     cardScale,
+    dismissOverlay,
     hand,
     numScale,
-    onFinish,
+    reduceMotion,
     relics,
+    sfx,
+    t,
     totalScale,
   ]);
 
   return (
     <Pressable
       style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
-      onPress={onFinish}
+      onPress={() => {
+        sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+        dismissOverlay();
+      }}
     >
       <Animated.View
         style={[
           styles.card,
           {
             backgroundColor: theme.surface,
-            borderColor: showTotal ? theme.success : accentColor,
+            borderColor: showTotal ? theme.success : theme.borderStrong,
             opacity: cardOpacity,
             transform: [{ scale: cardScale }],
           },
@@ -174,35 +242,47 @@ export function RelicScoreOverlay({
             <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
               {hand.patternName}{' '}
               <Text style={[styles.lvlText, { color: theme.textSecondary }]}>
-                Nv.{hand.patternLevel}
+                {t('relic.lvl_prefix', { n: hand.patternLevel })}
               </Text>
             </Text>
           </View>
         </View>
 
-        {/* Big Centered Base x Mult Boxes */}
         <Animated.View
           style={[styles.formulaRow, { transform: [{ scale: numScale }] }]}
         >
-          <View style={[styles.bigPill, { backgroundColor: '#0891B2' }]}>
-            <Text style={styles.pillLabel}>BASE</Text>
-            <Text style={styles.pillValue}>{chips}</Text>
+          <View
+            style={[
+              styles.bigPill,
+              { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderDefault },
+            ]}
+          >
+            <Text style={[styles.pillLabel, { color: theme.textSecondary }]}>
+              {t('relic.score_base')}
+            </Text>
+            <Text style={[styles.pillValue, { color: cyanAccent }]}>{chips}</Text>
           </View>
-          <Text style={[styles.timesSign, { color: theme.warning }]}>×</Text>
-          <View style={[styles.bigPill, { backgroundColor: accentColor }]}>
-            <Text style={styles.pillLabel}>MULT</Text>
-            <Text style={styles.pillValue}>{mult}</Text>
+          <Text style={[styles.timesSign, { color: theme.textTertiary }]}>×</Text>
+          <View
+            style={[
+              styles.bigPill,
+              { backgroundColor: theme.surfaceSubdued, borderColor: theme.borderDefault },
+            ]}
+          >
+            <Text style={[styles.pillLabel, { color: theme.textSecondary }]}>
+              {t('relic.score_mult')}
+            </Text>
+            <Text style={[styles.pillValue, { color: accentColor }]}>{mult}</Text>
           </View>
         </Animated.View>
 
-        {/* Active Relic Trigger Showcase */}
         <View style={styles.stageArea}>
           {showTotal ? (
             <Animated.View
               style={[
                 styles.totalBanner,
                 {
-                  backgroundColor: `${theme.success}20`,
+                  backgroundColor: blendHex(theme.surface, theme.success, TINT_RATIO.subtle),
                   borderColor: theme.success,
                   transform: [{ scale: totalScale }],
                 },
@@ -225,7 +305,7 @@ export function RelicScoreOverlay({
               <RelicEmblem
                 iconKey={activeRelic.iconKey}
                 color={activeRelic.accentColor}
-                size={44}
+                size={40}
               />
               <View style={styles.relicInfo}>
                 <Text style={[styles.relicName, { color: theme.textPrimary }]}>
@@ -238,13 +318,13 @@ export function RelicScoreOverlay({
             </View>
           ) : (
             <Text style={[TYPOGRAPHY.caption, { color: theme.textSecondary }]}>
-              Calculando bonificaciones...
+              {t('relic.score_calculating')}
             </Text>
           )}
         </View>
 
         <Text style={[styles.skipHint, { color: theme.textTertiary }]}>
-          Toca para continuar
+          {t('relic.score_tap_continue')}
         </Text>
       </Animated.View>
     </Pressable>
@@ -264,7 +344,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 320,
     borderRadius: RADIUS.xl,
-    borderWidth: BORDER_WIDTH.thick,
+    borderWidth: BORDER_WIDTH.thin,
     padding: SPACING.s5,
     alignItems: 'center',
     gap: SPACING.s4,
@@ -282,33 +362,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  titleWrap: { flex: 1 },
-  overline: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
-  lvlText: { fontSize: 13, fontWeight: '600' },
+  titleWrap: {
+    flex: 1,
+  },
+  overline: {
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
+  },
+  lvlText: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    fontWeight: '600',
+  },
   formulaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: SPACING.s3,
     width: '100%',
   },
   bigPill: {
     flex: 1,
     borderRadius: RADIUS.lg,
-    paddingVertical: 10,
+    borderWidth: BORDER_WIDTH.thin,
+    paddingVertical: SPACING.s2,
     alignItems: 'center',
   },
   pillLabel: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    opacity: 0.85,
+    fontSize: TYPOGRAPHY.overline.fontSize,
+    lineHeight: TYPOGRAPHY.overline.lineHeight,
+    fontWeight: TYPOGRAPHY.overline.fontWeight,
+    letterSpacing: LETTER_SPACING.overline,
   },
-  pillValue: { color: '#FFFFFF', fontSize: 26, fontWeight: '800' },
-  timesSign: { fontSize: 24, fontWeight: '800' },
+  pillValue: {
+    fontSize: TYPOGRAPHY.title1.fontSize,
+    lineHeight: TYPOGRAPHY.title1.lineHeight,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  timesSign: {
+    fontSize: TYPOGRAPHY.title1.fontSize,
+    fontWeight: '800',
+  },
   stageArea: {
     width: '100%',
-    minHeight: 62,
+    minHeight: 60,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -316,21 +416,43 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 8,
+    gap: SPACING.s3,
+    padding: SPACING.s2,
     borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
+    borderWidth: BORDER_WIDTH.thin,
   },
-  relicInfo: { flex: 1 },
-  relicName: { fontSize: 14, fontWeight: '800' },
-  relicBonus: { fontSize: 13, fontWeight: '800', marginTop: 2 },
+  relicInfo: {
+    flex: 1,
+  },
+  relicName: {
+    fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+    lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
+    fontWeight: '700',
+  },
+  relicBonus: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '800',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   totalBanner: {
     width: '100%',
     borderRadius: RADIUS.lg,
-    borderWidth: 2,
-    paddingVertical: 10,
+    borderWidth: BORDER_WIDTH.thick,
+    paddingVertical: SPACING.s2,
     alignItems: 'center',
   },
-  totalText: { fontSize: 26, fontWeight: '800', letterSpacing: 0.5 },
-  skipHint: { fontSize: 11, fontWeight: '600' },
+  totalText: {
+    fontSize: TYPOGRAPHY.title1.fontSize,
+    lineHeight: TYPOGRAPHY.title1.lineHeight,
+    fontWeight: '800',
+    letterSpacing: LETTER_SPACING.overline,
+    fontVariant: ['tabular-nums'],
+  },
+  skipHint: {
+    fontSize: TYPOGRAPHY.caption.fontSize,
+    lineHeight: TYPOGRAPHY.caption.lineHeight,
+    fontWeight: '500',
+  },
 });

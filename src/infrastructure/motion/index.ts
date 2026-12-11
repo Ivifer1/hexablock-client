@@ -15,15 +15,20 @@ export {
   AnimatedClearPop,
   AnimatedDragGhost,
   AnimatedDropIn,
+  AnimatedGlide,
   AnimatedTilePop,
   AnimatedTileSlide,
+  OrbitalCarousel,
   reanimatedMotionAdapter,
   useDragGhostController,
   type AnimatedArcFlightProps,
   type AnimatedClearPopProps,
   type AnimatedDragGhostProps,
   type AnimatedDropInProps,
+  type AnimatedGlideProps,
   type DragGhostController,
+  type OrbitalCarouselProps,
+  type OrbitalCarouselRenderItemProps,
 } from './ReanimatedMotionAdapter';
 export { MOTION_SPRINGS, MOTION_TIMINGS } from './presets';
 export { useReducedMotion } from './useReducedMotion';

@@ -3,7 +3,11 @@ import { AccessibilityInfo, View as mockRNView } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { StaticTextCatalog } from '../../src/adapters/i18n';
 import { InMemoryHomeSessionReader } from '../../src/adapters/presentation';
-import type { HomeDestination, SupportedLocale } from '../../src/application/ports';
+import type {
+  HomeDestination,
+  IBackendStatusPort,
+  SupportedLocale,
+} from '../../src/application/ports';
 import { CompositionRoot } from '../../src/infrastructure/CompositionRoot';
 import { HomeScreen } from '../../src/infrastructure/HomeScreen';
 import {
@@ -19,6 +23,9 @@ const mockCreateElement = createElement;
 
 jest.mock('react-native-svg', () => ({
   __esModule: true,
+  default: ({ children, testID }: { readonly children?: unknown; readonly testID?: string }) =>
+    mockCreateElement(mockRNView, { testID: testID ?? 'svg-root' }, children as never),
+  Path: () => mockCreateElement(mockRNView, {}),
   SvgXml: ({ xml, testID }: { readonly xml: string; readonly testID?: string }) =>
     mockCreateElement(mockRNView, {
       testID: testID ?? 'svg-xml',
@@ -45,6 +52,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     readonly isPointsAvailable?: boolean;
     readonly isAuthenticated?: boolean;
     readonly displayName?: string | null;
+    readonly backendStatusPort?: IBackendStatusPort;
   } = {}) {
     const navigated: HomeDestination[] = [];
     const sessionReader = new InMemoryHomeSessionReader({
@@ -55,7 +63,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
       options.registrations ?? DEFAULT_HOME_MODE_REGISTRATIONS,
       { navigate: (destination) => navigated.push(destination) },
       new StaticTextCatalog(HOME_TEXT_CATALOG, options.locale ?? 'es'),
-      { sessionReader },
+      { sessionReader, backendStatusPort: options.backendStatusPort },
     );
     root.initializeHome(options.state ?? 'NORMAL', options.isPointsAvailable ?? true);
 
@@ -160,12 +168,14 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     });
   });
 
-  it('should_render_entry_kind_badge_and_update_preview_when_mode_is_tapped', async () => {
+  it('should_render_progress_indicator_and_update_preview_when_mode_is_tapped', async () => {
     // Arrange
-    const { getByLabelText, getByText, getByTestId, rerenderLatest } = await renderHome();
+    const { getByLabelText, getByText, getByTestId, queryByTestId, rerenderLatest } =
+      await renderHome();
 
     // Assert initial
-    expect(getByText('Partida directa')).toBeTruthy();
+    expect(getByText('Sin récord aún')).toBeTruthy();
+    expect(queryByTestId('home-entry-kind-badge')).toBeNull();
     const initialPreviewLabel = getByTestId('home-center-preview').props.accessibilityLabel;
 
     // Act
@@ -174,8 +184,11 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
     // Assert updated
     await waitFor(() => {
-      expect(getByText('Por niveles')).toBeTruthy();
-      expect(getByText('Niveles: 0 de 15')).toBeTruthy();
+      expect(getByText('0/15')).toBeTruthy();
+      expect(getByText('niveles')).toBeTruthy();
+      expect(getByTestId('home-progress-indicator').props.accessibilityLabel).toBe(
+        'Por niveles, Niveles: 0 de 15',
+      );
       const updatedPreviewLabel = getByTestId('home-center-preview').props.accessibilityLabel;
       expect(updatedPreviewLabel).not.toBe(initialPreviewLabel);
     });
@@ -193,14 +206,14 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     });
   });
 
-  it('should_render_error_message_once_without_progress_badge_when_progress_read_fails', async () => {
+  it('should_render_error_message_once_without_progress_indicator_when_progress_read_fails', async () => {
     // Arrange & Act
     const { getAllByText, queryByTestId } = await renderHome({ state: 'ERROR' });
 
     // Assert
     await waitFor(() => {
       expect(getAllByText('No se pudo cargar tu progreso')).toHaveLength(1);
-      expect(queryByTestId('home-progress-badge')).toBeNull();
+      expect(queryByTestId('home-progress-indicator')).toBeNull();
     });
   });
 
@@ -216,19 +229,132 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
   it('should_open_login_when_session_indicator_is_tapped_without_session', async () => {
     // Arrange
-    const { getByLabelText, getByTestId, getByText, queryByTestId, navigated } = await renderHome({
+    const { getByLabelText, getByTestId, getByText, navigated } = await renderHome({
       isAuthenticated: false,
     });
 
     // Assert & Act
     expect(getByText('Iniciar sesión')).toBeTruthy();
     expect(getByLabelText('Iniciar sesión')).toBeTruthy();
-    expect(queryByTestId('home-session-active-dot')).toBeNull();
+    expect(getByTestId('home-session-active-dot')).toBeTruthy();
     await fireEvent.press(getByTestId('home-session-button'));
 
     // Assert
     await waitFor(() => {
       expect(navigated).toEqual(['LOGIN']);
+    });
+  });
+
+  it('should_show_yellow_dot_while_connecting_and_green_when_remote_backend_responds', async () => {
+    // Arrange
+    let resolveHealth!: (status: 'ONLINE') => void;
+    let currentStatus: 'CONNECTING' | 'ONLINE' = 'CONNECTING';
+    const backendStatusPort: IBackendStatusPort = {
+      getStatus: () => currentStatus,
+      checkHealth: () =>
+        new Promise((resolve) => {
+          resolveHealth = (status) => {
+            currentStatus = status;
+            resolve(status);
+          };
+        }),
+    };
+    const { getByTestId, rerenderLatest } = await renderHome({
+      isAuthenticated: false,
+      backendStatusPort,
+    });
+
+    // Assert connecting state (yellow)
+    const connectingDot = getByTestId('home-session-active-dot');
+    expect(connectingDot.props.accessibilityLabel).toBe('backend-status-connecting');
+    expect(connectingDot.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ backgroundColor: LIGHT_THEME.warning })]),
+    );
+
+    // Act: backend wakes up and responds OK
+    await act(async () => {
+      resolveHealth('ONLINE');
+      await Promise.resolve();
+    });
+    await rerenderLatest();
+
+    // Assert online state (green)
+    const onlineDot = getByTestId('home-session-active-dot');
+    expect(onlineDot.props.accessibilityLabel).toBe('backend-status-online');
+    expect(onlineDot.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ backgroundColor: LIGHT_THEME.success })]),
+    );
+  });
+
+  it('should_show_gray_dot_when_backend_is_local_or_offline', async () => {
+    // Arrange
+    const localPort: IBackendStatusPort = {
+      getStatus: () => 'LOCAL',
+      checkHealth: () => Promise.resolve('LOCAL'),
+    };
+    const { getByTestId } = await renderHome({
+      isAuthenticated: true,
+      displayName: 'Leonardo',
+      backendStatusPort: localPort,
+    });
+
+    // Assert
+    const dot = getByTestId('home-session-active-dot');
+    expect(dot.props.accessibilityLabel).toBe('backend-status-local');
+    expect(dot.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: LIGHT_THEME.textTertiary }),
+      ]),
+    );
+  });
+
+  it('should_display_hydrated_best_score_for_lines_and_merge_on_home', async () => {
+    // Arrange
+    const sessionReader = new InMemoryHomeSessionReader({
+      isAuthenticated: true,
+      displayName: 'Leonardo',
+    });
+    const fetchFn = jest.fn(async (url: string) => {
+      if (url.includes('/api/v1/progress/hexa-lines')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ gameId: 'hexa-lines', bestScore: 1250, levels: {} }),
+        } as unknown as Response;
+      }
+      if (url.includes('/api/v1/progress/hexa-merge')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ gameId: 'hexa-merge', bestScore: 2048, levels: {} }),
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'ok' }),
+      } as unknown as Response;
+    });
+    const root = new CompositionRoot(
+      DEFAULT_HOME_MODE_REGISTRATIONS,
+      { navigate: () => undefined },
+      new StaticTextCatalog(HOME_TEXT_CATALOG, 'es'),
+      {
+        sessionReader,
+        apiBaseUrl: 'https://hexablock-backend.onrender.com',
+        fetchFn,
+      },
+    );
+
+    // Act
+    root.initializeHome('NORMAL', true);
+
+    // Assert
+    await waitFor(() => {
+      const linesMode = root.homeOutput.current?.modes.find((m) => m.id === 'lines');
+      const mergeMode = root.homeOutput.current?.modes.find((m) => m.id === 'merge');
+      expect(linesMode?.progress).toEqual({ kind: 'BEST', value: 1250 });
+      expect(mergeMode?.progress).toEqual({ kind: 'BEST', value: 2048 });
     });
   });
 
@@ -269,32 +395,29 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     expect(hasScrollViewNode(toJSON())).toBe(false);
   });
 
-  it('should_render_integrated_mode_labels_on_mode_tiles_when_home_loads', async () => {
+  it('should_render_lateral_peeks_without_side_labels_and_mini_icon_constellation_when_home_loads', async () => {
     // Arrange & Act
-    const { getByTestId } = await renderHome();
-    const extractText = (node: ReturnType<typeof getByTestId>): string => {
-      const children = node.props.children;
-      if (typeof children === 'string') return children;
-      if (Array.isArray(children)) {
-        return children.map((child) => (typeof child === 'string' ? child : extractText(child))).join('');
-      }
-      return children && typeof children === 'object' && 'props' in children
-        ? extractText(children as ReturnType<typeof getByTestId>)
-        : '';
-    };
+    const { getByTestId, queryByTestId } = await renderHome();
 
-    // Assert
-    expect(extractText(getByTestId('mode-tile-label-lines'))).toBe('Lines');
-    expect(extractText(getByTestId('mode-tile-label-merge'))).toBe('Merge');
-    expect(extractText(getByTestId('mode-tile-label-sort'))).toBe('Sort');
-    expect(extractText(getByTestId('mode-tile-label-fit'))).toBe('Fit');
+    // Assert: lateral peeks are interactive without side text labels
+    expect(getByTestId('home-prev-mode-button')).toBeTruthy();
+    expect(getByTestId('home-next-mode-button')).toBeTruthy();
+    expect(queryByTestId('home-prev-peek-label')).toBeNull();
+    expect(queryByTestId('home-next-peek-label')).toBeNull();
+
+    // Assert: mini-icon constellation renders all 5 modes with default (Lines) selected
+    expect(getByTestId('mode-tile-lines').props.accessibilityState).toEqual({ selected: true });
+    expect(getByTestId('mode-tile-merge')).toBeTruthy();
+    expect(getByTestId('mode-tile-sort')).toBeTruthy();
+    expect(getByTestId('mode-tile-fit')).toBeTruthy();
+    expect(getByTestId('mode-tile-relic')).toBeTruthy();
   });
 
   it('should_cycle_modes_when_previous_and_next_arrows_are_pressed', async () => {
     // Arrange
     const { getByTestId, getByLabelText, getByText, rerenderLatest } = await renderHome();
     const initialPreview = getByTestId('home-center-preview').props.accessibilityLabel;
-    expect(getByText('Partida directa')).toBeTruthy();
+    expect(getByText('Sin récord aún')).toBeTruthy();
 
     // Act: advance to Merge
     await fireEvent.press(getByTestId('home-next-mode-button'));
@@ -314,10 +437,11 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
     await fireEvent.press(getByTestId('home-prev-mode-button'));
     await rerenderLatest();
 
-    // Assert Fit selected with levels metadata
+    // Assert Fit selected with levels progress bar metadata
     await waitFor(() => {
       expect(getByLabelText('Jugar Hexa Fit')).toBeTruthy();
-      expect(getByText('Por niveles')).toBeTruthy();
+      expect(getByText('0/15')).toBeTruthy();
+      expect(getByText('niveles')).toBeTruthy();
     });
   });
 
@@ -343,8 +467,8 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
   it('should_switch_all_visible_texts_when_locale_changes_between_spanish_and_english', async () => {
     // Arrange
     const { getByLabelText, getByText, rerenderLatest } = await renderHome({ locale: 'es' });
-    expect(getByText('Cuatro juegos. Una aventura mental.')).toBeTruthy();
-    expect(getByText('Partida directa')).toBeTruthy();
+    expect(getByText('Cinco juegos. Una aventura mental.')).toBeTruthy();
+    expect(getByText('Sin récord aún')).toBeTruthy();
     expect(getByText('Jugar')).toBeTruthy();
 
     // Act
@@ -352,8 +476,8 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
     // Assert
     await waitFor(() => {
-      expect(getByText('Four games. One mental adventure.')).toBeTruthy();
-      expect(getByText('Direct play')).toBeTruthy();
+      expect(getByText('Five games. One mental adventure.')).toBeTruthy();
+      expect(getByText('No best score yet')).toBeTruthy();
       expect(getByText('Play')).toBeTruthy();
       expect(getByLabelText('Play Hexa Lines')).toBeTruthy();
       expect(getByText('Sign in')).toBeTruthy();

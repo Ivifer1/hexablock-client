@@ -1,6 +1,12 @@
 import { Text, View } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
-import { DARK_THEME, LIGHT_THEME, scaleButtonSize } from '../../src/infrastructure/theme';
+import {
+  BORDER_WIDTH,
+  DARK_THEME,
+  LIGHT_THEME,
+  blendHex,
+  scaleButtonSize,
+} from '../../src/infrastructure/theme';
 import {
   AppButton,
   type AppButtonVariant,
@@ -53,6 +59,7 @@ describe('AppButton standardized UI component', () => {
     ['outline', false, LIGHT_THEME.surface, LIGHT_THEME.textPrimary],
     ['ghost', true, 'transparent', DARK_THEME.primaryHover],
     ['danger', true, DARK_THEME.danger, DARK_THEME.primaryFg],
+    ['dangerOutline', false, blendHex(LIGHT_THEME.surface, LIGHT_THEME.danger, 0.04), LIGHT_THEME.danger],
   ])(
     'should_apply_theme_colors_for_%s_variant_when_isDark_is_%s',
     async (variant, isDark, expectedBg, expectedText) => {
@@ -76,6 +83,9 @@ describe('AppButton standardized UI component', () => {
       const labelStyle = flattenStyle(getByText('Styled').props.style);
       expect(buttonStyle.backgroundColor).toBe(expectedBg);
       expect(labelStyle.color).toBe(expectedText);
+      if (variant === 'outline' || variant === 'dangerOutline' || variant === 'secondary') {
+        expect(buttonStyle.borderWidth).toBe(BORDER_WIDTH.thin);
+      }
     },
   );
 

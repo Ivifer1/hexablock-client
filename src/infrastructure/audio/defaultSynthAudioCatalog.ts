@@ -1,6 +1,8 @@
 import {
+  STANDARD_MUSIC_TRACKS,
   STANDARD_SOUND_EFFECTS,
   type AudioResourceSource,
+  type MusicTrackId,
   type SoundEffectId,
 } from '../../application/ports';
 
@@ -14,6 +16,20 @@ export const UI_SOUND_EFFECTS = {
   COMBO_SUPER: 'game.combo.super',
   COMBO_MEGA: 'game.combo.mega',
 } as const;
+
+/**
+ * Additional mode-specific background music track identifiers extending
+ * STANDARD_MUSIC_TRACKS via open string MusicTrackId (OCP).
+ */
+export const EXTENDED_MUSIC_TRACKS = {
+  RELIC: 'music.relic',
+} as const;
+
+export const DEFAULT_SYNTH_MUSIC_CATALOG: Readonly<Record<MusicTrackId, AudioResourceSource>> = {
+  [STANDARD_MUSIC_TRACKS.MENU]: 'synth:music.menu',
+  [STANDARD_MUSIC_TRACKS.GAMEPLAY]: 'synth:music.gameplay',
+  [EXTENDED_MUSIC_TRACKS.RELIC]: 'synth:music.relic',
+};
 
 export const DEFAULT_SYNTH_SFX_CATALOG: Readonly<Record<SoundEffectId, AudioResourceSource>> = {
   [STANDARD_SOUND_EFFECTS.UI_TAP]: 'synth:ui.tap',
