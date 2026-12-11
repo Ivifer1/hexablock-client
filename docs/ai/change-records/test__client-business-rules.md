@@ -108,3 +108,59 @@ Risk: none. The replaced API has one suite consumer; shared support is not modif
   helpers and technical suite, and remove this unit's documentation entries.
 - Risk: none. Only exclusive test support changes; no production, shared helpers, stored data,
   framework, dependency, runner, CI, public application contract or diagram changes.
+
+
+## Sort test-only adaptation (2026-12-11)
+
+- Authorization: adapt Sort tests, not production; preserve the requested `api` fluent layout.
+- Baseline: the original 18 tests passed, including three now-superseded expectations.
+- Replace mixed inline setup with exclusive Mother/gameplay/stack/progress/catalog APIs.
+- Preserve valid placement/rejection, transfer/tie/cascade, goal/loss, scoring/progress,
+  value-object immutability, seeded generation and level-shape/preset coverage.
+- Focused22: 19 passed and three failed by assertions, not runtime errors:
+  whole-pile clear leaves amber, real level5 does not clear at10, and real Sort permits undo.
+- Real factory undo configuration and later-level threshold are deliberately retained in
+  the SUT wiring; the support does not mask either mismatch with a custom override.
+- Given arranges data and prior actions; When has no parameters; Then owns assertions.
+  The scoring oracle is literal170, not a duplicate calculation of the scoring algorithm.
+- No meaningful implementation GREEN is claimed. Source fixes require separate scope;
+  runtime app demonstration is N/A for this test-only unit.
+- Rollback: restore the prior Sort suite, remove its new exclusive support and two additional
+  suites, and remove this unit's documentation entries; no other variant is affected.
+- Risk: none. Exclusive tests/support only; no production, shared helper, public application
+  contract, stored format, dependency, runner, CI, security, concurrency or diagram changes.
+- Full verification: 91 Jest suites (90 passed, one failed), 661 tests (658 passed,
+  the same three specification failures), plus 19 startup tests passed. Typecheck and lint
+  exit0; five pre-existing file-length warnings remain. Parent focused spotcheck22 matches.
+- Seven isolated regressions produced new assertion failures beyond the known baseline:
+  valid placement, transfers, tie preference, victory, full-board defeat, transfer scoring
+  and lower-tile preservation during transfer. Zero runtime-error suites were counted.
+- Equivalent scoring addition order retained exactly the same three known failures;
+  this is baseline equivalence, not an all-green result. Temporary source bytes restored.
+- Local state remains uncommitted and partial because production does not meet these rules;
+  no publication or successful CI is claimed. Other variants/application remain deferred.
+- Native assessment after explicitly selecting all seven new test/support files:
+  medium / under_budget, review_due=false; no review started or approval invented.
+
+### Confirmed team-rule correction (2026-12-11)
+
+- The user explicitly superseded the three earlier Sort expectations: preserve lower colors,
+  use progressive thresholds, and allow the latest move to be undone. The RED report above
+  is historical evidence, not an outstanding production-fix requirement.
+- Reproduced the previous 19 passed / 3 failed baseline before updating expectations.
+- Updated those three stories without mocks or overrides of the factory/level policy.
+  Added separate twelve-tile boundary and second-undo rejection stories to preserve the
+  original single-move history behavior. Now 18 gameplay + 3 stack + 3 technical examples.
+- Then checks exact residual tiles, clear/goal telemetry and events, no-clear behavior below
+  the threshold, and full state/random/history restoration on undo. Existing production,
+  shared support, dependencies, CI, UI and diagrams remain unchanged. Risk: none.
+- Final focused: 24/24. Full runner: 91/91 suites, 663/663 Jest + 19/19 startup;
+  typecheck/lint exit0, with the same five pre-existing file-length warnings.
+- New physical scratch probes all fail through assertions, with no runtime-error suites:
+  removing lower colors (1 failure), forcing threshold10 (1), unlimited undo (2).
+  Equivalent threshold comparison passes24/24; the isolated baseline also passes24/24.
+  Earlier seven sensitivity checks remain historical evidence of the unchanged scenarios.
+- Parent ran focused24/24 and diff --check on the final normalized candidate. Runtime
+  harness N/A: tests-only change with no application behavior change. No publication.
+- Rollback boundary remains this Sort-only test/support/documentation unit; no app runtime
+  demonstration is applicable because production behavior is unchanged.

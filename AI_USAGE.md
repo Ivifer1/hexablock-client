@@ -149,3 +149,23 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
   checks, retain every official solution and expose defined movement/time star boundaries.
 - **Boundaries:** no production, other variant, shared helper, UI, runner, CI, dependency or
   diagram changes. Observed verification is recorded in the branch change record.
+
+
+## Sort gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded mapping used GPT-6.1-sol.
+- **Human direction:** apply the reviewed game rules and classroom testing structure to Sort.
+- **Changes:** exclusive Mothers/APIs and clean stories; retain stack-domain and separate
+  deterministic-source/catalog checks. Replace three obsolete expectations with approved rules.
+- **Boundaries:** production remains unchanged. Three real specification assertions remain RED;
+  no tests are skipped or weakened. No dependency, runner, CI, diagram or publication changes.
+
+### Sort team-rule clarification (2026-12-11)
+
+- Human direction supersedes the three previous expectations with the existing team rules:
+  retain lower colors after top-group clearing, use progressive level thresholds, and allow
+  undo of the latest move only. Adapted tests, not production.
+- Added the level-five twelve-tile boundary and explicit second-undo rejection as separate
+  clean stories. Assertions remain exact; no skipped tests or source-rule overrides.
+- Final verification evidence belongs to the existing change record. No publication.

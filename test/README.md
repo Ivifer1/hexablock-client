@@ -138,3 +138,34 @@ examples remain. Full six-step rotations arrange extra spent moves without chang
 and exhaustion, the 15 definitions' identity/connectivity/area/piece/threshold checks, and
 progressive figure size/piece count. The independent connectivity check is a data oracle,
 not a reimplementation of the game's scoring or completion rule. Production is unchanged.
+
+## Sort stories
+
+Gameplay: [hexa-sort.test.ts](domain/variants/hexa-sort/hexa-sort.test.ts), using
+[SortMother](support/variants/hexa-sort/sort.mother.ts),
+[SortTestAPI](support/variants/hexa-sort/sort.test-api.ts) and
+[SortProgressTestAPI](support/variants/hexa-sort/sort-progress.test-api.ts).
+
+**When:** the prepared stack is placed, except S09 (undo) and S10 (score/progress read).
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| S01 | Exception | An occupied cell, outside coordinate or level hole. | Reject without changing the board, offered stack, score, moves, goals, telemetry, random state or history; no events. |
+| S02 | Happy path | An empty cell and a two-cyan offer followed by two violet tiles. | Place the offer, draw violet, count the move and report its position/event. |
+| S03 | Happy path | Matching adjacent groups of four and two, or tied groups of three. | Transfer into the larger group; on a tie favor the newly placed pile. |
+| S04 | Happy path | Transferring rose exposes emerald next to an emerald pile. | Continue both transfers until equilibrium. |
+| S05 | Boundary | Six cyan above two amber, and an adjacent offer of four cyan. | Clear the ten cyan, preserve both amber, empty the offered cell, add one goal and report the clear. |
+| S06 | Happy path | Two of three goals and a final clear within reach. | Win at three goals and report completion. |
+| S07 | Exception | Only one free cell remains, and no goal can be reached. | Filling it leaves no moves and loses. |
+| S08 | Boundary | Real level five, seven rose tiles and a separate offer of three or five. | Ten stays below the twelve-tile threshold without a clear or goal; twelve clears and adds one goal. |
+| S09 | Happy path / exception | Two valid moves played with the real Sort factory; separately the latest move already undone. | Undo restores the previous board, offered stack, score, moves and random snapshot; redo becomes available. A second undo rejects without effects. |
+| S10 | Happy path | Four transferred tiles, one clear and three cascade steps; separately incomplete/won progress. | Earn 170 points; extract score and completion without stars. |
+
+The former 18 mixed examples are represented by 18 gameplay/scoring/progress stories,
+three [ColorStack domain stories](domain/variants/hexa-sort/color-stack.test.ts) and three
+[technical source/catalog checks](technical/variants/hexa-sort-catalog.test.ts).
+Top-run extraction preserves lower colors during transfers and goal clearing. The team-defined
+rules were explicitly confirmed by the user on 2026-12-11: clear only the matching top group,
+respect each level's configured threshold, and permit undo of the latest move only. This
+supersedes the earlier whole-pile, fixed-ten and no-undo interpretations; the historical RED
+results are retained in the change record. No production rule was changed to make tests pass.
