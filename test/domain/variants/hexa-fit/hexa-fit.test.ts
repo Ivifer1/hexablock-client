@@ -115,25 +115,117 @@ describe('Hexa Fit gameplay (UC-001..UC-004)', () => {
       .thenFigureShouldBeCompletedWithStars(3);
   });
 
-  it.each([
-    [4, 30, 3], [5, 30, 2], [4, 31, 2],
-    [7, 90, 2], [8, 90, 1], [7, 91, 1],
-    [3, 45, 2], [3, 150, 1],
-  ])('should_award_the_configured_stars_when_the_figure_is_completed_in_%i_moves_and_%i_seconds',
-    (moves, seconds, stars) => {
-      // Given
-      const api = FitTestAPI.create()
-        .givenFinishAfterMovesAndSeconds(moves, seconds);
+  it('should_award_three_stars_when_both_three_star_limits_are_met_exactly', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(4, 30);
 
-      // When
-      api
-        .whenPreparedMoveIsApplied();
+    // When
+    api
+      .whenPreparedMoveIsApplied();
 
-      // Then
-      api
-        .thenFigureShouldBeCompletedWithStars(stars);
-    },
-  );
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(3);
+  });
+
+  it('should_award_two_stars_when_moves_exceed_the_three_star_limit', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(5, 30);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(2);
+  });
+
+  it('should_award_two_stars_when_time_exceeds_the_three_star_limit', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(4, 31);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(2);
+  });
+
+  it('should_award_two_stars_when_both_two_star_limits_are_met_exactly', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(7, 90);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(2);
+  });
+
+  it('should_award_one_star_when_moves_exceed_the_two_star_limit', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(8, 90);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(1);
+  });
+
+  it('should_award_one_star_when_time_exceeds_the_two_star_limit', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(7, 91);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(1);
+  });
+
+  it('should_award_two_stars_when_three_placements_finish_in_forty_five_seconds', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(3, 45);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(2);
+  });
+
+  it('should_award_one_star_when_three_placements_finish_in_one_hundred_fifty_seconds', () => {
+    // Given
+    const api = FitTestAPI.create()
+      .givenFinishAfterMovesAndSeconds(3, 150);
+
+    // When
+    api
+      .whenPreparedMoveIsApplied();
+
+    // Then
+    api
+      .thenFigureShouldBeCompletedWithStars(1);
+  });
 
   it('should_restore_the_initial_puzzle_when_all_four_actions_are_undone', () => {
     // Given

@@ -129,6 +129,7 @@ examples; the API assembles the real factory/engine and observes public outcomes
 
 The former eight mixed scenarios are preserved as 33 gameplay examples and three technical
 examples. Fifteen gameplay examples play the existing official solutions, not new levels.
+Each star-rating example is an individually named Given/When/Then story, not a positional numeric table.
 Six explicit boundary examples isolate movement/time limits; the original 18/45/150-second
 examples remain. Full six-step rotations arrange extra spent moves without changing shape.
 
