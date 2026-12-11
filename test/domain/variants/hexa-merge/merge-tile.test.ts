@@ -1,42 +1,153 @@
-import { HexaMergeTestAPI } from '../../../_support/variants/hexa-merge/hexa-merge-test-api';
+import { MergeTileTestAPI } from '../../../support/variants/hexa-merge/merge-tile.test-api';
 
-describe('MergeTile (C-003 IMergeable<T>)', () => {
-  it('should_merge_equal_power_of_two_tiles_and_reject_unequal_tiles_when_try_merge_is_called', () => {
+describe('Merge tile values and compatibility (C-003)', () => {
+  it('should_produce_8_when_two_4_tiles_are_combined', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeTileTestAPI.create();
+    api
+      .givenTiles(4, 4);
 
     // When (Act)
-    const mergedEqual = api.tryMergeTiles(4, 4);
-    const mergedHigh = api.tryMergeTiles(1024, 1024);
-    const mergedUnequal = api.tryMergeTiles(2, 4);
+    api
+      .whenTryingToMerge();
 
     // Then (Assert)
-    expect(mergedEqual).toBe(8);
-    expect(mergedHigh).toBe(2048);
-    expect(mergedUnequal).toBeUndefined();
+    api
+      .thenMergedValueIs(8);
   });
 
-  it('should_reject_non_power_of_two_or_non_positive_values_when_creating_merge_tile', () => {
+  it('should_produce_2048_when_two_1024_tiles_are_combined', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeTileTestAPI.create();
+    api
+      .givenTiles(1024, 1024);
 
-    // When & Then (Act & Assert)
-    expect(() => api.createTile(0)).toThrow();
-    expect(() => api.createTile(-2)).toThrow();
-    expect(() => api.createTile(1)).toThrow();
-    expect(() => api.createTile(3)).toThrow();
-    expect(() => api.createTile(6)).toThrow();
-    expect(() => api.createTile(2.5)).toThrow();
+    // When (Act)
+    api
+      .whenTryingToMerge();
+
+    // Then (Assert)
+    api
+      .thenMergedValueIs(2048);
   });
 
-  it('should_throw_when_mergeWith_is_called_with_incompatible_tile', () => {
+  it('should_produce_no_merge_when_values_are_unequal', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
-    const two = api.createTile(2);
-    const four = api.createTile(4);
+    const api = MergeTileTestAPI.create();
+    api
+      .givenTiles(2, 4);
 
-    // When & Then (Act & Assert)
-    expect(two.canMergeWith(four)).toBe(false);
-    expect(() => two.mergeWith(four)).toThrow();
+    // When (Act)
+    api
+      .whenTryingToMerge();
+
+    // Then (Assert)
+    api
+      .thenNoMergeIsProduced();
+  });
+
+  it('should_reject_value_when_it_is_zero', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenValueToCreate(0);
+
+    // When (Act)
+    api
+      .whenCreatingTile();
+
+    // Then (Assert)
+    api
+      .thenValueIsRejected();
+  });
+
+  it('should_reject_value_when_it_is_negative_two', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenValueToCreate(-2);
+
+    // When (Act)
+    api
+      .whenCreatingTile();
+
+    // Then (Assert)
+    api
+      .thenValueIsRejected();
+  });
+
+  it('should_reject_value_when_it_is_one', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenValueToCreate(1);
+
+    // When (Act)
+    api
+      .whenCreatingTile();
+
+    // Then (Assert)
+    api
+      .thenValueIsRejected();
+  });
+
+  it('should_reject_value_when_it_is_three', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenValueToCreate(3);
+
+    // When (Act)
+    api
+      .whenCreatingTile();
+
+    // Then (Assert)
+    api
+      .thenValueIsRejected();
+  });
+
+  it('should_reject_value_when_it_is_six', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenValueToCreate(6);
+
+    // When (Act)
+    api
+      .whenCreatingTile();
+
+    // Then (Assert)
+    api
+      .thenValueIsRejected();
+  });
+
+  it('should_reject_value_when_it_is_fractional', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenValueToCreate(2.5);
+
+    // When (Act)
+    api
+      .whenCreatingTile();
+
+    // Then (Assert)
+    api
+      .thenValueIsRejected();
+  });
+
+  it('should_reject_direct_merge_when_values_are_incompatible', () => {
+    // Given (Arrange)
+    const api = MergeTileTestAPI.create();
+    api
+      .givenTiles(2, 4);
+
+    // When (Act)
+    api
+      .whenMergingIncompatibleTiles();
+
+    // Then (Assert)
+    api
+      .thenIncompatibleMergeIsRejected();
   });
 });

@@ -164,3 +164,32 @@ Risk: none. The replaced API has one suite consumer; shared support is not modif
   harness N/A: tests-only change with no application behavior change. No publication.
 - Rollback boundary remains this Sort-only test/support/documentation unit; no app runtime
   demonstration is applicable because production behavior is unchanged.
+
+## Merge unit (2026-12-11)
+
+- Authorization: continue pending variants and use the available session model for the
+  previously blocked read-only map. Approved S5 distinguishes objective and endless play.
+- Original 22 mixed examples passed before edits. Preserve their observable checks in
+  37 gameplay/session/line/tile examples and 10 technical examples. Exclusive support now
+  separates fresh Mothers from focused APIs; clean tests have complete Given, parameterless
+  When and semantic Then, with the requested fluent layout.
+- Keep six literal edge coordinates, invalid-slide immutability, exact twelve-point scoring,
+  milestone/progress, objective victory, defeat, chains one through four and unrelated reset.
+  Preserve standard-session reproducibility, single-step undo, random restoration and identical
+  replay spawn; line movement records, no double merge, six invalid tile values, direct
+  incompatible rejection, geometry partitions/order, source and fake-token genericity.
+- No production implementation: pre-implementation behavioural RED is not applicable to
+  this test-only refactor. Physical isolated mutations establish sensitivity instead.
+- Focused 47/47; full 91 suites / 688 Jest plus 19 startup passed. Typecheck and lint exit0;
+  only five pre-existing file-length warnings. No runner/config/dependency changes.
+- Sixteen isolated broken-rule probes caused genuine assertion failures, not runtime errors:
+  scoring, spawn, endless status, objective status, defeat, chain increment, undo limit, RNG
+  restoration, tile doubling/validation/compatibility, line reuse, movement marks, geometry
+  partition, missing fours and numeric-only resolver. Equivalent sum order passed47/47.
+- Limits: the source mutation proves appearance of four, not the 90/10 distribution or a
+  standalone nondeterminism mutation. Invalid-slide and unrelated-chain checks remain exact
+  but have no dedicated mutation probe in this block. No stronger sensitivity claim is made.
+- Rollback: restore the five original Merge suites and their exclusive helper; remove the
+  new Merge support/technical suite and this unit's documentation. Other subjects unchanged.
+- Runtime harness: N/A; this unit exercises only in-memory domain behavior.
+- Risk: none. Exclusive test support only; public production contracts and shared helpers unchanged.

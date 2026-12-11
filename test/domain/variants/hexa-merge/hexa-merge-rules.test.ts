@@ -1,201 +1,245 @@
-import { HexaMergeTestAPI } from '../../../_support/variants/hexa-merge/hexa-merge-test-api';
+import { MergeTestAPI } from '../../../support/variants/hexa-merge/merge.test-api';
+import { MergeMother } from '../../../support/variants/hexa-merge/merge.mother';
 
-describe('HexaMergeRules, Scoring & TileSource (FR-019..FR-022, FR-024, NFR-001)', () => {
-  const Dir = HexaMergeTestAPI.directions();
-  const Status = HexaMergeTestAPI.statuses();
-  const Events = HexaMergeTestAPI.eventTypes();
-
-  it('should_slide_correctly_along_all_six_hex_directions_when_applied_on_radius_2_board', () => {
-    // Given (Arrange): a single tile at center (0, 0) can slide to the edge in every direction
-    const expectedEdgeByDir = [
-      { dir: Dir.EAST, q: 2, r: 0 },
-      { dir: Dir.WEST, q: -2, r: 0 },
-      { dir: Dir.NORTHEAST, q: 2, r: -2 },
-      { dir: Dir.SOUTHWEST, q: -2, r: 2 },
-      { dir: Dir.NORTHWEST, q: 0, r: -2 },
-      { dir: Dir.SOUTHEAST, q: 0, r: 2 },
-    ];
-
-    for (const { dir, q, r } of expectedEdgeByDir) {
-      const api = HexaMergeTestAPI.create().givenBoardWithTiles([{ q: 0, r: 0, value: 2 }], {
-        nextSpawnValues: [4],
-      });
-
-      // When (Act)
-      api.whenSliding(dir);
-
-      // Then (Assert)
-      expect(api.lastSucceeded).toBe(true);
-      expect(api.tileValueAt(q, r)).toBe(2);
-      expect(api.occupiedCount).toBe(2); // moved tile + 1 spawned tile
-    }
-  });
-
-  it('should_reject_slide_without_spawning_tile_when_board_does_not_change', () => {
-    // Given (Arrange): tile already at the EAST edge (2, 0)
-    const api = HexaMergeTestAPI.create().givenBoardWithTiles([{ q: 2, r: 0, value: 2 }], {
-      nextSpawnValues: [4],
-    });
-    const beforeSnapshot = api.boardSnapshot();
-    const beforeRandom = api.randomSnapshot;
-
-    // When (Act)
-    api.whenSliding(Dir.EAST);
-
-    // Then (Assert)
-    expect(api.lastSucceeded).toBe(false);
-    expect(api.moveCount).toBe(0);
-    expect(api.boardSnapshot()).toEqual(beforeSnapshot);
-    expect(api.randomSnapshot).toBe(beforeRandom);
-  });
-
-  it('should_spawn_reproducible_2_or_4_tiles_when_same_seed_is_provided', () => {
+describe('Hexa Merge gameplay (FR-019..FR-024)', () => {
+  it('should_slide_to_east_edge_and_spawn_one_tile_when_direction_is_east', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.centerTile(MergeMother.east()));
 
     // When (Act)
-    const runA = api.sampleTileSourceValues(12345, 50);
-    const runB = api.sampleTileSourceValues(12345, 50);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(runA).toEqual(runB);
-    expect(runA.every((v) => v === 2 || v === 4)).toBe(true);
-    expect(runA.includes(2)).toBe(true);
-    expect(runA.includes(4)).toBe(true);
+    api
+      .thenTileReachesEdge(2, 0);
   });
 
-  it('should_sum_values_of_all_merged_tiles_when_computing_turn_score', () => {
-    // Given (Arrange): row r=0 has [2, 2] and row r=1 has [4, 4] sliding EAST
-    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
-      [
-        { q: 0, r: 0, value: 2 },
-        { q: 1, r: 0, value: 2 },
-        { q: -1, r: 1, value: 4 },
-        { q: 0, r: 1, value: 4 },
-      ],
-      { nextSpawnValues: [2] },
-    );
-
-    // When (Act)
-    api.whenSliding(Dir.EAST);
-
-    // Then (Assert): 2+2=4 and 4+4=8 => 12 points
-    expect(api.lastSucceeded).toBe(true);
-    expect(api.tileValueAt(2, 0)).toBe(4);
-    expect(api.tileValueAt(1, 1)).toBe(8);
-    expect(api.lastPointsEarned).toBe(12);
-    expect(api.score).toBe(12);
-    expect(api.lastEventTypes).toContain(Events.TILES_MERGED);
-  });
-
-  it('should_emit_milestone_event_and_continue_playing_when_2048_is_reached_in_endless_mode', () => {
+  it('should_slide_to_west_edge_and_spawn_one_tile_when_direction_is_west', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
-      [
-        { q: 0, r: 0, value: 1024 },
-        { q: 1, r: 0, value: 1024 },
-      ],
-      { nextSpawnValues: [2] },
-    );
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.centerTile(MergeMother.west()));
 
     // When (Act)
-    api.whenSliding(Dir.EAST);
-
-    // Then (Assert): endless mode stays PLAYING and emits milestone event
-    expect(api.lastSucceeded).toBe(true);
-    expect(api.highestTile).toBe(2048);
-    expect(api.lastMilestoneReached).toBe(2048);
-    expect(api.status).toBe(Status.PLAYING);
-    expect(api.lastEventTypes).toContain(Events.MILESTONE_REACHED);
-    expect(api.progressSummary()).toEqual({
-      score: 2048,
-      isGoalCompleted: false,
-      stars: undefined,
-    });
-  });
-
-  it('should_transition_to_won_when_stop_on_target_is_enabled_and_target_is_reached', () => {
-    // Given (Arrange): OCP config option stopOnTarget: true
-    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
-      [
-        { q: 0, r: 0, value: 1024 },
-        { q: 1, r: 0, value: 1024 },
-      ],
-      {
-        nextSpawnValues: [2],
-        rulesConfig: { stopOnTarget: true, milestoneTarget: 2048 },
-      },
-    );
-
-    // When (Act)
-    api.whenSliding(Dir.EAST);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(api.lastSucceeded).toBe(true);
-    expect(api.status).toBe(Status.WON);
+    api
+      .thenTileReachesEdge(-2, 0);
   });
 
-  it('should_transition_to_lost_when_board_is_full_and_no_adjacent_tiles_can_merge', () => {
+  it('should_slide_to_northeast_edge_and_spawn_one_tile_when_direction_is_northeast', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create().givenBoardOneMoveAwayFromDefeat();
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.centerTile(MergeMother.northeast()));
 
     // When (Act)
-    api.whenSliding(Dir.EAST);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(api.lastSucceeded).toBe(true);
-    expect(api.occupiedCount).toBe(19);
-    expect(api.status).toBe(Status.LOST);
+    api
+      .thenTileReachesEdge(2, -2);
   });
 
-  it('should_increment_merge_chain_across_consecutive_turns_reusing_the_merged_tile', () => {
-    // Given (Arrange): 2, 2, 4, 8, 16 aligned on r = 0
-    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
-      [
-        { q: -2, r: 0, value: 2 },
-        { q: -1, r: 0, value: 2 },
-        { q: 0, r: 0, value: 4 },
-        { q: 1, r: 0, value: 8 },
-        { q: 2, r: 0, value: 16 },
-      ],
-      { nextSpawnValues: [2, 2, 2, 2] },
-    );
+  it('should_slide_to_southwest_edge_and_spawn_one_tile_when_direction_is_southwest', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.centerTile(MergeMother.southwest()));
 
-    // When / Then: 2+2 -> 4 (chain 1)
-    api.whenSliding(Dir.WEST);
-    expect(api.lastMergeEventPayload()?.mergeChain).toBe(1);
+    // When (Act)
+    api
+      .whenSliding();
 
-    // When / Then: merged 4 + 4 -> 8 (chain 2)
-    api.whenSliding(Dir.WEST);
-    expect(api.lastMergeEventPayload()?.mergeChain).toBe(2);
-
-    // When / Then: merged 8 + 8 -> 16 (chain 3)
-    api.whenSliding(Dir.WEST);
-    expect(api.lastMergeEventPayload()?.mergeChain).toBe(3);
-
-    // When / Then: merged 16 + 16 -> 32 (chain 4)
-    api.whenSliding(Dir.WEST);
-    expect(api.lastMergeEventPayload()?.mergeChain).toBe(4);
+    // Then (Assert)
+    api
+      .thenTileReachesEdge(-2, 2);
   });
 
-  it('should_reset_merge_chain_when_merging_an_unrelated_pair', () => {
-    // Given (Arrange): two independent pairs on different rows
-    const api = HexaMergeTestAPI.create().givenBoardWithTiles(
-      [
-        { q: -2, r: 0, value: 2 },
-        { q: -1, r: 0, value: 2 },
-        { q: 0, r: -2, value: 8 },
-        { q: 0, r: -1, value: 8 },
-      ],
-      { nextSpawnValues: [16, 16] },
-    );
+  it('should_slide_to_northwest_edge_and_spawn_one_tile_when_direction_is_northwest', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.centerTile(MergeMother.northwest()));
 
-    // When: merge row r=0 (2+2 -> 4 at (-2,0))
-    api.whenSliding(Dir.WEST);
-    expect(api.lastMergeEventPayload()?.mergeChain).toBe(1);
+    // When (Act)
+    api
+      .whenSliding();
 
-    // When: slide NORTHEAST to merge the unrelated 8+8 pair at (0,-2) and (-1,-1)
-    api.whenSliding(Dir.NORTHEAST);
-    expect(api.lastMergeEventPayload()?.mergeChain).toBe(1);
+    // Then (Assert)
+    api
+      .thenTileReachesEdge(0, -2);
   });
+
+  it('should_slide_to_southeast_edge_and_spawn_one_tile_when_direction_is_southeast', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.centerTile(MergeMother.southeast()));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenTileReachesEdge(0, 2);
+  });
+
+  it('should_reject_without_effects_when_slide_cannot_change_board', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.blockedEast());
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenSlideIsRejectedWithoutEffects();
+  });
+
+  it('should_award_twelve_points_when_two_pairs_merge', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.twoPairs());
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenBothPairsEarnTwelvePoints();
+  });
+
+  it('should_report_2048_and_continue_when_target_is_reached_in_endless_mode', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.nearTarget(false));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenMilestoneDoesNotEndTheGame();
+  });
+
+  it('should_win_when_target_is_reached_in_objective_mode', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.nearTarget(true));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenTargetWinsTheGame();
+  });
+
+  it('should_lose_when_valid_slide_fills_board_without_mergeable_neighbors', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.nearDefeat());
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenFullBoardLosesTheGame();
+  });
+
+  it('should_reset_chain_when_unrelated_pair_merges', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.unrelatedPair());
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenChainIs(1);
+  });
+
+  it('should_report_chain_1_when_merged_tile_is_reused_after_0_turns', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.chainAfter(0));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenChainIs(1);
+  });
+
+  it('should_report_chain_2_when_merged_tile_is_reused_after_1_turns', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.chainAfter(1));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenChainIs(2);
+  });
+
+  it('should_report_chain_3_when_merged_tile_is_reused_after_2_turns', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.chainAfter(2));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenChainIs(3);
+  });
+
+  it('should_report_chain_4_when_merged_tile_is_reused_after_3_turns', () => {
+    // Given (Arrange)
+    const api = MergeTestAPI.create();
+    api
+      .givenGame(MergeMother.chainAfter(3));
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenChainIs(4);
+  });
+
 });

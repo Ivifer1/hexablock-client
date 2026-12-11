@@ -169,3 +169,15 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - Added the level-five twelve-tile boundary and explicit second-undo rejection as separate
   clean stories. Assertions remain exact; no skipped tests or source-rule overrides.
 - Final verification evidence belongs to the existing change record. No publication.
+
+## Merge gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; available session model for bounded read-only mapping and verification.
+- **Human direction:** continue the approved classroom-style test adaptation; preserve
+  teammates' coverage and distinguish objective/endless modes without changing production.
+- **Changes:** fresh Mothers, focused Testing APIs and 47 clean examples replacing 22 mixed
+  examples; technical geometry/source/genericity coverage retained separately.
+- **Verification:** focused/full tests, types/lint and 16 isolated broken-rule probes;
+  equivalent scoring implementation accepted. Detailed evidence and limits in change record.
+- **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.

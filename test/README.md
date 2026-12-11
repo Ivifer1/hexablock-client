@@ -169,3 +169,30 @@ rules were explicitly confirmed by the user on 2026-12-11: clear only the matchi
 respect each level's configured threshold, and permit undo of the latest move only. This
 supersedes the earlier whole-pile, fixed-ten and no-undo interpretations; the historical RED
 results are retained in the change record. No production rule was changed to make tests pass.
+
+## Merge stories
+
+Gameplay and latest-move history remain under `domain/variants/hexa-merge/`;
+`hexa-merge-engine.integration.test.ts` exercises only the in-memory engine, not external I/O.
+Fresh arrangements come from [MergeMother](support/variants/hexa-merge/merge.mother.ts).
+Focused gameplay, line and tile Testing APIs own construction, parameterless actions and assertions.
+
+| Subject | Given | When | Then |
+| --- | --- | --- | --- |
+| Six directions | One center tile; each direction has its own example. | Slide. | Reach the literal edge coordinate and spawn one additional tile. |
+| Invalid slide | A tile already at the leading edge. | Slide. | Reject without changing board, moves, random state or emitting events. |
+| Score | Independent pairs of twos and fours. | Slide. | Produce four and eight, award exactly twelve points and report a merge. |
+| Endless | Two 1024 tiles, target 2048, endless mode. | Slide. | Report the milestone, remain active and expose score-only progress. |
+| Objective | The same tiles with stop-on-target enabled. | Slide. | Win at the configured target. |
+| Defeat | A nearly full board without compatible neighbors after the last spawn. | Slide. | Fill all nineteen cells and lose. |
+| Chain | Zero, one, two or three prior turns reusing the merged tile; separately an unrelated pair. | Slide. | Report chains one through four; an unrelated pair restarts at one. |
+| Session | Standard factory with seed 99. | Start. | Two tiles on nineteen cells, no score/history, reproducible board. |
+| History | Two prior moves; separately the latest already undone. | Undo. | Restore the previous board, score, telemetry and RNG; reject the second undo without effects. |
+| Replay | A seeded slide already undone. | Repeat that slide. | Reproduce the entire state and spawn position. |
+| Line | Gaps, three no-double-merge arrangements or a compact distinct line. | Slide line. | Compact and merge each source tile at most once, with exact movements. |
+| Tile | Equal/unequal tiles or each of six invalid values. | Try merge, direct merge or construction. | Double compatible values; reject incompatible merges and invalid values. |
+
+The former 22 mixed examples are preserved as 37 gameplay/session/line/tile examples
+and 10 [technical examples](technical/variants/hexa-merge-technical.test.ts): six directional
+partitions, two center-line orders, seeded source reproducibility and generic fake-token support.
+No production, shared support, dependency, runner, UI or diagram changes.
