@@ -2,6 +2,7 @@ import {
   HybridProgressRepository,
   InMemoryKeyValueStorage,
   LocalProgressRepository,
+  SessionScopedKeyValueStorage,
   PersistentAudioSettingsPreference,
   PersistentHomeSelectionPreference,
   PersistentLocalePreference,
@@ -202,5 +203,36 @@ describe('Local persistence adapters', () => {
     // Then (Assert): Late remote response is discarded and never written to Bob's local storage
     expect(staleResult).toBeUndefined();
     expect(await local.findByVariant('lines')).toBeUndefined();
+  });
+
+  it('should_keep_guest_progress_ephemeral_and_persist_only_authenticated_sessions', async () => {
+    // Given (Arrange)
+    const persistent = new InMemoryKeyValueStorage();
+    let authenticated = false;
+    const storage1 = new SessionScopedKeyValueStorage(persistent, () => authenticated);
+
+    // When (Act): Guest saves progress during session
+    await storage1.setItem('hexablock:progress:guest:sort', '{"bestScore":500}');
+
+    // Then (Assert): Available during active guest session, never written to persistent storage
+    expect(await storage1.getItem('hexablock:progress:guest:sort')).toBe('{"bestScore":500}');
+    expect(await persistent.getItem('hexablock:progress:guest:sort')).toBeNull();
+
+    // When (Act): App restarts (new SessionScopedKeyValueStorage wrapping same persistent store)
+    const storage2 = new SessionScopedKeyValueStorage(persistent, () => authenticated);
+
+    // Then (Assert): Guest progress is gone after restart
+    expect(await storage2.getItem('hexablock:progress:guest:sort')).toBeNull();
+
+    // When (Act): Authenticated user saves, then signs out and removes account key
+    authenticated = true;
+    await storage2.setItem('hexablock:progress:user:alice:sort', '{"bestScore":900}');
+    expect(await persistent.getItem('hexablock:progress:user:alice:sort')).toBe('{"bestScore":900}');
+
+    authenticated = false;
+    await storage2.removeItem('hexablock:progress:user:alice:sort');
+
+    // Then (Assert): Account key is cleaned from persistent storage even after switching to guest
+    expect(await persistent.getItem('hexablock:progress:user:alice:sort')).toBeNull();
   });
 });

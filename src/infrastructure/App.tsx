@@ -38,7 +38,6 @@ import { HexaSortPlayScreen } from './HexaSortPlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
 import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
-import { DEFAULT_LEVEL_SELECTION_FIXTURES } from './levelSelectionFixtures';
 import { LevelSelectionScreen } from './LevelSelectionScreen';
 import { MotionRoot } from './motion';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
@@ -240,7 +239,6 @@ const compositionRoot = new CompositionRoot(
     settingsNavigator,
     authNavigator,
     levelSelectionNavigator,
-    levelSelectionFixtures: DEFAULT_LEVEL_SELECTION_FIXTURES,
     victoryNavigator,
     defeatNavigator,
     pauseNavigator,

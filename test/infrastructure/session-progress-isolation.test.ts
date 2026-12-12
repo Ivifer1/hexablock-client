@@ -67,13 +67,14 @@ describe('Session progress isolation and cleanup (UC-004, UC-007, UC-008)', () =
     expect(await api.getRawStorageItem('hexablock.match_history.v1')).toBeNull();
   });
 
-  it('should_isolate_guest_progress_from_authenticated_account_when_signing_in_after_guest_play', async () => {
-    // Given (Arrange)
+  it('should_ignore_stale_persisted_guest_progress_and_isolate_new_account_when_registering', async () => {
+    // Given (Arrange): Stale guest keys exist in persistent storage from an older session
     const api = new SessionIsolationTestAPI();
     await api.whenGuestRecordsLinesProgress(900);
     api.buildApp();
     await api.whenRestoringBootState();
-    expect(api.getHomeModeProgress('lines')).toEqual({ kind: 'BEST', value: 900 });
+    // Guest sessions start clean on boot and never hydrate persisted guest progress
+    expect(api.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
 
     // When (Act): Player creates a brand-new account carol
     await api.whenUserRegisters('carol');
@@ -153,9 +154,36 @@ describe('Session progress isolation and cleanup (UC-004, UC-007, UC-008)', () =
     await api.whenRestoringBootState();
     await api.whenOpeningHome();
 
-    // Then (Assert)
-    expect(api.getHomeModeProgress('lines')).toEqual({ kind: 'BEST', value: 450 });
+    // Then (Assert): Guest has no persisted progress and triggers no remote progress fetches
+    expect(api.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
     expect(api.getProgressGets()).toEqual([]);
+  });
+
+  it('should_start_offline_guest_with_zero_progress_and_level_1_available_in_sort_and_fit', async () => {
+    // Given (Arrange)
+    const api = new SessionIsolationTestAPI().buildOfflineApp();
+
+    // When (Act)
+    await api.whenRestoringBootState();
+    await api.whenOpeningHome();
+    const sortCatalog = await api.whenLoadingLevelCatalogFor('sort');
+    const fitCatalog = await api.whenLoadingLevelCatalogFor('fit');
+
+    // Then (Assert): Home progress and level selection agree (0 completed, level 1 available, 2+ locked, no offline banner)
+    expect(api.getHomeModeProgress('sort')).toEqual({ kind: 'LEVELS', completed: 0, total: 10 });
+    expect(api.getHomeModeProgress('fit')).toEqual({ kind: 'LEVELS', completed: 0, total: 15 });
+    expect(sortCatalog.ok).toBe(true);
+    expect(fitCatalog.ok).toBe(true);
+    if (!sortCatalog.ok || !fitCatalog.ok) return;
+    expect(sortCatalog.isOffline).toBe(false);
+    expect(fitCatalog.isOffline).toBe(false);
+    expect(sortCatalog.levels).toHaveLength(10);
+    expect(sortCatalog.levels[0]).toMatchObject({ levelNumber: 1, status: 'AVAILABLE', stars: 0 });
+    expect(sortCatalog.levels[1]).toMatchObject({ levelNumber: 2, status: 'LOCKED', stars: 0 });
+    expect(sortCatalog.levels[2]).toMatchObject({ levelNumber: 3, status: 'LOCKED', stars: 0 });
+    expect(fitCatalog.levels).toHaveLength(15);
+    expect(fitCatalog.levels[0]).toMatchObject({ levelNumber: 1, status: 'AVAILABLE', stars: 0 });
+    expect(fitCatalog.levels[1]).toMatchObject({ levelNumber: 2, status: 'LOCKED', stars: 0 });
   });
 
   it('should_clear_cached_progress_when_session_restore_receives_401_unauthorized', async () => {

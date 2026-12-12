@@ -36,16 +36,12 @@ import {
   HttpClient,
   HttpFriendsGateway,
   HttpLeaderboardGateway,
-  HttpLevelCatalogProvider,
   HttpProgressRepository,
-  HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
   LocalFitLevelSource,
   LocalSortLevelSource,
-  mapRemoteFitLevel,
   PersistentTokenStore,
-  mapRemoteSortLevel,
   type HttpFetch,
   type ITokenStore,
 } from '../adapters/http';
@@ -67,6 +63,7 @@ import {
   HybridProgressRepository,
   InMemoryKeyValueStorage,
   LocalProgressRepository,
+  SessionScopedKeyValueStorage,
   PersistentAudioSettingsPreference,
   PersistentHomeSelectionPreference,
   PersistentLocalePreference,
@@ -448,6 +445,7 @@ export class CompositionRoot {
   private readonly matchHistoryStore: PersistentMatchHistoryStore;
   private readonly localProgressRepository: LocalProgressRepository;
   private readonly progressRepository: IProgressRepository;
+  private readonly sessionProgressStorage: SessionScopedKeyValueStorage;
   private readonly keyValueStorage: IKeyValueStoragePort;
   private readonly persistentAudioPreference?: PersistentAudioSettingsPreference;
   private readonly persistentLocalePreference?: PersistentLocalePreference;
@@ -526,8 +524,12 @@ export class CompositionRoot {
     this.keyValueStorage =
       options.keyValueStorage ??
       (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
-    this.matchHistoryStore = new PersistentMatchHistoryStore(
+    this.sessionProgressStorage = new SessionScopedKeyValueStorage(
       this.keyValueStorage,
+      () => this.sessionReader.getSnapshot().isAuthenticated,
+    );
+    this.matchHistoryStore = new PersistentMatchHistoryStore(
+      this.sessionProgressStorage,
       undefined,
       resolveCurrentSessionScope,
     );
@@ -816,7 +818,7 @@ export class CompositionRoot {
       }
     }
     const localProgressRepository = new LocalProgressRepository(
-      this.keyValueStorage,
+      this.sessionProgressStorage,
       undefined,
       resolveCurrentSessionScope,
     );
@@ -898,17 +900,13 @@ export class CompositionRoot {
         .execute({ gameId, score, ...(levelId ? { levelId } : {}) })
         .catch(() => undefined);
     };
-    const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
-      (httpClient
-        ? new HttpLevelCatalogProvider({
-            httpClient,
-            fallback: fallbackLevelCatalog,
-            levelIdRegistry,
-            progressRepository,
-          })
-        : fallbackLevelCatalog);
+      new DefaultLevelCatalogProvider(
+        options.levelSelectionFixtures,
+        false,
+        progressRepository,
+      );
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
     this.levelSelectionPresenter = new LevelSelectionPresenter(
@@ -1013,18 +1011,7 @@ export class CompositionRoot {
       },
     });
     this.mergeGamePlayController = mergeController;
-    const localSortLevelSource = new LocalSortLevelSource();
-    const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
-    const sortLevelSource = httpClient
-      ? new HttpVariantLevelSource({
-          httpClient,
-          variantId: 'sort',
-          remoteGameId: sortRemoteGameId,
-          mapRemoteLevel: mapRemoteSortLevel,
-          fallback: localSortLevelSource,
-          levelIdRegistry,
-        })
-      : localSortLevelSource;
+    const sortLevelSource = new LocalSortLevelSource();
     const sortController = new HexaSortGameController({
       output: this.sortPlayOutput,
       catalog: this.modeRegistry,
@@ -1057,18 +1044,7 @@ export class CompositionRoot {
     });
     this.sortSessionController = sortController;
     this.sortMoveActions = sortController;
-    const localFitLevelSource = new LocalFitLevelSource();
-    const fitRemoteGameId = remoteGameIdMap.fit ?? 'hexa-fit';
-    const fitLevelSource = httpClient
-      ? new HttpVariantLevelSource({
-          httpClient,
-          variantId: 'fit',
-          remoteGameId: fitRemoteGameId,
-          mapRemoteLevel: mapRemoteFitLevel,
-          fallback: localFitLevelSource,
-          levelIdRegistry,
-        })
-      : localFitLevelSource;
+    const fitLevelSource = new LocalFitLevelSource();
     const fitController = new HexaFitGameController({
       output: this.fitPlayOutput,
       catalog: this.modeRegistry,
@@ -1138,6 +1114,7 @@ export class CompositionRoot {
     for (const resettable of this.sessionResettables) {
       resettable.resetSessionProgress();
     }
+    this.sessionProgressStorage.clearEphemeral();
     this.matchHistoryStore.resetForActiveScope();
 
     const variantIds = this.modeRegistry.findAll().map((mode) => mode.id);

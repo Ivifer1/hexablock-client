@@ -19,4 +19,8 @@ export class InMemoryKeyValueStorage implements IKeyValueStoragePort {
   public async removeItem(key: string): Promise<void> {
     this.store.delete(key);
   }
+
+  public clear(): void {
+    this.store.clear();
+  }
 }
