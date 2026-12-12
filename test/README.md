@@ -658,3 +658,15 @@ npm run test:startup
 
 These commands retain the current runner configuration. No live account, remote service or
 real player data is required for the reviewed business-unit scenarios.
+
+## Folder guides
+
+- [_support/](_support/README.md)
+- [adapters/](adapters/README.md)
+- [application/](application/README.md)
+- [architecture/](architecture/README.md)
+- [domain/](domain/README.md)
+- [infrastructure/](infrastructure/README.md)
+- [support/](support/README.md)
+- [technical/](technical/README.md)
+- [tooling/](tooling/README.md)
