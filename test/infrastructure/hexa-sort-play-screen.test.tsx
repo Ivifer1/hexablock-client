@@ -7,7 +7,33 @@ import type {
   ISortSessionController,
 } from '../../src/application/ports';
 import { HexaSortPlayScreen } from '../../src/infrastructure/HexaSortPlayScreen';
+import { LINES_CLEAR_GOLD_FILL } from '../../src/infrastructure/game/HexTileSvg';
+import { MiniStackSvg } from '../../src/infrastructure/game/SortStackTray';
 import { APP_TEXT_CATALOG } from '../../src/infrastructure/i18n/settingsTranslations';
+import { DARK_THEME } from '../../src/infrastructure/theme';
+
+interface JsonTreeNode {
+  readonly type?: string;
+  readonly props?: Readonly<Record<string, unknown>>;
+  readonly children?: readonly (JsonTreeNode | string)[] | null;
+}
+
+function collectNodes(
+  node: JsonTreeNode | string | null | undefined,
+  predicate: (n: JsonTreeNode) => boolean,
+  acc: JsonTreeNode[] = [],
+): JsonTreeNode[] {
+  if (!node || typeof node === 'string') return acc;
+  if (predicate(node)) {
+    acc.push(node);
+  }
+  if (node.children) {
+    for (const child of node.children) {
+      collectNodes(child, predicate, acc);
+    }
+  }
+  return acc;
+}
 
 const SAMPLE_SORT_VIEW: SortPlayViewDTO = {
   gameId: 'sort',
@@ -115,5 +141,67 @@ describe('HexaSortPlayScreen', () => {
 
     expect(queryByTestId('game-feedback-badge')).toBeNull();
     expect(queryByTestId('sort-combo-banner')).toBeNull();
+  });
+
+  it('should_display_top_color_count_in_tray_instead_of_total_stack_height', async () => {
+    const { toJSON } = await render(
+      <MiniStackSvg
+        stack={{
+          tiles: ['emerald', 'emerald', 'rose', 'rose'],
+          topColor: 'rose',
+          height: 4,
+        }}
+        isDark
+        theme={DARK_THEME}
+      />,
+    );
+
+    const tspans = collectNodes(
+      toJSON() as JsonTreeNode,
+      (n) => n.type === 'RNSVGTSpan',
+    );
+    expect(tspans.map((n) => n.props?.content)).toEqual(['2']);
+  });
+
+  it('should_not_flash_remaining_tiles_gold_on_cells_marked_justCleared', async () => {
+    const { session, actions } = createStubControllers();
+    const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
+    const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
+
+    const { toJSON } = await render(
+      <HexaSortPlayScreen
+        view={{
+          ...SAMPLE_SORT_VIEW,
+          cells: [
+            {
+              key: '0,0',
+              q: 0,
+              r: 0,
+              tiles: ['emerald', 'rose'],
+              previewState: 'NONE',
+              justCleared: true,
+            },
+            { key: '1,0', q: 1, r: 0, tiles: [], previewState: 'NONE', justCleared: false },
+          ],
+        }}
+        sessionController={session}
+        moveActions={actions}
+        textCatalog={catalog}
+        themeController={themeController}
+        locale="es"
+      />,
+    );
+
+    const boardNode = collectNodes(
+      toJSON() as JsonTreeNode,
+      (n) => n.props?.accessibilityLabel === 'sort-game-board',
+    )[0];
+    expect(boardNode).toBeDefined();
+
+    const goldPaths = collectNodes(
+      boardNode,
+      (n) => n.type === 'RNSVGPath' && n.props?.fill === LINES_CLEAR_GOLD_FILL,
+    );
+    expect(goldPaths).toHaveLength(0);
   });
 });
