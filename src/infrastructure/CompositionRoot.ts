@@ -795,6 +795,7 @@ export class CompositionRoot {
       this.authState,
       this.authValidationPolicy,
       this.authPresenter,
+      this.authGateway,
     );
     this.authActionController = new AuthActionController({
       state: this.authState,

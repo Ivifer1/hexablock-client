@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentRef, type RefObject } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -14,11 +15,14 @@ import {
   TYPOGRAPHY,
   type Theme,
 } from '../theme';
-import { EyeIcon, EyeOffIcon } from '../ui-icons/AuthIcons';
+import { CheckCircleIcon, EyeIcon, EyeOffIcon } from '../ui-icons/AuthIcons';
 
 export interface AuthTextFieldProps {
   readonly testID: string;
+  readonly inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
   readonly label: string;
+  readonly labelTrailing?: string | null;
+  readonly labelTrailingError?: boolean;
   readonly placeholder?: string;
   readonly value: string;
   readonly theme: Theme;
@@ -29,6 +33,10 @@ export interface AuthTextFieldProps {
   readonly isSecretVisible?: boolean;
   readonly onToggleVisibility?: () => void;
   readonly hintText?: string | null;
+  readonly successText?: string | null;
+  readonly successTestID?: string;
+  readonly isChecking?: boolean;
+  readonly checkingText?: string | null;
   readonly errorText?: string | null;
   readonly errorTestID?: string;
   readonly textContentType?: TextInputProps['textContentType'];
@@ -41,7 +49,10 @@ export interface AuthTextFieldProps {
 
 export function AuthTextField({
   testID,
+  inputRef,
   label,
+  labelTrailing,
+  labelTrailingError = false,
   placeholder,
   value,
   theme,
@@ -52,6 +63,10 @@ export function AuthTextField({
   isSecretVisible = false,
   onToggleVisibility,
   hintText,
+  successText,
+  successTestID,
+  isChecking = false,
+  checkingText,
   errorText,
   errorTestID,
   textContentType,
@@ -64,20 +79,35 @@ export function AuthTextField({
   const [isFocused, setIsFocused] = useState(false);
   const styles = useMemo(() => createStyles(theme), [theme]);
   const hasError = Boolean(errorText);
+  const hasSuccess = !hasError && !isChecking && Boolean(successText);
 
   return (
     <View style={styles.fieldGroup}>
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label}</Text>
+        {labelTrailing ? (
+          <Text
+            style={[
+              styles.labelTrailing,
+              labelTrailingError && styles.labelTrailingError,
+            ]}
+          >
+            {labelTrailing}
+          </Text>
+        ) : null}
+      </View>
 
       <View
         style={[
           styles.inputWrapper,
           isFocused && !hasError && styles.inputWrapperFocused,
+          hasSuccess && !isFocused && styles.inputWrapperSuccess,
           hasError && styles.inputWrapperError,
           !editable && styles.inputWrapperDisabled,
         ]}
       >
         <TextInput
+          ref={inputRef}
           testID={testID}
           accessibilityLabel={label}
           value={value}
@@ -101,6 +131,18 @@ export function AuthTextField({
           style={styles.input}
         />
 
+        {isChecking && !hasError ? (
+          <View style={styles.statusAccessory}>
+            <ActivityIndicator size="small" color={theme.textSecondary} />
+          </View>
+        ) : null}
+
+        {hasSuccess ? (
+          <View style={styles.statusAccessory}>
+            <CheckCircleIcon color={theme.success} size={18} />
+          </View>
+        ) : null}
+
         {onToggleVisibility && visibilityToggleLabel ? (
           <Pressable
             testID={visibilityToggleTestID}
@@ -123,9 +165,7 @@ export function AuthTextField({
         ) : null}
       </View>
 
-      {hintText ? <Text style={styles.hint}>{hintText}</Text> : null}
-
-      {errorText ? (
+      {hasError ? (
         <Text
           testID={errorTestID}
           accessibilityRole="alert"
@@ -133,6 +173,17 @@ export function AuthTextField({
         >
           {errorText}
         </Text>
+      ) : isChecking && checkingText ? (
+        <Text style={styles.hint}>{checkingText}</Text>
+      ) : hasSuccess ? (
+        <View style={styles.successRow}>
+          <CheckCircleIcon color={theme.success} size={13} />
+          <Text testID={successTestID} style={styles.success}>
+            {successText}
+          </Text>
+        </View>
+      ) : hintText ? (
+        <Text style={styles.hint}>{hintText}</Text>
       ) : null}
     </View>
   );
@@ -141,6 +192,12 @@ export function AuthTextField({
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     fieldGroup: {
+      gap: SPACING.s1 + 2,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       gap: SPACING.s2,
     },
     label: {
@@ -148,6 +205,15 @@ function createStyles(theme: Theme) {
       lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
       fontWeight: '600',
       color: theme.textPrimary,
+    },
+    labelTrailing: {
+      fontSize: 11,
+      lineHeight: 15,
+      fontWeight: '600',
+      color: theme.textSecondary,
+    },
+    labelTrailingError: {
+      color: theme.danger,
     },
     inputWrapper: {
       minHeight: 48,
@@ -164,6 +230,9 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thick,
       borderColor: theme.primary,
     },
+    inputWrapperSuccess: {
+      borderColor: theme.success,
+    },
     inputWrapperError: {
       borderWidth: BORDER_WIDTH.thick,
       borderColor: theme.danger,
@@ -179,6 +248,11 @@ function createStyles(theme: Theme) {
       color: theme.textPrimary,
       paddingVertical: SPACING.s2,
     },
+    statusAccessory: {
+      paddingHorizontal: SPACING.s1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     visibilityButton: {
       width: SPACING.touchTargetMin,
       height: SPACING.touchTargetMin,
@@ -190,13 +264,25 @@ function createStyles(theme: Theme) {
       opacity: 0.7,
     },
     hint: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontSize: 11,
+      lineHeight: 15,
       color: theme.textSecondary,
     },
+    successRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    success: {
+      flexShrink: 1,
+      fontSize: 11,
+      lineHeight: 15,
+      fontWeight: '600',
+      color: theme.success,
+    },
     error: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
-      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      fontSize: 11,
+      lineHeight: 15,
       fontWeight: '600',
       color: theme.danger,
     },

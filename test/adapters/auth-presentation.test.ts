@@ -66,7 +66,12 @@ function createAuthHarness(options?: {
   };
 
   const gateway = options?.gateway ?? defaultGateway;
-  const formController = new AuthFormController(state, validationPolicy, presenter);
+  const formController = new AuthFormController(
+    state,
+    validationPolicy,
+    presenter,
+    gateway,
+  );
   const actionController = new AuthActionController({
     state,
     validationPolicy,
@@ -247,9 +252,78 @@ describe('Auth presentation adapters (UC-008)', () => {
 
     // Assert (BR-008-6)
     expect(harness.output.current?.formError?.key).toBe('register.error_exists');
+    expect(harness.output.current?.fieldErrors.identifier?.key).toBe(
+      'register.error_username_taken',
+    );
     expect(harness.output.current?.identifier).toBe('existing_user');
     expect(harness.output.current?.password).toBe('password123');
     expect(harness.output.current?.confirmPassword).toBe('password123');
+  });
+
+  it('should_report_success_feedback_for_available_username_and_matching_passwords', async () => {
+    // Arrange
+    const availabilityGateway: IAuthGatewayPort = {
+      login: async () => ({ ok: true, displayName: 'new_player' }),
+      register: async () => ({ ok: true, displayName: 'new_player' }),
+      checkUsernameAvailability: async (username) =>
+        username === 'taken_user' ? 'TAKEN' : 'AVAILABLE',
+    };
+    const harness = createAuthHarness({
+      mode: 'REGISTER',
+      gateway: availabilityGateway,
+    });
+
+    // Act: typing valid username does not mark available until backend confirms
+    harness.formController.setIdentifier('new_player');
+    expect(harness.output.current?.fieldSuccess.identifier).toBeNull();
+
+    // Act: validate available username
+    harness.formController.validateField('identifier');
+    await Promise.resolve();
+
+    // Assert available feedback
+    expect(harness.output.current?.usernameAvailability).toBe('AVAILABLE');
+    expect(harness.output.current?.fieldSuccess.identifier?.key).toBe(
+      'register.identifier_available',
+    );
+
+    // Act: validate taken username
+    harness.formController.setIdentifier('taken_user');
+    harness.formController.validateField('identifier');
+    await Promise.resolve();
+
+    expect(harness.output.current?.usernameAvailability).toBe('TAKEN');
+    expect(harness.output.current?.fieldErrors.identifier?.key).toBe(
+      'register.error_username_taken',
+    );
+
+    // Act: passwords mismatch then match
+    harness.formController.setPassword('password123');
+    harness.formController.setConfirmPassword('password999');
+    expect(harness.output.current?.fieldErrors.confirmPassword?.key).toBe(
+      'register.error_mismatch',
+    );
+    expect(harness.output.current?.fieldSuccess.confirmPassword).toBeNull();
+
+    harness.formController.setConfirmPassword('password123');
+    expect(harness.output.current?.fieldErrors.confirmPassword).toBeNull();
+    expect(harness.output.current?.fieldSuccess.confirmPassword?.key).toBe(
+      'register.confirm_match',
+    );
+  });
+
+  it('should_set_descriptive_form_error_when_register_validation_blocks_submit', async () => {
+    const harness = createAuthHarness({ mode: 'REGISTER' });
+    harness.formController.setIdentifier('Bad User!');
+    harness.formController.setPassword('password123');
+    harness.formController.setConfirmPassword('password123');
+
+    await harness.actionController.submit();
+
+    expect(harness.registerCalls).toHaveLength(0);
+    expect(harness.output.current?.formError?.key).toBe(
+      'register.error_cannot_create_username',
+    );
   });
 
   it('should_return_to_login_from_register_and_to_origin_from_login_when_going_back', () => {

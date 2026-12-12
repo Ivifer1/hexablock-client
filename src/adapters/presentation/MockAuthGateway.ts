@@ -2,6 +2,7 @@ import type {
   AuthCredentials,
   AuthGatewayResult,
   IAuthGatewayPort,
+  UsernameAvailabilityResult,
 } from '../../application/ports';
 import type { InMemoryHomeSessionReader } from './InMemoryHomeSessionReader';
 
@@ -39,5 +40,11 @@ export class MockAuthGateway implements IAuthGatewayPort {
       displayName,
     });
     return { ok: true, displayName };
+  }
+
+  public async checkUsernameAvailability(
+    _username: string,
+  ): Promise<UsernameAvailabilityResult> {
+    return 'AVAILABLE';
   }
 }

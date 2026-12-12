@@ -3,6 +3,7 @@ import type {
   AuthGatewayErrorCode,
   AuthGatewayResult,
   IAuthGatewayPort,
+  UsernameAvailabilityResult,
 } from '../../application/ports';
 import type { InMemoryHomeSessionReader } from '../presentation/InMemoryHomeSessionReader';
 import type { HttpClient } from './http-client';
@@ -18,6 +19,11 @@ interface RemoteAuthResponse {
   readonly user: RemoteAuthUser;
   readonly accessToken: string;
   readonly expiresIn: number;
+}
+
+interface RemoteUsernameAvailabilityResponse {
+  readonly username: string;
+  readonly available: boolean;
 }
 
 export interface HttpAuthGatewayConfig {
@@ -46,6 +52,26 @@ export class HttpAuthGateway implements IAuthGatewayPort {
 
   public register(credentials: AuthCredentials): Promise<AuthGatewayResult> {
     return this.authenticate('/api/v1/auth/register', credentials, 'register');
+  }
+
+  public async checkUsernameAvailability(
+    username: string,
+  ): Promise<UsernameAvailabilityResult> {
+    const trimmed = username.trim();
+    if (trimmed.length === 0) {
+      return 'UNKNOWN';
+    }
+    try {
+      const response = await this.httpClient.get<RemoteUsernameAvailabilityResponse>(
+        `/api/v1/auth/availability?username=${encodeURIComponent(trimmed)}`,
+      );
+      if (response.ok && typeof response.data?.available === 'boolean') {
+        return response.data.available ? 'AVAILABLE' : 'TAKEN';
+      }
+      return 'UNKNOWN';
+    } catch {
+      return 'UNKNOWN';
+    }
   }
 
   public async restoreSession(): Promise<boolean> {
@@ -108,7 +134,7 @@ export class HttpAuthGateway implements IAuthGatewayPort {
       return 'INVALID_CREDENTIALS';
     }
     if (status === 400) {
-      return 'INVALID_CREDENTIALS';
+      return 'INVALID_INPUT';
     }
     return 'SERVER';
   }

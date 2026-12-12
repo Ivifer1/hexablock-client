@@ -3,6 +3,7 @@ import type {
   AuthEntryOrigin,
   AuthScreenMode,
   AuthSubmissionStatus,
+  AuthUsernameAvailability,
 } from '../../application/dtos';
 
 export interface AuthSnapshot {
@@ -14,6 +15,7 @@ export interface AuthSnapshot {
   readonly isPasswordVisible: boolean;
   readonly isConfirmPasswordVisible: boolean;
   readonly status: AuthSubmissionStatus;
+  readonly usernameAvailability: AuthUsernameAvailability;
   readonly fieldErrors: AuthFieldValidationErrors;
   readonly formErrorKey: string | null;
 }
@@ -37,6 +39,7 @@ export function createInitialAuthSnapshot(
     isPasswordVisible: false,
     isConfirmPasswordVisible: false,
     status: 'IDLE',
+    usernameAvailability: 'IDLE',
     fieldErrors: { ...EMPTY_AUTH_FIELD_ERRORS },
     formErrorKey: null,
   };

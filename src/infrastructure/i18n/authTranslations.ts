@@ -13,9 +13,17 @@ export const AUTH_TEXT_CATALOG: Readonly<
     es: 'Algo salió mal en el servidor. Inténtalo de nuevo.',
     en: 'Something went wrong on the server. Please try again.',
   },
+  'auth.header_title': {
+    es: 'Cuenta',
+    en: 'Account',
+  },
   'login.title': {
     es: 'Iniciar sesión',
     en: 'Sign in',
+  },
+  'login.subtitle': {
+    es: 'Accede para sincronizar tu progreso',
+    en: 'Sign in to sync your progress',
   },
   'login.identifier': {
     es: 'Usuario',
@@ -30,8 +38,8 @@ export const AUTH_TEXT_CATALOG: Readonly<
     en: 'Password',
   },
   'login.password_placeholder': {
-    es: 'Tu contraseña',
-    en: 'Your password',
+    es: '••••••••',
+    en: '••••••••',
   },
   'login.password_show': {
     es: 'Mostrar contraseña',
@@ -73,33 +81,61 @@ export const AUTH_TEXT_CATALOG: Readonly<
     es: 'Crear cuenta',
     en: 'Create account',
   },
+  'register.subtitle': {
+    es: 'Guarda tu progreso y compite en los rankings',
+    en: 'Save your progress and compete on leaderboards',
+  },
   'register.identifier': {
     es: 'Usuario',
     en: 'Username',
   },
   'register.identifier_placeholder': {
-    es: 'jugador_01 (3-20 caracteres: a-z, 0-9, _)',
-    en: 'player_01 (3-20 chars: a-z, 0-9, _)',
+    es: 'jugador_01',
+    en: 'player_01',
+  },
+  'register.identifier_hint': {
+    es: '3–20 caracteres · minúsculas, números o _',
+    en: '3–20 chars · lowercase, numbers, or _',
+  },
+  'register.identifier_checking': {
+    es: 'Comprobando disponibilidad…',
+    en: 'Checking availability…',
+  },
+  'register.identifier_available': {
+    es: 'Usuario disponible',
+    en: 'Username available',
+  },
+  'register.identifier_valid': {
+    es: 'Formato de usuario válido',
+    en: 'Valid username format',
   },
   'register.password': {
     es: 'Contraseña',
     en: 'Password',
   },
   'register.password_placeholder': {
+    es: '••••••••',
+    en: '••••••••',
+  },
+  'register.password_hint': {
     es: 'Mínimo 8 caracteres',
     en: 'At least 8 characters',
+  },
+  'register.password_valid': {
+    es: 'Contraseña válida',
+    en: 'Valid password',
   },
   'register.confirm': {
     es: 'Confirmar contraseña',
     en: 'Confirm password',
   },
   'register.confirm_placeholder': {
-    es: 'Repite tu contraseña',
-    en: 'Repeat your password',
+    es: '••••••••',
+    en: '••••••••',
   },
-  'register.password_hint': {
-    es: 'Mínimo 8 caracteres',
-    en: 'At least 8 characters',
+  'register.confirm_match': {
+    es: 'Las contraseñas coinciden',
+    en: 'Passwords match',
   },
   'register.submit': {
     es: 'Crear cuenta',
@@ -114,8 +150,12 @@ export const AUTH_TEXT_CATALOG: Readonly<
     en: 'I already have an account',
   },
   'register.error_invalid_username': {
-    es: 'Usa 3-20 caracteres: letras minúsculas, números o _',
-    en: 'Use 3-20 characters: lowercase letters, numbers, or _',
+    es: 'Usa 3–20 caracteres: minúsculas, números o _',
+    en: 'Use 3–20 chars: lowercase letters, numbers, or _',
+  },
+  'register.error_username_taken': {
+    es: 'Este usuario ya está en uso',
+    en: 'This username is already taken',
   },
   'register.error_mismatch': {
     es: 'Las contraseñas no coinciden',
@@ -126,8 +166,36 @@ export const AUTH_TEXT_CATALOG: Readonly<
     en: 'The password is too short',
   },
   'register.error_exists': {
-    es: 'Ya existe una cuenta con esos datos',
-    en: 'An account with those details already exists',
+    es: 'No se pudo crear la cuenta: ese usuario ya existe. Prueba con otro.',
+    en: "Couldn't create account: that username is already taken. Try another one.",
+  },
+  'register.error_invalid_input': {
+    es: 'No se pudo crear la cuenta: revisa que el usuario y la contraseña cumplan el formato.',
+    en: "Couldn't create account: check that your username and password match the required format.",
+  },
+  'register.error_network': {
+    es: 'No se pudo crear la cuenta: sin conexión con el servidor. Inténtalo de nuevo.',
+    en: "Couldn't create account: couldn't reach the server. Please try again.",
+  },
+  'register.error_server': {
+    es: 'No se pudo crear la cuenta por un error del servidor. Inténtalo de nuevo.',
+    en: "Couldn't create account due to a server error. Please try again.",
+  },
+  'register.error_cannot_create_username': {
+    es: 'No se pudo crear la cuenta: el usuario debe tener 3–20 caracteres (a-z, 0-9 o _).',
+    en: "Couldn't create account: username must be 3–20 characters (a-z, 0-9, or _).",
+  },
+  'register.error_cannot_create_password': {
+    es: 'No se pudo crear la cuenta: la contraseña debe tener al menos 8 caracteres.',
+    en: "Couldn't create account: password must be at least 8 characters.",
+  },
+  'register.error_cannot_create_mismatch': {
+    es: 'No se pudo crear la cuenta: las contraseñas no coinciden.',
+    en: "Couldn't create account: passwords don't match.",
+  },
+  'register.error_cannot_create_fields': {
+    es: 'No se pudo crear la cuenta: revisa los campos marcados.',
+    en: "Couldn't create account: please check the highlighted fields.",
   },
   'register.success': {
     es: 'Cuenta creada',
