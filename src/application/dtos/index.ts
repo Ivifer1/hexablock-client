@@ -4,6 +4,7 @@ export type {
   AuthFieldName,
   AuthScreenMode,
   AuthSubmissionStatus,
+  AuthUsernameAvailability,
   AuthViewDTO,
 } from './auth.dto';
 export type {

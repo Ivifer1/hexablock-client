@@ -3,6 +3,7 @@ import type {
   AuthGatewayResult,
   IAuthGatewayPort,
   IAuthMockModeController,
+  UsernameAvailabilityResult,
 } from '../../application/ports';
 
 /**
@@ -22,6 +23,15 @@ export class ToggleableAuthGateway implements IAuthGatewayPort {
 
   public register(credentials: AuthCredentials): Promise<AuthGatewayResult> {
     return this.resolveGateway().register(credentials);
+  }
+
+  public checkUsernameAvailability(
+    username: string,
+  ): Promise<UsernameAvailabilityResult> {
+    const gateway = this.resolveGateway();
+    return gateway.checkUsernameAvailability
+      ? gateway.checkUsernameAvailability(username)
+      : Promise.resolve('UNKNOWN');
   }
 
   private resolveGateway(): IAuthGatewayPort {

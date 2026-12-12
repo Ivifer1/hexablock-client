@@ -5,9 +5,12 @@ export interface AuthCredentials {
 
 export type AuthGatewayErrorCode =
   | 'INVALID_CREDENTIALS'
+  | 'INVALID_INPUT'
   | 'ACCOUNT_EXISTS'
   | 'NETWORK'
   | 'SERVER';
+
+export type UsernameAvailabilityResult = 'AVAILABLE' | 'TAKEN' | 'UNKNOWN';
 
 export type AuthGatewayResult =
   | { readonly ok: true; readonly displayName: string }
@@ -16,4 +19,7 @@ export type AuthGatewayResult =
 export interface IAuthGatewayPort {
   login(credentials: AuthCredentials): Promise<AuthGatewayResult>;
   register(credentials: AuthCredentials): Promise<AuthGatewayResult>;
+  checkUsernameAvailability?(
+    username: string,
+  ): Promise<UsernameAvailabilityResult>;
 }

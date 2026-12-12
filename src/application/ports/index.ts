@@ -6,6 +6,7 @@ export type {
   AuthGatewayErrorCode,
   AuthGatewayResult,
   IAuthGatewayPort,
+  UsernameAvailabilityResult,
 } from './IAuthGatewayPort';
 export type { IAuthMockModeController } from './IAuthMockModeController';
 export type { IAuthNavigationPort } from './IAuthNavigationPort';
