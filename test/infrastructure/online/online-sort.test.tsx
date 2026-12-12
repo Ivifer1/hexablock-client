@@ -1,19 +1,85 @@
 import { StaticTextCatalog } from '../../../src/adapters/i18n';
 import { APP_TEXT_CATALOG } from '../../../src/infrastructure/i18n/settingsTranslations';
 import { fireEvent, render } from '@testing-library/react-native';
+import { LevelSelectionScreen } from '../../../src/infrastructure/LevelSelectionScreen';
 import { OnlineSortPanel } from '../../../src/infrastructure/online/OnlineSortPanel';
 import { LIGHT_THEME } from '../../../src/infrastructure/theme';
 import { MatchTestAPI } from '../../support/online/MatchTestAPI';
 
-describe('Online Sort entry', () => {
-  it('should_show_an_accepted_friend_and_open_the_match_when_invited', async () => {
+describe('Online Sort entry and experience', () => {
+  it('should_render_online_button_in_level_selection_and_open_mini_map_lobby', async () => {
     // Given
     const api = new MatchTestAPI();
+    const textCatalog = new StaticTextCatalog(APP_TEXT_CATALOG);
+    const screen = await render(
+      <LevelSelectionScreen
+        view={{
+          gameId: 'sort',
+          title: { key: 'game.sort.name' },
+          accentColor: 'cyan',
+          state: 'NORMAL',
+          levels: [
+            { levelNumber: 1, status: 'CURRENT', stars: 0, bestScore: null },
+          ],
+          showsStars: false,
+          isOffline: false,
+          lockedHint: null,
+          availableActions: [],
+          completedCount: 0,
+          totalCount: 1,
+        }}
+        controller={{
+          load: () => undefined,
+          selectLevel: () => undefined,
+          goBack: () => undefined,
+          retry: () => undefined,
+        }}
+        textCatalog={textCatalog}
+        locale="es"
+        headerAction={
+          <OnlineSortPanel
+            textCatalog={textCatalog}
+            create={() => api.controller}
+            friends={[
+              {
+                friendshipId: 'friendship',
+                username: 'Luis',
+                status: 'accepted',
+                createdAt: '',
+                acceptedAt: '',
+              },
+            ]}
+            theme={LIGHT_THEME}
+            isDark={false}
+            locale="es"
+            triggerLabel={textCatalog.resolve('online.button_short', 'es')}
+            triggerTestID="level-selection-online-button"
+          />
+        }
+      />,
+    );
+
+    // When
+    await fireEvent.press(screen.getByTestId('level-selection-online-button'));
+
+    // Then
+    expect(await screen.findByTestId('online-level-preview-card')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Retar a Luis'));
+    api.thenInvitationSent();
+    expect(await screen.findByText('03:00')).toBeTruthy();
+    expect(screen.getByTestId('online-opponent-board-card')).toBeTruthy();
+    expect(screen.queryByText('Pausa')).toBeNull();
+  });
+
+  it('should_display_animated_outcome_card_when_match_finishes', async () => {
+    // Given
+    const api = new MatchTestAPI().givenWin();
+    const textCatalog = new StaticTextCatalog(APP_TEXT_CATALOG);
     const screen = await render(
       <OnlineSortPanel
-        textCatalog={new StaticTextCatalog(APP_TEXT_CATALOG)}
+        textCatalog={textCatalog}
         create={() => api.controller}
-        friends={[{ friendshipId: 'friendship', username: 'Luis', status: 'accepted', createdAt: '', acceptedAt: '' }]}
+        friends={[]}
         theme={LIGHT_THEME}
         isDark={false}
         locale="es"
@@ -22,11 +88,10 @@ describe('Online Sort entry', () => {
 
     // When
     await fireEvent.press(screen.getByText('Hexa Sort en línea'));
-    await fireEvent.press(await screen.findByText('Retar a Luis'));
+    await fireEvent.press(await screen.findByText(/Abrir/));
 
     // Then
-    api.thenInvitationSent();
-    expect(await screen.findByText('03:00')).toBeTruthy();
-    expect(screen.queryByText('Pausa')).toBeNull();
+    expect(await screen.findByTestId('online-outcome-win')).toBeTruthy();
+    expect(screen.getByTestId('online-outcome-title')).toBeTruthy();
   });
 });

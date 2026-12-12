@@ -1,5 +1,3 @@
-import { OnlineSortPanel } from '../online/OnlineSortPanel';
-import type { IOnlineMatchController } from '../../application/ports/online/match';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   StyleSheet,
@@ -24,7 +22,6 @@ import {
 import { AppButton, Skeleton, UserAvatar } from '../ui';
 
 interface FriendsPanelProps {
-  readonly createOnline?: () => IOnlineMatchController;
   readonly isAuthenticated: boolean;
   readonly theme: Theme;
   readonly isDark: boolean;
@@ -54,7 +51,6 @@ const EMPTY_OVERVIEW: FriendsOverviewDTO = {
 };
 
 export function FriendsPanel({
-  createOnline,
   isAuthenticated,
   theme,
   isDark,
@@ -164,10 +160,6 @@ export function FriendsPanel({
 
   return (
     <View style={styles.container} testID="friends-panel">
-      {createOnline && (
-        <OnlineSortPanel textCatalog={textCatalog} create={createOnline} friends={overview.friends} theme={theme}
-          isDark={isDark} locale={locale} />
-      )}
       <View style={styles.card}>
         <Text style={styles.sectionOverline}>
           {locale === 'es' ? 'AGREGAR AMIGO' : 'ADD FRIEND'}

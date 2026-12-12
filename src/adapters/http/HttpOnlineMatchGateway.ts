@@ -1,4 +1,10 @@
-import type { OnlineMatch, Participant, Submission } from '../../application/dtos/online/match';
+import type {
+  OnlineBoardSnapshot,
+  OnlineLevelOption,
+  OnlineMatch,
+  Participant,
+  Submission,
+} from '../../application/dtos/online/match';
 import type { IOnlineMatchGateway } from '../../application/ports/online/match';
 import type { HttpClient, HttpResponse } from './http-client';
 import { mapRemoteSortLevel, type RemoteLevelPayload } from './sort-level.mapper';
@@ -23,10 +29,24 @@ function nonnegative(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function validBoardSnapshot(board: unknown): board is OnlineBoardSnapshot | null | undefined {
+  if (board === undefined || board === null) return true;
+  if (typeof board !== 'object' || !Array.isArray((board as { cells?: unknown }).cells)) return false;
+  return (board as { cells: unknown[] }).cells.every(
+    cell =>
+      cell !== null &&
+      typeof cell === 'object' &&
+      typeof (cell as { key?: unknown }).key === 'string' &&
+      Array.isArray((cell as { tokens?: unknown }).tokens) &&
+      (cell as { tokens: unknown[] }).tokens.every(token => typeof token === 'string'),
+  );
+}
+
 function validPlayer(player: Participant): boolean {
   return typeof player.userId === 'string' && !!player.userId &&
     nonnegative(player.score) && nonnegative(player.sequence) &&
-    [player.ready, player.finished, player.abandoned].every(flag => typeof flag === 'boolean');
+    [player.ready, player.finished, player.abandoned].every(flag => typeof flag === 'boolean') &&
+    validBoardSnapshot(player.board);
 }
 
 function validatePlayers(match: WireMatch): void {
@@ -81,10 +101,27 @@ export class HttpOnlineMatchGateway implements IOnlineMatchGateway {
     return user.id;
   }
 
-  async levels() {
+  async levels(): Promise<readonly OnlineLevelOption[]> {
     const path = '/api/v1/levels?gameId=' + encodeURIComponent(this.gameId);
-    const { items } = required(await this.http.get<{ items: { id: string; order: number }[] }>(path, timeout));
-    return items.filter(item => typeof item.id === 'string' && Number.isInteger(item.order))
+    const { items } = required(
+      await this.http.get<{ items: (RemoteLevelPayload & { name?: { es?: string; en?: string } })[] }>(path, timeout),
+    );
+    return items
+      .filter(item => typeof item.id === 'string' && typeof item.order === 'number' && Number.isInteger(item.order))
+      .map(item => {
+        const mapped = mapRemoteSortLevel(item);
+        const name =
+          item.name && typeof item.name.es === 'string' && typeof item.name.en === 'string'
+            ? { es: item.name.es, en: item.name.en }
+            : undefined;
+        return {
+          id: item.id as string,
+          order: item.order as number,
+          ...(name ? { name } : {}),
+          ...(mapped?.boardCells ? { boardCells: mapped.boardCells } : {}),
+          ...(mapped?.colors ? { colors: mapped.colors } : {}),
+        };
+      })
       .sort((a, b) => a.order - b.order);
   }
 

@@ -211,4 +211,46 @@ describe('Online Sort match', () => {
     // Then (Assert)
     api.thenNoBoard('restore');
   });
+
+  it('should_include_board_snapshot_when_submitting_a_move', async () => {
+    // Given (Arrange)
+    const api = new MatchTestAPI();
+
+    // When (Act)
+    await api.whenJoined();
+    await api.whenFirstMove();
+
+    // Then (Assert)
+    api.thenLastScoreIncludedBoardSnapshot();
+  });
+
+  it('should_expose_opponent_board_cells_when_server_returns_opponent_snapshot', async () => {
+    // Given (Arrange)
+    const api = new MatchTestAPI().givenOpponentBoard([
+      { key: '0,0', tokens: ['rose', 'rose'] },
+    ]);
+
+    // When (Act)
+    await api.whenJoined();
+
+    // Then (Assert)
+    api.thenOpponentBoardHasCell('0,0', ['rose', 'rose']);
+  });
+
+  it('should_play_audio_cues_when_moving_and_when_match_finishes', async () => {
+    // Given (Arrange)
+    const api = new MatchTestAPI();
+
+    // When (Act)
+    await api.whenJoined();
+    await api.whenFirstMove();
+
+    // Then (Assert)
+    api.thenPlayedSfx('game.piece.place');
+
+    // Given (Victory)
+    const victoryApi = new MatchTestAPI().givenWin();
+    await victoryApi.whenJoined();
+    victoryApi.thenPlayedSfx('game.victory');
+  });
 });
