@@ -128,6 +128,14 @@ Prepared PRs only; no client merge, deployment or APK build was requested.
 - **What AI produced:** Extended online DTOs/ports (`OnlineBoardSnapshot`, `OnlineLevelOption`, `IOnlineLobby.subscribe`), `HttpOnlineMatchGateway` (level map metadata + board snapshot transport), `online-sort-view-mapper.ts` (SRP), `OnlineSortMatchController` (cascade/undo animation playback via `playSortCascadeAnimation`/`playSortUndoAnimation`, injected `IGameAudioEventListener`/`ISoundEffectPlayer`, opponent board mapping, victory/defeat/draw audio), `OnlineLevelMiniMap.tsx`, `OnlineOpponentBoardCard.tsx`, `OnlineMatchOutcomeView.tsx`, upgraded `OnlineSortPanel.tsx`, OCP `headerAction` slot on `LevelSelectionScreen`/`LevelSelectionHeader` wired in `App.tsx`, bilingual translations, and updated unit/UI tests.
 - **Verification & catches:** ESLint SOLID/complexity rules caught high cyclomatic complexity in `OnlineSortMatchController` and synchronous `setState` in `useEffect` in `OnlineSortPanel`; refactored cleanly via view mapper extraction and derived state. CI (`test/infrastructure/motion.test.tsx`) caught a direct `react-native-reanimated` import in `OnlineMatchOutcomeView.tsx`; extracted `AnimatedOutcomeConfettiDot` and `AnimatedOutcomeEmblem` into `src/infrastructure/motion/ReanimatedMotionAdapter.tsx` to preserve motion facade isolation. All typecheck, eslint, architecture (`3/3`), motion isolation, online application, composition, and UI tests pass.
 
+## Online Sort Layout Stability & Skeleton Loading (2026-12-12)
+
+- **Branch:** `fix/online-sort-layout-and-skeletons` (follow-up to [feat__online-sort-experience.md](docs/ai/change-records/feat__online-sort-experience.md)).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Fix active-match layout jump where placing a stack shifted the viewport and pushed `SortStackTray` below the screen fold; add `Skeleton` loading states across the online lobby (levels/mini-map, friends) and match hydration so content does not pop in abruptly (requested by Leo).
+- **What AI produced:** Refactored active online gameplay in `OnlineSortPanel.tsx` into a fixed non-scrolling flex viewport (`ActivePlayViewport`) with dynamic board sizing, an absolute `EndlessFeedbackBanner` overlay (zero layout shift), and a pinned tray anchor; updated `OnlineOpponentBoardCard.tsx` to stay fixed-height (68px) in-flow and expand via a modal overlay; added `Skeleton` placeholders for lobby levels, friends, and match hydration; added UI regression tests in `test/infrastructure/online/online-sort.test.tsx`.
+- **Verification:** `npm run typecheck`, `eslint`, `test/infrastructure/online/online-sort.test.tsx`, `test/infrastructure/motion.test.tsx`, and `test/architecture/` green.
+
 ## Critical Evaluation
 
 ### Approximate Percentage of AI-Assisted Code
