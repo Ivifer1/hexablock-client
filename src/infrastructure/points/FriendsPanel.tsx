@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   StyleSheet,
   Text,
   TextInput,
@@ -20,7 +19,7 @@ import {
   TYPOGRAPHY,
   type Theme,
 } from '../theme';
-import { AppButton, UserAvatar } from '../ui';
+import { AppButton, Skeleton, UserAvatar } from '../ui';
 
 interface FriendsPanelProps {
   readonly isAuthenticated: boolean;
@@ -212,8 +211,17 @@ export function FriendsPanel({
       </View>
 
       {isLoading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator color={theme.primary} />
+        <View testID="friends-loading-skeleton" style={styles.card}>
+          <Skeleton width={112} height={10} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+          {(['52%', '64%', '44%'] as const).map((nameWidth, idx) => (
+            <View key={idx} style={styles.personRow}>
+              <Skeleton width={34} height={34} radius={RADIUS.full} theme={theme} isDark={isDark} />
+              <View style={styles.skeletonNameWrap}>
+                <Skeleton width={nameWidth} height={14} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+              </View>
+              <Skeleton width={68} height={28} radius={RADIUS.full} theme={theme} isDark={isDark} />
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -384,6 +392,9 @@ function createStyles(theme: Theme) {
     loadingBox: {
       paddingVertical: SPACING.s3,
       alignItems: 'center',
+    },
+    skeletonNameWrap: {
+      flex: 1,
     },
     mutedBody: {
       fontSize: TYPOGRAPHY.body.fontSize,

@@ -157,6 +157,15 @@ export class SessionIsolationTestAPI {
     return this;
   }
 
+  public buildOfflineApp(): this {
+    this.root = new CompositionRoot(DEFAULT_HOME_MODE_REGISTRATIONS, undefined, undefined, {
+      apiBaseUrl: '',
+      tokenStorage: this.tokenStorage,
+      keyValueStorage: this.storage,
+    });
+    return this;
+  }
+
   public rebootApp(): this {
     return this.buildApp();
   }
@@ -217,13 +226,17 @@ export class SessionIsolationTestAPI {
     return entries;
   }
 
-  public async whenLoadingLevelsFor(gameId: GameId): Promise<readonly LevelSelectionItemDTO[]> {
+  public async whenLoadingLevelCatalogFor(gameId: GameId) {
     const root = this.ensureRoot();
     const descriptor = root.modeRegistry.findById(gameId);
     if (!descriptor) {
       throw new Error(`Unknown mode: ${gameId}`);
     }
-    const result = await root.levelCatalogProvider.loadLevels(descriptor);
+    return root.levelCatalogProvider.loadLevels(descriptor);
+  }
+
+  public async whenLoadingLevelsFor(gameId: GameId): Promise<readonly LevelSelectionItemDTO[]> {
+    const result = await this.whenLoadingLevelCatalogFor(gameId);
     return result.ok ? result.levels : [];
   }
 

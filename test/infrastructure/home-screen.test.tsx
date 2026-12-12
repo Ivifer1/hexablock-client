@@ -196,11 +196,11 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
 
   it('should_render_progress_placeholder_when_progress_is_loading', async () => {
     // Arrange & Act
-    const { getByLabelText, getByText } = await renderHome({ state: 'LOADING' });
+    const { getByLabelText, getByTestId, getByText } = await renderHome({ state: 'LOADING' });
 
     // Assert
     await waitFor(() => {
-      expect(getByText('…')).toBeTruthy();
+      expect(getByTestId('home-progress-skeleton')).toBeTruthy();
       expect(getByText('Jugar')).toBeTruthy();
       expect(getByLabelText('Jugar Hexa Lines')).toBeTruthy();
     });

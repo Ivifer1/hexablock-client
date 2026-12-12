@@ -42,7 +42,7 @@ import {
   useTheme,
   type Theme,
 } from './theme';
-import { IconBadge, MenuScreenShell } from './ui';
+import { IconBadge, MenuScreenShell, Skeleton } from './ui';
 
 export interface MatchHistoryItemView {
   readonly gameId: string;
@@ -70,6 +70,7 @@ interface PointsScreenProps {
   readonly displayName: string | null;
   readonly isAuthenticated: boolean;
   readonly entries: readonly PointsEntryView[];
+  readonly isLoading?: boolean;
   readonly modes?: readonly GameModeDescriptor[];
   readonly levelCatalogProvider?: ILevelCatalogProvider;
   readonly onLoadLeaderboard?: (
@@ -108,6 +109,7 @@ export function PointsScreen({
   displayName,
   isAuthenticated,
   entries,
+  isLoading = false,
   modes = [],
   levelCatalogProvider,
   onLoadLeaderboard,
@@ -302,7 +304,35 @@ export function PointsScreen({
         />
       ) : null}
 
-      {activeTab === 'POINTS'
+      {activeTab === 'POINTS' && isLoading ? (
+        <View testID="points-loading-skeleton" style={styles.skeletonList}>
+          {[0, 1, 2, 3].map((idx) => (
+            <View key={idx} style={styles.modeCard}>
+              <View style={styles.modeHeader}>
+                <View style={styles.modeLeft}>
+                  <Skeleton
+                    width={showModeIconBackground ? 48 : 36}
+                    height={showModeIconBackground ? 48 : 36}
+                    radius={RADIUS.md}
+                    theme={theme}
+                    isDark={isDark}
+                  />
+                  <View style={styles.skeletonInfo}>
+                    <Skeleton width={116} height={14} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+                    <Skeleton width={76} height={11} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+                  </View>
+                </View>
+                <View style={styles.skeletonScore}>
+                  <Skeleton width={48} height={20} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+                  <Skeleton width={36} height={10} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+                </View>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {activeTab === 'POINTS' && !isLoading
         ? entries.map((entry) => {
         const isExpanded = expandedGameId === entry.gameId;
         const resolvedAccent = resolveAccentColor(entry.accentColor, theme);
@@ -423,6 +453,17 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       overflow: 'hidden',
+    },
+    skeletonList: {
+      gap: SPACING.s3,
+    },
+    skeletonInfo: {
+      flex: 1,
+      gap: SPACING.s2,
+    },
+    skeletonScore: {
+      alignItems: 'flex-end',
+      gap: SPACING.s1,
     },
     modeHeader: {
       padding: SPACING.s4,
