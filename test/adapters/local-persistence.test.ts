@@ -203,4 +203,45 @@ describe('Local persistence adapters', () => {
     expect(staleResult).toBeUndefined();
     expect(await local.findByVariant('lines')).toBeUndefined();
   });
+
+  it('should_keep_a_pending_progress_save_in_the_account_where_it_started', async () => {
+    const storage = new InMemoryKeyValueStorage();
+    let scope = 'user:alice';
+    let release: () => void = () => undefined;
+    let markStarted: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const local = new LocalProgressRepository({
+      getItem: async (key) => {
+        markStarted();
+        await gate;
+        return storage.getItem(key);
+      },
+      setItem: (key, value) => storage.setItem(key, value),
+      removeItem: (key) => storage.removeItem(key),
+    }, undefined, () => scope);
+    const remoteSave = jest.fn(async () => undefined);
+    const remote: IProgressRepository = {
+      findByVariant: async () => undefined,
+      save: remoteSave,
+    };
+    const repository = new HybridProgressRepository(local, remote, {
+      canSyncRemote: () => true,
+      getScope: () => scope,
+    });
+
+    const pendingSave = repository.save(GameProgress.initial('lines').withHighScore(123));
+    await started;
+    scope = 'user:bob';
+    release();
+    await pendingSave;
+
+    expect(await storage.getItem('hexablock:progress:user:alice:lines')).toContain('123');
+    expect(await storage.getItem('hexablock:progress:user:bob:lines')).toBeNull();
+    expect(remoteSave).not.toHaveBeenCalled();
+  });
 });
