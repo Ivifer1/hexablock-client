@@ -1031,6 +1031,9 @@ export class CompositionRoot {
           gateway: new HttpOnlineMatchGateway(httpClient, sortRemoteGameId),
           checkpoint: new OnlineReplayStore(this.keyValueStorage),
           clock: this.clock,
+          audioListener: this.gameAudioListener,
+          sfxPlayer: this.soundEffectPlayer,
+          animationStepDelayMs: 165,
           isCurrent: () => !!token && tokenStore.getToken() === token &&
             session.isAuthenticated && this.sessionReader.getSnapshot() === session,
           newId: newMatchId,

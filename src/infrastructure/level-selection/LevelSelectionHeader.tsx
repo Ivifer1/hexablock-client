@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SPACING, TYPOGRAPHY, type Theme } from '../theme';
 import { HEADER_ACTION_ICON_SIZE, HeaderIconButton } from '../ui';
@@ -12,6 +12,7 @@ export interface LevelSelectionHeaderProps {
   readonly theme: Theme;
   readonly isDark: boolean;
   readonly onBack: () => void;
+  readonly rightAction?: ReactNode;
 }
 
 export function LevelSelectionHeader({
@@ -22,6 +23,7 @@ export function LevelSelectionHeader({
   theme,
   isDark: _isDark,
   onBack,
+  rightAction,
 }: LevelSelectionHeaderProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -49,6 +51,7 @@ export function LevelSelectionHeader({
           </Text>
         </View>
       </View>
+      {rightAction ? <View style={styles.rightGroup}>{rightAction}</View> : null}
     </View>
   );
 }
@@ -91,6 +94,10 @@ function createStyles(theme: Theme) {
       lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
       fontWeight: '600',
       color: theme.textSecondary,
+    },
+    rightGroup: {
+      marginLeft: SPACING.s2,
+      flexShrink: 0,
     },
   });
 }

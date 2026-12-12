@@ -23,6 +23,7 @@ export interface IOnlineLobby {
   invite(friendship: string, level: string): Promise<void>;
   close(): void;
   view(): OnlineView;
+  subscribe?(listener: () => void): () => void;
 }
 
 export interface IOnlineMatchController extends IOnlineLobby {

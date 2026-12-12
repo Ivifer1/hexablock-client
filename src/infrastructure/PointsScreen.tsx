@@ -1,4 +1,3 @@
-import type { IOnlineMatchController } from '../application/ports/online/match';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BackHandler,
@@ -69,7 +68,6 @@ type PointsTab = 'POINTS' | 'RANKING' | 'FRIENDS';
 
 interface PointsScreenProps {
   readonly displayName: string | null;
-  readonly createOnline?: () => IOnlineMatchController;
   readonly isAuthenticated: boolean;
   readonly entries: readonly PointsEntryView[];
   readonly isLoading?: boolean;
@@ -109,7 +107,6 @@ function formatTime(iso: string): string {
 
 export function PointsScreen({
   displayName,
-  createOnline,
   isAuthenticated,
   entries,
   isLoading = false,
@@ -292,7 +289,6 @@ export function PointsScreen({
       onDeclineFriendInvitation &&
       onRemoveFriend ? (
         <FriendsPanel
-          createOnline={createOnline}
           isAuthenticated={isAuthenticated}
           theme={theme}
           isDark={isDark}

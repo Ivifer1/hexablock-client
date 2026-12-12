@@ -41,6 +41,7 @@ import { useLocale } from './i18n/useLocale';
 import { LevelSelectionScreen } from './LevelSelectionScreen';
 import { MotionRoot } from './motion';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
+import { OnlineSortPanel } from './online/OnlineSortPanel';
 import { PointsScreen, type PointsEntryView } from './PointsScreen';
 import { PauseOverlay } from './pause';
 import { RoguelikeGameScreen } from './roguelike';
@@ -295,7 +296,7 @@ export default function App() {
     () => compositionRoot.pauseOutput.current ?? null,
   );
   const locale = useLocale(compositionRoot.localeController);
-  const { theme } = useTheme(compositionRoot.themeController);
+  const { theme, isDark } = useTheme(compositionRoot.themeController);
 
   useEffect(() => {
     const bootTimer = setTimeout(() => {
@@ -805,7 +806,6 @@ export default function App() {
       const session = compositionRoot.sessionReader.getSnapshot();
       return (
         <PointsScreen
-          createOnline={compositionRoot.createOnlineSort}
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}
@@ -864,6 +864,34 @@ export default function App() {
     }
 
     if (activeScreen === 'LEVELS' && levelSelectionView) {
+      const session = compositionRoot.sessionReader.getSnapshot();
+      const onlineHeaderActions: Readonly<Record<string, ReactNode>> = {
+        sort: (
+          <OnlineSortPanel
+            create={compositionRoot.createOnlineSort}
+            isAuthenticated={session.isAuthenticated}
+            loadFriends={async () => {
+              const res = await compositionRoot.manageFriendsUseCase.list();
+              return res.ok ? res.data.friends : [];
+            }}
+            onOpenAuth={() => navigationHandlers.onOpenAuth('HOME')}
+            textCatalog={compositionRoot.textCatalog}
+            theme={theme}
+            isDark={isDark}
+            accentColor={levelSelectionView.accentColor}
+            locale={locale}
+            triggerLabel={compositionRoot.textCatalog.resolve('online.button_short', locale)}
+            triggerTestID="level-selection-online-button"
+            triggerSize="s"
+          />
+        ),
+      };
+      const headerAction = Object.prototype.hasOwnProperty.call(
+        onlineHeaderActions,
+        levelSelectionView.gameId,
+      )
+        ? onlineHeaderActions[levelSelectionView.gameId]
+        : undefined;
       return (
         <LevelSelectionScreen
           view={levelSelectionView}
@@ -871,6 +899,7 @@ export default function App() {
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}
+          headerAction={headerAction}
         />
       );
     }
