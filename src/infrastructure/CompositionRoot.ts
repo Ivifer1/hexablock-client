@@ -1,3 +1,7 @@
+import { HttpOnlineMatchGateway } from '../adapters/http/HttpOnlineMatchGateway';
+import { OnlineReplayStore } from '../adapters/persistence/online/OnlineReplayStore';
+import { OnlineSortMatchController } from '../adapters/presentation/OnlineSortMatchController';
+import type { IOnlineMatchController } from '../application/ports/online/match';
 import backendConfig from './config/backend.json';
 import { StaticAssetResolver } from '../adapters/assets';
 import {
@@ -354,6 +358,7 @@ function isModeRegistration(
 }
 
 export class CompositionRoot {
+  public readonly createOnlineSort?: () => IOnlineMatchController;
   public readonly modeRegistry: IGameModeRegistry;
   public readonly modeIconResolver: IAssetResolver<ModeIconComponent>;
   public readonly previewAssetResolver: IAssetResolver<IHomePreview>;
@@ -993,6 +998,20 @@ export class CompositionRoot {
     });
     const localSortLevelSource = new LocalSortLevelSource();
     const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
+    if (httpClient) {
+      this.createOnlineSort = () => {
+        const token = tokenStore.getToken();
+        const session = this.sessionReader.getSnapshot();
+        return new OnlineSortMatchController({
+          gateway: new HttpOnlineMatchGateway(httpClient, sortRemoteGameId),
+          checkpoint: new OnlineReplayStore(this.keyValueStorage),
+          clock: this.clock,
+          isCurrent: () => !!token && tokenStore.getToken() === token &&
+            session.isAuthenticated && this.sessionReader.getSnapshot() === session,
+          newId: newMatchId,
+        });
+      };
+    }
     const sortLevelSource = httpClient
       ? new HttpVariantLevelSource({
           httpClient,
@@ -1532,4 +1551,13 @@ export class CompositionRoot {
     );
     return results;
   }
+}
+
+// A retry identifier, never a credential: match access always requires participant authentication.
+function newMatchId(): string {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, letter => {
+    const digit = Math.floor(Math.random() * 16);
+    return (letter === 'x' ? digit : (digit & 3) | 8).toString(16);
+  });
 }
