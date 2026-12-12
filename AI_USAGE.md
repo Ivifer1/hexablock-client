@@ -207,3 +207,14 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
   guard accepted. Final combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
 - **Boundaries:** shared Mothers/repository/doubles, production, runner/config/dependencies,
   diagrams, UI and remote state unchanged. No publication.
+
+## 2026-12-12 — Remaining domain test stories
+
+- Request: complete the remaining domain cases, keep technical details outside clean stories,
+  extend the existing test catalogue, and publish to `test/client-business-rules`.
+- Scope: board/topology, move history, progress, inventory, level definitions, piece sources,
+  turn rules/services and Lines difficulty stories. Production, dependencies and CI are unchanged.
+- Method: fresh Object Mother examples and focused Testing APIs own preparation and assertions;
+  technical generator, geometry, engine-value and composition contracts remain separate suites.
+- Verification: focused suites and isolated broken-rule/equivalent-implementation probes; the
+  final combined results are reported for the published revision, not inferred from this note.

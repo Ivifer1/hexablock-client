@@ -4,7 +4,7 @@ This catalogue explains the reviewed domain and application scenarios in busines
 Each section states a common **When** above its **Case / Type / Given / Then** table.
 `D` identifies a domain case and `A` an application case; a row can cover several concrete tests.
 These identifiers are navigation aids, not a test count or a claim of complete client coverage.
-The agreed gameplay and application blocks have been adapted; unrelated suites are retained,
+The reviewed domain and application blocks have been adapted; unrelated suites are retained,
 not certified as fully reviewed by this catalogue.
 
 ## Run and review
@@ -360,6 +360,189 @@ Tests: [progress-validation.test.ts](domain/progress-validation.test.ts).
 | D82 | Exception | A star award of 4 or -1, in separate examples. | Reject it with the expected 0..3-star message. |
 | D83 | Exception | A level number of 0. | Reject it with the expected positive-level message. |
 
+### Initial game progress
+
+Tests: [game-progress.test.ts](domain/game-progress.test.ts).
+
+**When:** progress is started.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D84 | Happy path | A player has no recorded result for the selected game. | Start with score zero and no completed levels. |
+
+### Personal best progress
+
+Tests: [game-progress.test.ts](domain/game-progress.test.ts).
+
+**When:** the prepared score is recorded.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D85 | Happy path | A best score of 120 and a new score of 250. | Improve the best score to 250. |
+| D86 | Boundary | A best score of 250 and a new score of 120 or 250, in separate examples. | Keep the best score at 250. |
+| D87 | Happy path | A best score of 100, level 3 completed with two stars, and a new score of 200. | Improve the score to 200 without losing level 3 or its stars. |
+| D88 | Exception | A fractional score of 1.5. | Reject the score. |
+
+### Completed levels and best star ratings
+
+Tests: [game-progress.test.ts](domain/game-progress.test.ts).
+
+**When:** the prepared level result or results are recorded.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D89 | Happy path | Level 2 previously completed with one star; a new three-star result. | Improve level 2 to three stars. |
+| D90 | Boundary | Level 2 has three stars and receives one; separately, it has two and receives two. | Keep the previous best rating in each example. |
+| D91 | Happy path | Prepared results for level 5 with one star, level 2 with three, and level 5 again with two. | List completed levels as 2 then 5, count each once, and retain two stars for level 5. |
+| D92 | Happy path | Score 200 and level 3 with one star; a new two-star result. | Keep score 200 and improve level 3 to two stars. |
+| D93 | Happy path | Level 1 has three stars and level 4 has one; level 4 improves to two. | Keep level 1 at three stars and list completed levels 1 and 4. |
+| D94 | Boundary | New progress, score zero and a zero-star completion of level 1. | Accept score zero and record level 1 as completed with zero stars. |
+| D95 | Exception | A fractional level number of 1.5, or a fractional rating of 1.5 stars, in separate examples. | Reject the invalid result. |
+
+### Move history
+
+Tests: [move-history.test.ts](domain/engine/move-history.test.ts).
+
+**When:** the prepared history operation is requested.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D96 | Happy path | Two recorded moves, the latest undone, and a different next move. | Record the new move, retain two undo steps and discard the abandoned redo. |
+| D97 | Happy path | An opening move with its before/after random state. | Undo and redo recover the same move and its random state; the restored move can be undone again. |
+| D98 | Boundary | Two moves and history limited to the latest move. | Only the second move can be undone; it becomes available for redo. |
+| D99 | Boundary | Two prepared moves and undo disabled. | Retain no undo or redo steps. |
+| D100 | Happy path | Two moves, one already undone. | Clearing history removes both undo and redo availability. |
+
+### Board contents
+
+Tests: [hex-board.test.ts](domain/board/hex-board.test.ts).
+
+**When:** the prepared board operation is performed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D101 | Happy path | An empty radius-two arena. | It contains 19 free cells and no pieces. |
+| D102 | Exception | A piece prepared outside the arena. | Reject placement outside the board. |
+| D103 | Happy path | A piece ready for a free cell; separately, an occupied cell ready to clear. | Update the new board while preserving the previous board contents. |
+| D104 | Happy path | An arena with several pieces. | Clearing all pieces leaves all cells free and preserves the previous board. |
+| D105 | Boundary | A single-cell board, empty or occupied, in separate examples. | Report the corresponding empty or full state. |
+| D106 | Happy path | An arena with identified occupied and free cells. | Both sets account for the board without overlapping. |
+| D107 | Happy path | Identified cells along each of the three hexagonal line directions. | Return each requested line with its expected cells and order. |
+
+### Board construction across geometries
+
+Tests: [generic-board-and-builder.test.ts](domain/board/generic-board-and-builder.test.ts).
+
+**When:** the prepared board is built.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D108 | Happy path | A triangular board definition with starting pieces. | Build its four playable cells, retain the two starting pieces and leave the other two cells free. |
+| D109 | Exception | A board definition missing its shape or topology, in separate examples. | Reject the incomplete definition. |
+| D110 | Happy path | A hexagonal board definition with two starting pieces. | Build 19 cells and preserve both starting values. |
+| D111 | Exception | A starting piece outside the selected board shape. | Reject the board definition. |
+| D112 | Happy path | A regular triangular or hexagonal arena, in separate examples. | Build the selected shape with its starting piece. |
+
+### Playable board shapes
+
+Tests: [board-shape.test.ts](domain/topology/board-shape.test.ts).
+
+**When:** the prepared board shape is created or inspected.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D113 | Boundary | A radius-zero arena. | Only its central cell is playable. |
+| D114 | Happy path | Radius-two and radius-four arenas, in separate examples. | Include all boundary cells and exclude cells beyond each boundary. |
+| D115 | Exception | A negative radius. | Reject the invalid arena size. |
+| D116 | Happy path | A custom puzzle figure. | Its playable cells match the supplied figure. |
+| D117 | Boundary | A figure definition containing a repeated cell. | Include that playable cell only once. |
+| D118 | Boundary | An empty figure. | Reject a figure with no playable cells. |
+| D119 | Happy path | A board shape whose returned cell list is modified by its caller. | Keep the original playable area unchanged. |
+
+### Movement on a hexagonal board
+
+Tests: [hex-topology.test.ts](domain/topology/hex-topology.test.ts).
+
+**When:** the prepared movement or neighborhood query is performed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D120 | Happy path | A piece facing east. | A clockwise turn reaches the expected adjacent position. |
+| D121 | Happy path | The center and an adjacent target. | Report distance one in both directions. |
+| D122 | Happy path | An interior position. | Return six distinct neighboring cells, each one step away. |
+| D123 | Happy path | The center and requested adjacent directions. | Find the expected neighboring positions. |
+
+### Playable level definitions
+
+Tests: [level.test.ts](domain/level/level.test.ts).
+
+**When:** the prepared level is built and its starting board is initialized.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D124 | Happy path | A valid hexagonal level with pieces, a goal and two starting cells. | Retain the level details and initialize its 19-cell board with both starting values. |
+| D125 | Happy path | A valid triangular level. | Initialize the six-cell triangular board and its starting piece. |
+| D126 | Exception | A definition without pieces or goals. | Reject the incomplete level. |
+| D127 | Exception | A starting cell outside the level board. | Reject the invalid starting arrangement. |
+| D128 | Exception | Two starting entries for the same cell. | Reject the duplicate starting position. |
+
+### Piece supply
+
+Tests: [piece-source.test.ts](domain/pieces/piece-source.test.ts).
+
+**When:** the prepared piece request is fulfilled.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D129 | Happy path | A reproducible supply with known candidate pieces. | Draw available pieces from that pool while retaining the expected draw history. |
+| D130 | Exception | A random piece supply with no candidates. | Reject the empty candidate pool. |
+| D131 | Happy path | A finite ordered piece supply. | Return pieces in their defined order and update availability and remaining quantity. |
+| D132 | Boundary | An exhausted finite supply. | Report exhaustion and reject drawing another piece. |
+| D133 | Happy path | A requested tray and a known candidate pool. | Fill the tray with pool members and protect its returned contents from mutation. |
+| D134 | Boundary | A request larger than the remaining finite supply. | Return only the remaining pieces. |
+| D135 | Boundary | A zero-size request. | Return no pieces without consuming the supply. |
+| D136 | Exception | A negative or fractional request size. | Reject the invalid quantity. |
+
+### Turn rules
+
+Tests: [game-rules.test.ts](domain/rules/game-rules.test.ts).
+
+**When:** the prepared move is checked, applied or resolved.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D137 | Happy path / Exception | A free interior position, an occupied position or a position outside the board, in separate examples. | Accept only the free interior placement. |
+| D138 | Happy path | An active game and a legal move. | Produce the updated game while preserving its previous state. |
+| D139 | Exception | An illegal placement outside the board. | Reject the move. |
+| D140 | Happy path | A prepared combo-triggering move. | Report the combo and its multiplier without altering the prepared turn result. |
+| D141 | Boundary | A reached target, an exhausted board or a continuing game, in separate examples. | Resolve the status as won, lost or still active respectively. |
+| D142 | Happy path | A prepared move with known score and completion metrics. | Report its exact points, multiplier and stars. |
+
+### Turn execution and piece placement
+
+Tests: [domain-services.test.ts](domain/services/domain-services.test.ts).
+
+**When:** the prepared turn is executed or the prepared placement is checked.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D143 | Happy path | An active game with a prepared scoring move. | Coordinate its state update, score, events and resulting status. |
+| D144 | Happy path | A piece fully contained in free hexagonal cells. | Accept the complete placement. |
+| D145 | Exception | An empty footprint, repeated cell, outside cell or occupied cell, in separate examples. | Reject the invalid placement. |
+| D146 | Happy path / Exception | A triangular board with either a fully free placement or an overlapping placement. | Accept the free placement and reject the overlap. |
+
+### Lines piece variety and increasing difficulty
+
+Tests: [quota-lines-piece-source.test.ts](domain/variants/hexa-lines/quota-lines-piece-source.test.ts).
+
+**When:** the prepared catalog or tray sequence is requested.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D147 | Happy path | The expanded Lines piece catalog. | Provide 25 unique pieces with footprints from one to five cells, including the required large-piece variety. |
+| D148 | Boundary | Ten successive trays spanning the difficulty stages. | Increase large-piece quotas at the defined stage boundaries. |
+| D149 | Happy path | Two runs with the same starting random conditions. | Provide the same sequence of trays. |
+
 ## Application
 
 ### Start a game
@@ -429,10 +612,10 @@ Tests: [load-variant-levels.use-case.test.ts](application/load-variant-levels.us
 
 ## Scope and separate checks
 
-- The catalogue covers the agreed engine, five variant and scoped application stories.
-  It does not claim that every possible business rule has a test, or that every other domain
-  component has been restyled. Existing board, topology, random-source, level and other
-  component suites are retained beyond the enumerated stories.
+- The catalogue covers the reviewed engine, five variants, board/shape/movement, history,
+  level, piece supply, progress, inventory, turn rules/services and scoped application stories.
+  It does not claim exhaustive coverage of every possible rule or every source file. Technical
+  value, geometry, random-generator and composition contracts are listed separately below.
 - Gameplay/application unit scenarios use real subjects with deterministic in-memory ports.
   Their success does not demonstrate actual phone storage, HTTP synchronization, Render,
   MongoDB, audio, gestures or visual rendering.
@@ -444,6 +627,14 @@ Tests: [load-variant-levels.use-case.test.ts](application/load-variant-levels.us
 
 | Separate subject | Existing coverage |
 | --- | --- |
+| [Engine value objects](technical/engine/engine-value-objects.test.ts) | Undo-limit and random-snapshot validation, failure messages and equality. |
+| [Board/engine construction](technical/board/board-engine-contracts.test.ts) | Generic engine/board wiring, lifecycle contracts and missing regular-geometry factory. |
+| [Shape modifiers](technical/topology/board-shape-modifier.contract.test.ts) | Shape translation and composition contracts. |
+| [Coordinate values](technical/topology/hex-coord.test.ts) | Axis balance, arithmetic, equality and normalization. |
+| [Topology geometry](technical/topology/hex-topology.contract.test.ts) | Direction/opposite pairs, full rotations, distance invariants, projections and axes. |
+| [Level values](technical/level/level-values.test.ts) | Level identifier equality and goal validation. |
+| [Seeded generator](technical/random/seeded-random.test.ts) | Repeatability, number ranges, invalid parameters and exact snapshot replay. |
+| [Lines quota composition](technical/variants/hexa-lines-quota-composition.test.ts) | Variant factory supplies the quota source and initial tray. |
 | [Lines catalog/Builder](technical/variants/hexa-lines-catalog.test.ts) | The 25-piece catalog and duplicate-cell rejection. |
 | [Fit source/catalog](technical/variants/hexa-fit-catalog.test.ts) | Fixed order/exhaustion, the 15 level definitions and progressive size/piece counts. |
 | [Sort source/catalog](technical/variants/hexa-sort-catalog.test.ts) | Deterministic source and actual level configuration checks. |
