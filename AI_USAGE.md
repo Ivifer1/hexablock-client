@@ -147,3 +147,10 @@ Prepared the previously approved online coordinator, HTTP gateway, account-scope
 replay checkpoints and clean application stories as the second delivery slice.
 The existing design and gameplay rules are unchanged; UI and composition follow
 in the third slice. See [change record](docs/ai/change-records/feat__sort-online-match.md).
+
+## Online delivery: interface and composition (2026-12-12)
+
+Connected the existing online panel, translations and session-aware controller to
+current dev, retaining local campaign levels, ephemeral guests and authentication
+UX. Included confirmed-result ranking, campaign-isolation and UI scenarios.
+Prepared PRs only; no client merge, deployment or APK build was requested.

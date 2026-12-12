@@ -196,3 +196,8 @@ application stories, without exposing a UI entry point. A third PR will connect
 the panel, composition and confirmed-result ranking. Historical checks in this
 record refer to the original complete candidate, not these delivery slices.
 Current dev guest, offline-catalog and authentication behavior is preserved.
+
+The third delivery connects the online panel and confirmed-result ranking while
+retaining current dev local campaign level sources, ephemeral guest sessions
+and the latest authentication UX. It does not change dependencies, app version
+or deployment settings. The original online branch and Expo preview remain intact.

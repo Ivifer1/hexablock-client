@@ -1,6 +1,9 @@
 # Online test support
 
-- [MatchMother.ts](MatchMother.ts) supplies fresh match examples.
-- [MatchTestAPI.ts](MatchTestAPI.ts) drives application stories through the real controller, gateway and checkpoint store using controlled HTTP, storage and clock collaborators.
+Test-only APIs and mothers for preparing online Sort matches and asserting observable outcomes.
+They keep scenario construction and collaborator wiring out of the application tests; they do not
+simulate or certify a live backend.
 
-This delivery does not activate the online UI or connect confirmed results to ranking.
+- [MatchTestAPI.ts](MatchTestAPI.ts) and [MatchMother.ts](MatchMother.ts) — match setup, actions and assertions.
+- [OnlineResultTestAPI.ts](OnlineResultTestAPI.ts) — confirmed result and ranking scenarios.
+- [Root online test catalogue](../../README.md) — linked cases and coverage limits.
