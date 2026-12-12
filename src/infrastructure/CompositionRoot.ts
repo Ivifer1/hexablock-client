@@ -1,3 +1,7 @@
+import { HttpOnlineMatchGateway } from '../adapters/http/HttpOnlineMatchGateway';
+import { OnlineReplayStore } from '../adapters/persistence/online/OnlineReplayStore';
+import { OnlineSortMatchController } from '../adapters/presentation/OnlineSortMatchController';
+import type { IOnlineMatchController } from '../application/ports/online/match';
 import backendConfig from './config/backend.json';
 import { StaticAssetResolver } from '../adapters/assets';
 import {
@@ -354,6 +358,7 @@ function isModeRegistration(
 }
 
 export class CompositionRoot {
+  public readonly createOnlineSort?: () => IOnlineMatchController;
   public readonly modeRegistry: IGameModeRegistry;
   public readonly modeIconResolver: IAssetResolver<ModeIconComponent>;
   public readonly previewAssetResolver: IAssetResolver<IHomePreview>;
@@ -1013,6 +1018,30 @@ export class CompositionRoot {
     });
     this.mergeGamePlayController = mergeController;
     const sortLevelSource = new LocalSortLevelSource();
+    const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
+    if (httpClient) {
+      // Reopening a result creates a new controller, but not a new player session.
+      const rankedMatches = new WeakMap<HomeSessionSnapshot, Set<string>>();
+      this.createOnlineSort = () => {
+        const token = tokenStore.getToken();
+        const session = this.sessionReader.getSnapshot();
+        const submitted = rankedMatches.get(session) ?? new Set<string>();
+        rankedMatches.set(session, submitted);
+        return new OnlineSortMatchController({
+          gateway: new HttpOnlineMatchGateway(httpClient, sortRemoteGameId),
+          checkpoint: new OnlineReplayStore(this.keyValueStorage),
+          clock: this.clock,
+          isCurrent: () => !!token && tokenStore.getToken() === token &&
+            session.isAuthenticated && this.sessionReader.getSnapshot() === session,
+          newId: newMatchId,
+          onMatchCompleted: (matchId, score) => {
+            if (submitted.has(matchId)) return;
+            submitted.add(matchId);
+            submitScoreIfSignedIn('sort', score);
+          },
+        });
+      };
+    }
     const sortController = new HexaSortGameController({
       output: this.sortPlayOutput,
       catalog: this.modeRegistry,
@@ -1603,4 +1632,13 @@ export class CompositionRoot {
     }
     return results.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   }
+}
+
+// A retry identifier, never a credential: match access always requires participant authentication.
+function newMatchId(): string {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, letter => {
+    const digit = Math.floor(Math.random() * 16);
+    return (letter === 'x' ? digit : (digit & 3) | 8).toString(16);
+  });
 }
