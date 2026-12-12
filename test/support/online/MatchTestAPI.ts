@@ -1,4 +1,5 @@
 import type { OnlineBoard } from '../../../src/application/dtos/online/match';
+import type { SoundEffectId } from '../../../src/application/ports';
 import { HttpClient } from '../../../src/adapters/http/http-client';
 import { HttpOnlineMatchGateway } from '../../../src/adapters/http/HttpOnlineMatchGateway';
 import { InMemoryKeyValueStorage } from '../../../src/adapters/persistence/InMemoryKeyValueStorage';
@@ -15,6 +16,7 @@ export class MatchTestAPI {
   private failScore = false;
   private delay: Promise<void> | undefined;
   private user = 'ana';
+  private playedSfx: SoundEffectId[] = [];
   private requests: { path: string; method?: string; body: unknown; headers?: HeadersInit }[] = [];
   private readonly http = new HttpClient({
     baseUrl: 'https://example.invalid', getToken: () => this.token,
@@ -57,6 +59,10 @@ export class MatchTestAPI {
       gateway: new HttpOnlineMatchGateway(this.http, 'hexa-sort'),
       checkpoint: new OnlineReplayStore(this.storage),
       clock: { nowMillis: () => this.now },
+      sfxPlayer: {
+        playSfx: (id) => { this.playedSfx.push(id); },
+        isSfxEnabled: () => true,
+      },
       isCurrent: () => this.token === original,
       newId: () => this.match.id,
     });
@@ -73,6 +79,37 @@ export class MatchTestAPI {
     const opponent = new MatchTestAPI().givenOpponent();
     opponent.match = this.match;
     return opponent;
+  }
+
+  givenOpponentBoard(cells: readonly { key: string; tokens: readonly string[] }[]) {
+    const rival = this.match.players.find(p => p.userId !== this.user)!;
+    Object.assign(rival, { board: { cells } });
+    return this;
+  }
+
+  givenWin() {
+    this.match.status = 'finished';
+    this.match.winnerId = this.user;
+    return this;
+  }
+
+  thenLastScoreIncludedBoardSnapshot() {
+    const scoreReq = [...this.requests].reverse().find(r => r.path.endsWith('/score'));
+    expect(scoreReq).toBeDefined();
+    const body = scoreReq?.body as { board?: { cells?: unknown[] } } | undefined;
+    expect(Array.isArray(body?.board?.cells)).toBe(true);
+    expect((body?.board?.cells?.length ?? 0) > 0).toBe(true);
+  }
+
+  thenOpponentBoardHasCell(key: string, expectedTokens: readonly string[]) {
+    const board = this.controller.view().opponentBoard;
+    expect(board).toBeDefined();
+    const cell = board?.find(c => c.key === key);
+    expect(cell?.tiles).toEqual(expectedTokens);
+  }
+
+  thenPlayedSfx(id: SoundEffectId) {
+    expect(this.playedSfx).toContain(id);
   }
 
   givenWaiting() {
@@ -201,9 +238,9 @@ export class MatchTestAPI {
 
   thenScores(...expected: number[]) {
     const sent = this.requests.filter(r => r.path.endsWith('/score'));
-    expect(sent.map(r => r.body)).toEqual(expected.map((score, index) => ({
-      sequence: index + 1, score, finished: false,
-    })));
+    expect(sent.map(r => r.body)).toEqual(expected.map((score, index) => (
+      expect.objectContaining({ sequence: index + 1, score, finished: false })
+    )));
     expect(this.requests.every(r => /^\/(auth\/me|matches|levels)/.test(r.path))).toBe(true);
   }
 
@@ -229,7 +266,7 @@ export class MatchTestAPI {
       canPlay: false, finished: true, result: 'loss', score: 0,
     });
     expect(this.requests.filter(r => r.path.endsWith('/score')).map(r => r.body)).toEqual([
-      { sequence: 1, score: 0, finished: true },
+      expect.objectContaining({ sequence: 1, score: 0, finished: true }),
     ]);
   }
 
@@ -237,7 +274,8 @@ export class MatchTestAPI {
     expect(this.controller.view().board).toEqual(this.priorBoard);
     expect(this.controller.view()).toMatchObject({ seconds: 120, canPlay: true, board: { moveCount: 1 } });
     expect(this.requests.filter(r => r.path.endsWith('/score')).map(r => r.body)).toEqual([
-      { sequence: 1, score: 0, finished: false }, { sequence: 1, score: 0, finished: false },
+      expect.objectContaining({ sequence: 1, score: 0, finished: false }),
+      expect.objectContaining({ sequence: 1, score: 0, finished: false }),
     ]);
   }
 

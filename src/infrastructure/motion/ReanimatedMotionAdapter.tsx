@@ -11,6 +11,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -1072,6 +1073,124 @@ export function OrbitalCarousel({
       </View>
     </GestureDetector>
   );
+}
+
+export interface AnimatedOutcomeConfettiDotProps {
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+  readonly color: string;
+  readonly delay: number;
+  readonly reduceMotion: boolean;
+}
+
+export function AnimatedOutcomeConfettiDot({
+  x,
+  y,
+  size,
+  color,
+  delay,
+  reduceMotion,
+}: AnimatedOutcomeConfettiDotProps) {
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.set(1);
+      return;
+    }
+    progress.set(
+      withDelay(delay, withSpring(1, { damping: 11, stiffness: 130, mass: 0.7 })),
+    );
+  }, [delay, progress, reduceMotion]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      { translateX: x * progress.value },
+      { translateY: y * progress.value },
+      { scale: 0.4 + 0.6 * progress.value },
+      { rotate: `${progress.value * 45}deg` },
+    ],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          width: size,
+          height: size,
+          borderRadius: 3,
+          backgroundColor: color,
+        },
+        animStyle,
+      ]}
+    />
+  );
+}
+
+export interface AnimatedOutcomeEmblemProps {
+  readonly variant: 'win' | 'loss' | 'draw';
+  readonly reduceMotion: boolean;
+  readonly children: ReactNode;
+}
+
+export function AnimatedOutcomeEmblem({
+  variant,
+  reduceMotion,
+  children,
+}: AnimatedOutcomeEmblemProps) {
+  const scale = useSharedValue(reduceMotion ? 1 : 0.4);
+  const shakeX = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      scale.set(1);
+      shakeX.set(0);
+      return;
+    }
+    if (variant === 'win') {
+      scale.set(
+        withSequence(
+          withSpring(1.16, { damping: 9, stiffness: 200 }),
+          withRepeat(
+            withSequence(
+              withTiming(1.06, { duration: 650, easing: Easing.inOut(Easing.ease) }),
+              withTiming(1.0, { duration: 650, easing: Easing.inOut(Easing.ease) }),
+            ),
+            -1,
+            true,
+          ),
+        ),
+      );
+      return;
+    }
+    if (variant === 'loss') {
+      scale.set(withSpring(1, { damping: 15, stiffness: 180 }));
+      shakeX.set(
+        withDelay(
+          180,
+          withSequence(
+            withTiming(-9, { duration: 65 }),
+            withTiming(9, { duration: 65 }),
+            withTiming(-6, { duration: 65 }),
+            withTiming(6, { duration: 65 }),
+            withTiming(0, { duration: 65 }),
+          ),
+        ),
+      );
+      return;
+    }
+    scale.set(withSpring(1, { damping: 12, stiffness: 150 }));
+  }, [reduceMotion, scale, shakeX, variant]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }, { translateX: shakeX.value }],
+  }));
+
+  return <Animated.View style={animStyle}>{children}</Animated.View>;
 }
 
 /**

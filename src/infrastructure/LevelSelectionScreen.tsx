@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import {
   BackHandler,
   Platform,
@@ -38,6 +38,7 @@ export interface LevelSelectionScreenProps {
   readonly textCatalog: ITextCatalog;
   readonly themeController?: IThemeController;
   readonly locale?: SupportedLocale;
+  readonly headerAction?: ReactNode;
 }
 
 function chunkLevels(
@@ -57,6 +58,7 @@ export function LevelSelectionScreen({
   textCatalog,
   themeController,
   locale = 'es',
+  headerAction,
 }: LevelSelectionScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const reduceMotion = useReducedMotion();
@@ -117,6 +119,7 @@ export function LevelSelectionScreen({
           theme={theme}
           isDark={isDark}
           onBack={() => controller.goBack()}
+          rightAction={headerAction}
         />
       }
     >

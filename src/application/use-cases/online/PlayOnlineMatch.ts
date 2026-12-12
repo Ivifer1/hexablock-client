@@ -1,11 +1,18 @@
-import type { GameEngine } from '../../../domain/engine/game-engine';
+import type { GameEngine, MoveOutcome } from '../../../domain/engine';
 import type { BaseGameState } from '../../../domain/rules/game-state';
 import { GameStatus } from '../../../domain/rules/game-status';
-import type { OnlineMove, Participant, Replay, Submission } from '../../dtos/online/match';
+import type {
+  OnlineBoardSnapshot,
+  OnlineMove,
+  Participant,
+  Replay,
+  Submission,
+} from '../../dtos/online/match';
 
 /** Online match: replay accepted turns and at most one unacknowledged turn on an isolated engine. */
 export class PlayOnlineMatch<TCell, TMove, TState extends BaseGameState<TCell>> {
   private readonly moves: OnlineMove[] = [];
+  private lastTurnOutcome: MoveOutcome<TState> | null = null;
 
   constructor(
     private readonly engine: GameEngine<TCell, TMove, TState>,
@@ -30,16 +37,19 @@ export class PlayOnlineMatch<TCell, TMove, TState extends BaseGameState<TCell>> 
     if (moves.length > player.sequence && !this.play(moves[player.sequence])) {
       throw new Error('Invalid pending move');
     }
+    this.lastTurnOutcome = null;
   }
 
   get state() { return this.engine.getState(); }
   get canUndo() { return this.engine.canUndo(); }
+  get lastOutcome(): MoveOutcome<TState> | null { return this.lastTurnOutcome; }
 
   play(move: OnlineMove): boolean {
     if (this.state.status !== GameStatus.PLAYING) return false;
     const turn = move === 'undo'
       ? this.engine.undo()
       : this.engine.applyMove(this.toMove(move));
+    this.lastTurnOutcome = turn;
     if (turn.success) this.moves.push(move);
     return turn.success;
   }
@@ -54,11 +64,12 @@ export class PlayOnlineMatch<TCell, TMove, TState extends BaseGameState<TCell>> 
       local.finished === player.finished;
   }
 
-  submission(): Submission {
+  submission(board?: OnlineBoardSnapshot): Submission {
     return {
       sequence: this.moves.length,
       score: this.state.score,
       finished: this.state.status !== GameStatus.PLAYING,
+      ...(board ? { board } : {}),
     };
   }
 }
