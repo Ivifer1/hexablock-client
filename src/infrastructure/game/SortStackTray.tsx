@@ -20,7 +20,7 @@ import {
 } from '../theme';
 import { UndoActionIcon } from '../ui-icons/GameActionIcons';
 import { GameActionBar } from './GameActionBar';
-import { HexTileStackSvg } from './HexTileSvg';
+import { HexTileStackSvg, countTopRun } from './HexTileSvg';
 
 const PREVIEW_SVG_SIZE = 96;
 const PREVIEW_HEX_RADIUS = 24;
@@ -39,6 +39,7 @@ export function MiniStackSvg({
 }) {
   const cx = PREVIEW_SVG_SIZE / 2;
   const baseCy = PREVIEW_SVG_SIZE / 2 + Math.min(18, (stack.tiles.length - 1) * 2.1);
+  const topRunCount = countTopRun(stack.tiles);
 
   return (
     <Svg
@@ -52,7 +53,7 @@ export function MiniStackSvg({
         radius={PREVIEW_HEX_RADIUS}
         tiles={stack.tiles}
         layerStepY={PREVIEW_LAYER_STEP_Y}
-        badgeText={stack.height > 0 ? String(stack.height) : undefined}
+        badgeText={topRunCount > 0 ? String(topRunCount) : undefined}
         theme={theme}
         isDark={isDark}
       />
