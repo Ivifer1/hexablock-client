@@ -1,96 +1,115 @@
-import { DomainServicesTestAPI } from '../../_support/services/domain-services-test-api';
+import { DomainServicesTestAPI } from '../../support/services/domain-services.test-api';
 
-describe('Generic Domain Services (Single Public Method: execute)', () => {
-  const GameStatus = DomainServicesTestAPI.statuses();
+describe('Reusable domain services', () => {
+  it('should_coordinate_a_combo_winning_turn', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenAComboReadyTurn();
 
-  describe('TurnExecutionService', () => {
-    it('should_coordinate_rules_scoring_and_status_evaluation_in_a_single_pure_execution', () => {
-      // Given (Arrange)
-      const api = DomainServicesTestAPI.create();
+    // When (Act)
+    api
+      .whenExecutingTheComboWinningTurn();
 
-      // When (Act)
-      api.whenExecutingComboWinningTurn();
-
-      // Then (Assert)
-      expect(api.turnPointsEarned).toBe(60);
-      expect(api.turnFinalScore).toBe(70);
-      expect(api.turnFinalStatus).toBe(GameStatus.WON);
-      expect(api.turnEventTypes).toEqual(['COMBO_TRIGGERED']);
-    });
+    // Then (Assert)
+    api
+      .thenTheTurnContainsExpectedScoreEventsAndStatus();
   });
 
-  describe('PiecePlacementValidationService', () => {
-    it('should_accept_footprint_when_all_hex_cells_are_inside_board_and_empty', () => {
-      // Given (Arrange)
-      const api = DomainServicesTestAPI.create();
+  it('should_accept_a_footprint_inside_empty_hex_cells', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenAHexFootprintInsideEmptyCells();
 
-      // When (Act)
-      api.whenValidatingHexPlacement(
-        [
-          [0, 0],
-          [1, 0],
-          [0, 1],
-        ],
-        [[-1, 0]],
-      );
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
 
-      // Then (Assert)
-      expect(api.isPlacementValid).toBe(true);
-    });
+    // Then (Assert)
+    api
+      .thenThePlacementIsAccepted();
+  });
 
-    it('should_reject_footprint_when_empty_duplicated_out_of_bounds_or_overlapping_occupied_cell', () => {
-      // Given (Arrange)
-      const api = DomainServicesTestAPI.create();
+  it('should_reject_an_empty_hex_footprint', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenAnEmptyHexFootprint();
 
-      // When (Act) & Then (Assert)
-      expect(api.whenValidatingHexPlacement([]).isPlacementValid).toBe(false);
-      expect(
-        api.whenValidatingHexPlacement([
-          [0, 0],
-          [0, 0],
-        ]).isPlacementValid,
-      ).toBe(false);
-      expect(
-        api.whenValidatingHexPlacement([
-          [0, 0],
-          [9, 9],
-        ]).isPlacementValid,
-      ).toBe(false);
-      expect(
-        api.whenValidatingHexPlacement(
-          [
-            [0, 0],
-            [1, 0],
-          ],
-          [[1, 0]],
-        ).isPlacementValid,
-      ).toBe(false);
-    });
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
 
-    it('should_validate_placements_identically_on_a_non_hexagonal_triangular_board', () => {
-      // Given (Arrange)
-      const api = DomainServicesTestAPI.create();
+    // Then (Assert)
+    api
+      .thenThePlacementIsRejected();
+  });
 
-      // When (Act) & Then (Assert)
-      expect(
-        api.whenValidatingTrianglePlacement(
-          [
-            [0, 0],
-            [0, 1],
-            [1, 1],
-          ],
-          [[2, 2]],
-        ).isPlacementValid,
-      ).toBe(true);
-      expect(
-        api.whenValidatingTrianglePlacement(
-          [
-            [0, 0],
-            [2, 2],
-          ],
-          [[2, 2]],
-        ).isPlacementValid,
-      ).toBe(false);
-    });
+  it('should_reject_duplicate_hex_cells', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenADuplicatedHexCell();
+
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
+
+    // Then (Assert)
+    api
+      .thenThePlacementIsRejected();
+  });
+
+  it('should_reject_hex_cells_outside_the_board', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenAHexCellOutsideTheBoard();
+
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
+
+    // Then (Assert)
+    api
+      .thenThePlacementIsRejected();
+  });
+
+  it('should_reject_a_hex_footprint_overlapping_an_occupied_cell', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenAHexFootprintOverlappingAnOccupiedCell();
+
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
+
+    // Then (Assert)
+    api
+      .thenThePlacementIsRejected();
+  });
+
+  it('should_validate_a_placement_on_a_triangular_board', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenATriangularFootprintInsideTheBoard();
+
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
+
+    // Then (Assert)
+    api
+      .thenThePlacementIsAccepted();
+  });
+
+  it('should_reject_a_triangular_footprint_overlapping_an_occupied_cell', () => {
+    // Given (Arrange)
+    const api = DomainServicesTestAPI.create()
+      .givenATriangularFootprintOverlappingAnOccupiedCell();
+
+    // When (Act)
+    api
+      .whenValidatingThePlacement();
+
+    // Then (Assert)
+    api
+      .thenThePlacementIsRejected();
   });
 });
