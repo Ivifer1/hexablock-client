@@ -117,40 +117,118 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - Request: correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
 - Scope, root cause and actual checks: [change record](docs/ai/change-records/fix__expo-go-storage.md).
 
-## Hexa Fit Drag & Drop + Generic Friends & Leaderboard UI (2026-12-10)
-
-- **Branch:** `feat/fit-drag-friends-leaderboard` (change record: `docs/ai/change-records/feat__fit-drag-friends-leaderboard.md`).
-- **Tool & model:** Antigravity (Gemini 4 Neon).
-- **Human directives & decisions:** Reuse Hexa Lines' drag-and-drop mechanics in Hexa Fit so dragging feels smooth; add friend invitations and a friends leaderboard driven generically by `IGameModeCatalog` so future game modes plug in automatically; follow the Design System simply inside `PointsScreen`; strictly follow the repo harness (spec + `Status: PROPOSED` change record approved by human before editing `src/**`) and AAA tests.
-- **What AI produced:** Shared `createStablePieceDragController`, `BoardBounds`, `isPointInsideBounds`, and `computePieceCentroidSvgOffset` in `src/infrastructure/game/dragInteraction.ts`; added `ILeaderboardGateway`, `IFriendsGateway`, `LoadLeaderboardUseCase`, `SubmitGameScoreUseCase` (AOP-decorated), `ManageFriendsUseCase`, `HttpLeaderboardGateway`, `HttpFriendsGateway`, `LeaderboardPanel.tsx`, `FriendsPanel.tsx`, `PointsScreen.tsx` 3-tab integration (`Mis puntos | Ranking | Amigos`), `CompositionRoot` wiring, specs (`UC-009`, `UC-010`, `11-ranking-y-amigos.md`), and AAA unit tests (`test/application/friends-leaderboard.test.ts`, `test/infrastructure/drag-interaction.test.ts`).
-- **Verification & catches:** Merged latest `dev` (preserving PR #68 Hexa Fit UI polish & `HttpBackendStatusAdapter`). Final verification: `npm run typecheck`, `npm run lint`, architecture tests, and AAA unit tests green.
-
-## Session progress isolation & cross-account cleanup (2026-12-11)
-
-- **Branch:** `fix/session-progress-isolation` (change record: `docs/ai/change-records/fix__session-progress-isolation.md`).
-- **Tool & model:** Antigravity coding agent.
-- **Human directives & decisions:** User reported that signing out, creating a brand-new account, and signing in retained the previous account's progress (and risked syncing the old progress to the new account's backend); requested root-cause investigation, fix, and opening a PR.
-- **What AI produced:** Added `ISessionResettable` port (`src/application/ports/ISessionResettable.ts`), `resolveSessionScope` helper (`src/adapters/persistence/session-scope.ts`), Observer subscription support in `InMemoryHomeSessionReader`, session-scoped storage and sign-out/legacy key cleanup in `LocalProgressRepository` and `PersistentMatchHistoryStore`, auth/scope race guards in `HybridProgressRepository`, `ISessionResettable` + `bestScoreEpoch` guards across `HexaLinesGameController`, `HexaMergeGameController`, `HexaSortGameController`, and `HexaRelicGameController`, token-first sign-out ordering in `InMemorySessionActions`, full session-change cleanup and `sessionEpoch` guards in `CompositionRoot`, stale `pointsEntries` clearing in `App.tsx`, removal of a duplicate `BoardBounds` export in `dragInteraction.ts` blocking `dev` lint, and regression/unit tests (`test/_support/session/session-isolation-test-api.ts`, `test/infrastructure/session-progress-isolation.test.ts`, plus unit tests in `local-persistence.test.ts` and `persistent-match-history.test.ts`).
-- **Verification & catches:** TDD RED reproduced the exact `1500` leaked score on a new account (`5 failed, 1 passed` before fix); a test microtask race in `local-persistence.test.ts` was caught by `--testTimeout=10000` and replaced with a deterministic `remoteStarted` promise. Final verification: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm run test:arch` (3/3 suites, 61/61 tests), `npm run test:startup` (19/19), and all session/persistence/integration suites passing with `--detectOpenHandles` clean.
 
 
-## Online delivery: account isolation regressions (2026-12-12)
+## Common engine test stories (2026-12-10)
 
-Prepared delayed progress-save, remote-response and history-hydration regression
-scenarios on current dev. Preserved ephemeral guest progress, local campaign
-levels and offline catalog tests; no production behavior changed. The obsolete
-guest-persistence expectation failed before being aligned with the current rule.
+- **Branch:** `test/client-business-rules`.
+- **Tool & model:** Codex; source mapping used GPT-6.1-sol.
+- **Human direction:** preserve teammates' coverage and adapt only the common engine first to
+  Object Mother, Testing API and clean Given/When/Then stories, with semantic assertions.
+- **Changes:** replace engine-only support and split mixed scenarios; production, shared helpers,
+  variant/UI/adapter tests, dependency versions, CI and diagrams remain unchanged.
+- **Verification:** baseline 614 Jest and 19 startup tests, types and lint passed; final evidence
+  is recorded in the branch change record. No publication or merge is included.
 
-## Online delivery: match coordination (2026-12-12)
 
-Prepared the previously approved online coordinator, HTTP gateway, account-scoped
-replay checkpoints and clean application stories as the second delivery slice.
-The existing design and gameplay rules are unchanged; UI and composition follow
-in the third slice. See [change record](docs/ai/change-records/feat__sort-online-match.md).
+## Lines gameplay test stories (2026-12-10)
 
-## Online delivery: interface and composition (2026-12-12)
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex.
+- **Human direction:** apply the same business-story criteria to Lines, retain teammates'
+  coverage, and use `api` with fluent calls on separate following lines.
+- **Changes:** preserve the former eight scenarios as focused gameplay examples plus
+  separately identified technical catalog/Builder checks; migrate only exclusive support.
+- **Boundaries:** production, other variants, shared helpers, UI, adapters, dependency versions,
+  runner, CI and diagrams remain unchanged. Results are in the branch change record.
 
-Connected the existing online panel, translations and session-aware controller to
-current dev, retaining local campaign levels, ephemeral guests and authentication
-UX. Included confirmed-result ranking, campaign-isolation and UI scenarios.
-Prepared PRs only; no client merge, deployment or APK build was requested.
+
+## Fit gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded rule mapping used GPT-6.1-sol.
+- **Human direction:** adapt Fit with the same Mother, Testing API and clean-story criteria;
+  preserve coverage and use `api` with chained calls underneath.
+- **Changes:** split eight mixed scenarios into gameplay stories and separate catalog/source
+  checks, retain every official solution and expose defined movement/time star boundaries.
+- **Boundaries:** no production, other variant, shared helper, UI, runner, CI, dependency or
+  diagram changes. Observed verification is recorded in the branch change record.
+
+
+## Sort gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded mapping used GPT-6.1-sol.
+- **Human direction:** apply the reviewed game rules and classroom testing structure to Sort.
+- **Changes:** exclusive Mothers/APIs and clean stories; retain stack-domain and separate
+  deterministic-source/catalog checks. Replace three obsolete expectations with approved rules.
+- **Boundaries:** production remains unchanged. Three real specification assertions remain RED;
+  no tests are skipped or weakened. No dependency, runner, CI, diagram or publication changes.
+
+### Sort team-rule clarification (2026-12-11)
+
+- Human direction supersedes the three previous expectations with the existing team rules:
+  retain lower colors after top-group clearing, use progressive level thresholds, and allow
+  undo of the latest move only. Adapted tests, not production.
+- Added the level-five twelve-tile boundary and explicit second-undo rejection as separate
+  clean stories. Assertions remain exact; no skipped tests or source-rule overrides.
+- Final verification evidence belongs to the existing change record. No publication.
+
+## Merge gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; available session model for bounded read-only mapping and verification.
+- **Human direction:** continue the approved classroom-style test adaptation; preserve
+  teammates' coverage and distinguish objective/endless modes without changing production.
+- **Changes:** fresh Mothers, focused Testing APIs and 47 clean examples replacing 22 mixed
+  examples; technical geometry/source/genericity coverage retained separately.
+- **Verification:** focused/full tests, types/lint and 16 isolated broken-rule probes;
+  equivalent scoring implementation accepted. Detailed evidence and limits in change record.
+- **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
+
+## Relic gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded writer and isolated verification using the available session model.
+- **Human direction:** continue the approved test-only adaptation, using defined Relic rules
+  and preserving all five prior mixed examples.
+- **Changes:** 15 gameplay, two inventory and eight technical configuration examples, with
+  fresh Mothers and focused APIs; exact Geometer/round/shop boundaries.
+- **Verification:** 25 focused examples; 14 isolated broken-rule probes detected and equivalent
+  threshold accepted. Combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
+- **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
+
+## Application test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded writer and isolated verification using the available session model.
+- **Human direction:** continue pending application tests, preserving teammates' contracts
+  and keeping technical, adapter and composition coverage identifiable.
+- **Changes:** 34 prior mixed examples retained as 42 clean examples; game/progress/loading
+  use real application subjects with in-memory ports, validators have domain stories, and
+  existing transversal/adapter/composition contracts remain separate.
+- **Verification:** 42 focused examples; 14 isolated broken-rule probes detected; equivalent
+  guard accepted. Final combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
+- **Boundaries:** shared Mothers/repository/doubles, production, runner/config/dependencies,
+  diagrams, UI and remote state unchanged. No publication.
+
+## 2026-12-12 — Remaining domain test stories
+
+- Request: complete the remaining domain cases, keep technical details outside clean stories,
+  extend the existing test catalogue, and publish to `test/client-business-rules`.
+- Scope: board/topology, move history, progress, inventory, level definitions, piece sources,
+  turn rules/services and Lines difficulty stories. Production, dependencies and CI are unchanged.
+- Method: fresh Object Mother examples and focused Testing APIs own preparation and assertions;
+  technical generator, geometry, engine-value and composition contracts remain separate suites.
+- Verification: focused suites and isolated broken-rule/equivalent-implementation probes; the
+  final combined results are reported for the published revision, not inferred from this note.
+
+## Complete client test catalogue integration (2026-12-12)
+
+- Human direction: integrate the published clean business-test branch into main, keep online cases
+  and accept a single size-exception PR preserving the original commits.
+- Work: resolve documentation conflicts without removing either catalogue, number the online
+  application cases after the existing application cases, and connect the online folder guides.
+- Scope: tests and documentation only; production, dependencies and CI remain unchanged.
+- Verification: combined tests, typecheck, lint and catalogue-link validation; current results
+  are reported in the PR. [Integration record](docs/ai/change-records/test__client-business-rules-main.md).
