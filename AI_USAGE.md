@@ -140,3 +140,10 @@ Prepared delayed progress-save, remote-response and history-hydration regression
 scenarios on current dev. Preserved ephemeral guest progress, local campaign
 levels and offline catalog tests; no production behavior changed. The obsolete
 guest-persistence expectation failed before being aligned with the current rule.
+
+## Online delivery: match coordination (2026-12-12)
+
+Prepared the previously approved online coordinator, HTTP gateway, account-scoped
+replay checkpoints and clean application stories as the second delivery slice.
+The existing design and gameplay rules are unchanged; UI and composition follow
+in the third slice. See [change record](docs/ai/change-records/feat__sort-online-match.md).
