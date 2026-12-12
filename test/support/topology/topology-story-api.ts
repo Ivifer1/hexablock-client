@@ -276,4 +276,3 @@ type ShapeScenario =
   | 'invalid-radius'
   | 'repeated-positions'
   | 'empty-figure';
-
