@@ -1,78 +1,74 @@
-import { LevelTestAPI } from '../../_support/level/level-test-api';
+import { LevelTestAPI } from '../../support/level/level.test-api';
 
-describe('Level Aggregate Root, LevelBuilder & LevelBoardInitializationService', () => {
-  describe('Level Value Object Invariants (LevelId & LevelGoal)', () => {
-    it('should_confirm_structural_equality_for_identical_level_ids', () => {
-      // Given (Arrange)
-      const api = LevelTestAPI.create();
+describe('Level construction and initial board behavior', () => {
+  it('should_build_a_hex_level_and_initialize_its_board', () => {
+    // Given (Arrange)
+    const api = LevelTestAPI.create()
+      .givenAValidHexLevelWithInitialTiles();
 
-      // When (Act)
-      api.whenComparingIdenticalLevelIds('mode-puzzle', 2);
+    // When (Act)
+    api
+      .whenBuildingAndInitializingAHexLevel();
 
-      // Then (Assert)
-      expect(api.areLevelIdsEqual).toBe(true);
-    });
-
-    it('should_reject_blank_goal_type_or_non_positive_target_count', () => {
-      // Given (Arrange)
-      const api = LevelTestAPI.create();
-
-      // When (Act) & Then (Assert)
-      expect(api.whenCreatingInvalidGoal('   ', 3).errorMessage).toMatch(/must not be empty/i);
-      expect(api.whenCreatingInvalidGoal('CLEAR_STACKS', 0).errorMessage).toMatch(
-        /positive integer/i,
-      );
-      expect(api.whenCreatingInvalidGoal('CLEAR_STACKS', -2).errorMessage).toMatch(
-        /positive integer/i,
-      );
-    });
+    // Then (Assert)
+    api
+      .thenTheHexLevelAndInitialBoardContainExpectedTiles();
   });
 
-  describe('Level Aggregate Invariants & LevelBuilder', () => {
-    it('should_build_hex_level_and_initialize_board_through_domain_service', () => {
-      // Given (Arrange)
-      const api = LevelTestAPI.create();
+  it('should_initialize_a_triangular_level_without_hex_specific_assumptions', () => {
+    // Given (Arrange)
+    const api = LevelTestAPI.create()
+      .givenATriangularLevelWithInitialTiles();
 
-      // When (Act)
-      api.whenBuildingHexLevelAndInitializingBoard();
+    // When (Act)
+    api
+      .whenBuildingAndInitializingATriangularLevel();
 
-      // Then (Assert)
-      expect(api.levelKey).toBe('mode-puzzle#3');
-      expect(api.levelPieceCount).toBe(2);
-      expect(api.levelGoalCount).toBe(1);
-      expect(api.hexBoardCellCount).toBe(19);
-      expect(api.hexBoardOccupiedCount).toBe(2);
-      expect(api.hexBoardValueAt(0, 0)).toBe(10);
-      expect(api.hexBoardValueAt(1, 0)).toBe(20);
-    });
-
-    it('should_build_and_initialize_a_non_hexagonal_triangular_level_without_changes', () => {
-      // Given (Arrange)
-      const api = LevelTestAPI.create();
-
-      // When (Act)
-      api.whenBuildingTriangleLevelAndInitializingBoard();
-
-      // Then (Assert)
-      expect(api.triangleBoardCellCount).toBe(6);
-      expect(api.triangleBoardOccupiedCount).toBe(1);
-      expect(api.triangleBoardValueAt(0, 0)).toBe(99);
-    });
-
-    it('should_reject_level_without_pieces_or_goals_or_with_invalid_initial_cells', () => {
-      // Given (Arrange)
-      const api = LevelTestAPI.create();
-
-      // When (Act) & Then (Assert)
-      expect(api.whenBuildingEmptyLevelWithoutPiecesOrGoals().errorMessage).toMatch(
-        /at least one piece or at least one goal/i,
-      );
-      expect(api.whenBuildingLevelWithOutOfBoundsInitialCell().errorMessage).toMatch(
-        /outside the board shape/i,
-      );
-      expect(api.whenBuildingLevelWithDuplicateInitialCell().errorMessage).toMatch(
-        /duplicate initial cell/i,
-      );
-    });
+    // Then (Assert)
+    api
+      .thenTheTriangularBoardContainsItsInitialTile();
   });
+
+  it('should_reject_a_level_without_pieces_or_goals', () => {
+    // Given (Arrange)
+    const api = LevelTestAPI.create()
+      .givenAnEmptyLevel();
+
+    // When (Act)
+    api
+      .whenBuildingTheLevel();
+
+    // Then (Assert)
+    api
+      .thenLevelConstructionIsRejectedForTheGivenReason();
+  });
+
+  it('should_reject_an_initial_tile_outside_the_board_shape', () => {
+    // Given (Arrange)
+    const api = LevelTestAPI.create()
+      .givenAnOutOfBoundsInitialTile();
+
+    // When (Act)
+    api
+      .whenBuildingTheLevel();
+
+    // Then (Assert)
+    api
+      .thenLevelConstructionIsRejectedForTheGivenReason();
+  });
+
+  it('should_reject_two_initial_tiles_assigned_to_the_same_cell', () => {
+    // Given (Arrange)
+    const api = LevelTestAPI.create()
+      .givenDuplicateInitialTiles();
+
+    // When (Act)
+    api
+      .whenBuildingTheLevel();
+
+    // Then (Assert)
+    api
+      .thenLevelConstructionIsRejectedForTheGivenReason();
+  });
+
 });

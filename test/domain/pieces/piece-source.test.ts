@@ -1,128 +1,129 @@
-import { PieceSourceMother } from '../../_support/pieces/piece-source-mother';
-import { PieceSourceTestAPI } from '../../_support/pieces/piece-source-test-api';
-import { RandomMother } from '../../_support/random/random-mother';
+import { PieceSourceTestAPI } from '../../support/pieces/piece-source.test-api';
 
-describe('C-001 Piece Sources & Tray Batch Extraction', () => {
-  describe('RandomPieceSource (FR-003, NFR-001)', () => {
-    it('should_supply_pieces_randomly_from_candidate_pool_using_seeded_random', () => {
-      // Given (Arrange)
-      const candidates = PieceSourceMother.standardLinePieces();
-      const api = PieceSourceTestAPI.createStandardRandomLinePool(RandomMother.PRIMARY_SEED);
+describe('C-001 Piece Sources and Tray Batch Extraction', () => {
+  it('should_draw_pieces_from_a_seeded_candidate_pool', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenASeededRandomPiecePool();
 
-      // When (Act)
-      api.whenDrawingPiecesSequentially(30);
+    // When (Act)
+    api
+      .whenDrawingThirtyPieces();
 
-      // Then (Assert)
-      expect(api.hasNextPiece).toBe(true);
-      expect(api.hasNextHistory.every((flag) => flag)).toBe(true);
-      expect(api.uniqueDrawnCount).toBe(candidates.length);
-      api.drawn.forEach((piece) => expect(candidates).toContain(piece));
-    });
-
-    it('should_reject_empty_candidate_pool_when_initializing_random_piece_source', () => {
-      // Given (Arrange)
-      const api = PieceSourceTestAPI.create();
-
-      // When (Act)
-      api.givenEmptyRandomPieceSource();
-
-      // Then (Assert)
-      expect(api.errorMessage).toContain('non-empty array of candidate pieces');
-    });
+    // Then (Assert)
+    api
+      .thenEveryDrawComesFromTheCandidatePool();
   });
 
-  describe('PredefinedPieceSource (FR-008 Level Pieces)', () => {
-    it('should_supply_level_pieces_in_exact_order_and_track_exhaustion', () => {
-      // Given (Arrange)
-      const api = PieceSourceTestAPI.create<string>().givenPredefinedPieceSource(
-        PieceSourceMother.predefinedPuzzleSequence(),
-      );
+  it('should_reject_an_empty_random_candidate_pool', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAnEmptyRandomPiecePool();
 
-      // When (Act) & Then (Assert)
-      expect(api.remainingCount).toBe(3);
-      expect(api.hasNextPiece).toBe(true);
+    // When (Act)
+    api
+      .whenDrawingThirtyPieces();
 
-      api.whenDrawingPiecesSequentially(3);
-
-      expect(api.drawn).toEqual(['tile-1', 'tile-2', 'tile-3']);
-      expect(api.remainingCount).toBe(0);
-      expect(api.hasNextPiece).toBe(false);
-    });
-
-    it('should_throw_domain_error_when_drawing_past_predefined_source_exhaustion', () => {
-      // Given (Arrange)
-      const api = PieceSourceTestAPI.create<string>()
-        .givenPredefinedPieceSource(PieceSourceMother.singlePieceSequence())
-        .whenDrawingSingleNextPiece();
-
-      // When (Act)
-      api.whenDrawingSingleNextPiece();
-
-      // Then (Assert)
-      expect(api.hasNextPiece).toBe(false);
-      expect(api.errorMessage).toContain('exhausted all available pieces');
-    });
+    // Then (Assert)
+    api
+      .thenTheEmptyPoolIsRejected();
   });
 
-  describe('takeBatch Pure Helper (SRP/ISP Decoupling, FR-003, FR-006)', () => {
-    it('should_extract_frozen_tray_batch_matching_requested_count', () => {
-      // Given (Arrange)
-      const pool = PieceSourceMother.numericTilePool();
-      const api = PieceSourceTestAPI.create<number>().givenRandomPieceSource(
-        pool,
-        RandomMother.DISTRIBUTION_SEED,
-      );
+  it('should_deliver_level_pieces_in_order_and_track_exhaustion', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAnOrderedLevelSequence();
 
-      // When (Act)
-      api.whenRefillingTrayWithBatchSize(3);
+    // When (Act)
+    api
+      .whenDrawingTheLevelPieces();
 
-      // Then (Assert)
-      expect(api.extractedBatch).toHaveLength(3);
-      expect(api.isExtractedBatchFrozen).toBe(true);
-      api.extractedBatch?.forEach((tile) => expect(pool).toContain(tile));
-    });
+    // Then (Assert)
+    api
+      .thenTheLevelPiecesAreDeliveredInOrderAndExhausted();
+  });
 
-    it('should_extract_partial_batch_when_finite_source_exhausts_before_count', () => {
-      // Given (Arrange)
-      const api = PieceSourceTestAPI.create<string>().givenPredefinedPieceSource(
-        PieceSourceMother.twoTilePair(),
-      );
+  it('should_report_a_domain_error_after_level_pieces_are_exhausted', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAnExhaustedLevelSequence();
 
-      // When (Act)
-      api.whenRefillingTrayWithBatchSize(5);
+    // When (Act)
+    api
+      .whenDrawingOneMorePiece();
 
-      // Then (Assert)
-      expect(api.extractedBatch).toEqual(['A', 'B']);
-      expect(api.hasNextPiece).toBe(false);
-    });
+    // Then (Assert)
+    api
+      .thenTheExhaustedSourceReportsItsDomainError();
+  });
 
-    it('should_return_empty_batch_without_consuming_pieces_when_count_is_zero', () => {
-      // Given (Arrange)
-      const api = PieceSourceTestAPI.create<string>().givenPredefinedPieceSource(
-        PieceSourceMother.twoTilePair(),
-      );
+  it('should_extract_a_frozen_tray_batch_from_the_piece_pool', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenANumericPoolForATray();
 
-      // When (Act)
-      api.whenRefillingTrayWithBatchSize(0);
+    // When (Act)
+    api
+      .whenRefillingTheTrayWithThreePieces();
 
-      // Then (Assert)
-      expect(api.extractedBatch).toEqual([]);
-      expect(api.remainingCount).toBe(2);
-    });
+    // Then (Assert)
+    api
+      .thenTheTrayContainsThreeFrozenPiecesFromThePool();
+  });
 
-    it('should_reject_negative_or_fractional_batch_sizes', () => {
-      // Given (Arrange)
-      const api = PieceSourceTestAPI.create<number>().givenPredefinedPieceSource(
-        PieceSourceMother.numericTilePool(),
-      );
+  it('should_return_available_pieces_when_a_finite_source_runs_short', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAShortLevelSequence();
 
-      // When (Act) & Then (Assert)
-      expect(api.whenRefillingTrayWithBatchSize(-1).errorMessage).toContain(
-        'non-negative integer (>= 0)',
-      );
-      expect(api.whenRefillingTrayWithBatchSize(2.5).errorMessage).toContain(
-        'non-negative integer (>= 0)',
-      );
-    });
+    // When (Act)
+    api
+      .whenRefillingTheTrayWithFivePieces();
+
+    // Then (Assert)
+    api
+      .thenTheTrayContainsTheAvailablePartialBatch();
+  });
+
+  it('should_leave_level_pieces_untouched_when_a_tray_requests_zero_pieces', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAShortLevelSequence();
+
+    // When (Act)
+    api
+      .whenRefillingTheTrayWithZeroPieces();
+
+    // Then (Assert)
+    api
+      .thenTheEmptyTrayDoesNotConsumeLevelPieces();
+  });
+
+  it('should_reject_negative_batch_sizes', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAShortLevelSequence();
+
+    // When (Act)
+    api
+      .whenRefillingTheTrayWithANegativeCount();
+
+    // Then (Assert)
+    api
+      .thenTheBatchSizeIsRejected();
+  });
+
+  it('should_reject_fractional_batch_sizes', () => {
+    // Given (Arrange)
+    const api = PieceSourceTestAPI.create()
+      .givenAShortLevelSequence();
+
+    // When (Act)
+    api
+      .whenRefillingTheTrayWithAFractionalCount();
+
+    // Then (Assert)
+    api
+      .thenTheBatchSizeIsRejected();
   });
 });
