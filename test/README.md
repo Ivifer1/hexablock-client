@@ -1,247 +1,469 @@
 # Client test cases
 
-Business scenarios are being migrated incrementally to Object Mother -> Testing API -> clean test.
-The clean test provides a complete Given, a parameterless When and semantic Then assertions.
-Expectations live in the subject's Testing API and exercise the real subject through public behaviour.
+This catalogue explains the reviewed domain and application scenarios in business terms.
+Each section states a common **When** above its **Case / Type / Given / Then** table.
+`D` identifies a domain case and `A` an application case; a row can cover several concrete tests.
+These identifiers are navigation aids, not a test count or a claim of complete client coverage.
+The agreed gameplay and application blocks have been adapted; unrelated suites are retained,
+not certified as fully reviewed by this catalogue.
 
-## Engine stories
+## Run and review
 
-Tests: [game-engine.test.ts](domain/engine/game-engine.test.ts).
-Support: [GameEngineMother](support/engine/game-engine.mother.ts) and
-[GameEngineTestAPI](support/engine/game-engine.test-api.ts).
-These stories use fake cells/rules and seeded randomness, with no variant, UI, network or storage.
-
-**When:** the prepared move is applied.
-
-| Case    | Type       | Given                                                                      | Then                                                                                               |
-| ------- | ---------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| M01     | Happy path | An active game, a free cell and a placement worth 15 points.               | The cell is occupied, 15 points are awarded and undo is available.                                 |
-| M02     | Exception  | An existing move and a placement outside the board.                        | It is rejected with no events; board, score, status, history and randomness remain unchanged.      |
-| M03     | Exception  | An existing move and a random source that fails during the next placement. | The error is reported; the previous board, score, status, history and randomness remain unchanged. |
-| M04     | Exception  | A game already won and another placement.                                  | The move is rejected as finished without changing the result.                                      |
-| Combo   | Happy path | Two occupied cells and a placement triggering the fake rule's combo.       | The engine exposes the combo event, multiplier 2, 60 earned points and 70 total points.            |
-| Victory | Happy path | 40 points, target 50 and a placement worth 10.                             | The game is won with 50 points.                                                                    |
-| Defeat  | Boundary   | One empty cell and no reachable target.                                    | Filling it ends the game in defeat.                                                                |
-
-**When:** a new game is started.
-
-| Case | Type       | Given                                                                | Then                                                                        |
-| ---- | ---------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| M05  | Happy path | A game with both undo and redo available, and a fresh game prepared. | The new game is active and empty, with zero score/moves and no old history. |
-
-**When:** the prepared history operation is requested.
-
-| Case                | Type       | Given                                         | Then                                                                                                        |
-| ------------------- | ---------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| M06                 | Happy path | An opening move, or that move already undone. | Undo restores previous state/randomness; redo restores the move, score result, events and later randomness. |
-| M07                 | Boundary   | No move can be undone or redone.              | The requested operation is rejected and the game remains unchanged.                                         |
-| Single-step history | Boundary   | Two moves with history limited to one.        | Only the latest move can be undone; redo becomes available.                                                 |
-| Resume after defeat | Happy path | A losing move with undo available.            | Undo restores an active game and the cell becomes empty again.                                              |
-
-**When:** a prepared move is played after undo.
-
-| Case                    | Type       | Given                                                                     | Then                                                                            |
-| ----------------------- | ---------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Reproducible randomness | Happy path | An opening move already undone and another placement using the same draw. | The draw is reproduced, the old cell remains empty and the new one is occupied. |
-| New history branch      | Happy path | An opening move already undone and a different placement.                 | The abandoned redo is removed; only the new move can be undone.                 |
-
-**When:** a prepared operation is requested before starting.
-
-| Case              | Type      | Given                                                                    | Then                                                                       |
-| ----------------- | --------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Unstarted session | Exception | A game not yet started; separate examples for read, move, undo and redo. | The engine reports that the game has not started; no history is available. |
-
-The original 14 scenarios are preserved as 20 single-action examples. Case rows group related
-examples and are not a test count. The engine, five variant blocks and scoped application subjects are now adapted; unrelated suites are not certified as migrated.
-Existing shared helpers remain under `test/_support/` until their consumers are migrated;
-exclusive support for the migrated subjects now lives under `test/support/`. UI, adapter, architecture and tooling
-coverage is retained; this unit does not move those files or change the runner.
-
-## Commands
+From the client repository, with dependencies installed:
 
 ```sh
 npm test -- --runInBand
-npx --no-install jest test/domain/engine/game-engine.test.ts --runInBand
 npm run typecheck
 npm run lint
 ```
 
-The full test command runs the Node startup checks followed by Jest.
+To run one group, pass its linked test file to Jest. For example:
 
-## Lines stories
+```sh
+npx --no-install jest test/domain/variants/hexa-fit/hexa-fit.test.ts --runInBand
+```
 
-Gameplay: [hexa-lines.test.ts](domain/variants/hexa-lines/hexa-lines.test.ts).
-Support: [HexaLinesMother](support/variants/hexa-lines/hexa-lines.mother.ts) and
-[HexaLinesTestAPI](support/variants/hexa-lines/hexa-lines.test-api.ts).
+The full test command runs the Node startup checks followed by Jest, including retained
+technical, adapter, UI and architecture suites. A passing test run is not proof that every
+possible game rule or platform interaction is covered.
 
-**When:** the prepared piece is placed.
+Read the clean scenario first, then its subject's Testing API and Object Mother under
+`support/` when preparation details are needed. Mothers supply fresh examples; APIs own
+assembly, parameterless actions and semantic assertions. Shared legacy support stays under
+`_support/` while unrelated consumers still use it.
 
-| Case            | Type                  | Given                                                                                                                       | Then                                                                                                                               |
-| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| L01             | Exception             | The piece is outside the board, overlaps an occupied cell, partly overhangs the edge or uses an already consumed tray slot. | Placement is rejected without events or changes to board, tray, score, moves, streak or history availability.                      |
-| L02             | Happy path            | A line has only its centre missing; separate examples cover all three hex axes.                                             | The five cells are cleared; one-cell placement plus line bonus awards 110 points and streak 1.                                     |
-| L03             | Happy path            | Two crossing lines share their only empty cell.                                                                             | The nine cells clear simultaneously; multiplier 2 awards 410 points.                                                               |
-| L04             | Happy path / boundary | Zero, one or two tray pieces were already consumed.                                                                         | Placing the next leaves two, one or three pieces respectively; new pieces are supplied only after the last original piece is used. |
-| L05             | Boundary              | Filling one gap leaves holes but no room for the remaining three-cell bar.                                                  | The game is lost despite remaining empty cells.                                                                                    |
-| Triangular line | Happy path            | The same Lines rules use triangular geometry with one missing cell in a row.                                                | The completed row clears and awards 110 points.                                                                                    |
+## Domain
 
-**When:** a standard session starts, or its endless-progress policy is evaluated in a separate example.
+### Common game engine
 
-| Case             | Type       | Given                                                 | Then                                                                      |
-| ---------------- | ---------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| Initial session  | Happy path | Standard configuration with deterministic randomness. | An active empty 61-cell board and three tray pieces; undo is unavailable. |
-| Endless progress | Happy path | The Lines endless-progress policy.                    | No completed level goal and no stars are reported.                        |
+Tests: [game-engine.test.ts](domain/engine/game-engine.test.ts).
 
-Technical catalog/Builder coverage is retained separately in
-[hexa-lines-catalog.test.ts](technical/variants/hexa-lines-catalog.test.ts), supported by its
-[Testing API](support/variants/hexa-lines/lines-catalog.test-api.ts): the standard catalog has
-25 pieces, and a piece with repeated cells is rejected. These are not gameplay stories.
-
-The former 8 mixed Lines examples are preserved as 15 gameplay and 2 technical examples.
-Explicit axis and invalid-placement cases refine the reviewed scenarios; production is unchanged.
-Every clean scenario uses `api` with fluent calls on following lines, even for a single call.
-This intentional reading style is retained rather than collapsed by a formatter.
-
-## Fit stories
-
-Gameplay: [hexa-fit.test.ts](domain/variants/hexa-fit/hexa-fit.test.ts).
-Support: [FitLevelMother](support/variants/hexa-fit/fit-level.mother.ts) and
-[FitTestAPI](support/variants/hexa-fit/fit.test-api.ts). The Mother owns fresh puzzle/move
-examples; the API assembles the real factory/engine and observes public outcomes.
-
-**When:** the prepared puzzle move is applied.
-
-| Case               | Type       | Given                                                                                                                          | Then                                                                                                                                                                                  |
-| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F01                | Exception  | A placement outside the figure, or overlapping an existing piece.                                                              | Reject without changing board, tray, rotations, points, move count, clock, telemetry or history; no move events are emitted.                                                          |
-| F02                | Happy path | The first or second piece of a seven-cell figure is ready to place.                                                            | With three or five cells covered, the game remains active, without completed progress or stars.                                                                                       |
-| F03                | Happy path | Two pieces placed and the final placement prepared; 18 seconds elapsed.                                                        | All seven cells are covered, the tray is empty and the game is won with three stars and a completion event.                                                                           |
-| F04                | Boundary   | The same puzzle will finish in 4 moves/30s, 5/30, 4/31, 7/90, 8/90 or 7/91.                                                    | Awards 3, 2, 2, 2, 1 and 1 stars respectively. Both movement and time limits are inclusive and must be satisfied. Original 3-move examples at 45s and 150s still award 2 and 1 stars. |
-| F05                | Happy path | A piece in the tray is prepared for a 60-degree rotation; in a separate example it is already rotated and ready for placement. | Rotation consumes one move and emits its event; placement retains that orientation and occupies the expected cells.                                                                   |
-| F06                | Happy path | A placed piece is prepared for removal.                                                                                        | Its cells become free, the piece returns to the tray and the removal is counted and reported.                                                                                         |
-| Official solutions | Happy path | Each of the 15 official levels has all but the final supplied solution placement played.                                       | Every preceding placement succeeds; the final one covers its figure, empties its tray and wins.                                                                                       |
-
-**When:** the prepared history operation is executed.
-
-| Case | Type       | Given                                                                               | Then                                                                                                                                                                                                                |
-| ---- | ---------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F07  | Happy path | Four previous actions: rotate, place, place and remove; or all four already undone. | Four undos restore the initial board/tray/orientations. Two redos restore the first two actions, including score, clock, telemetry and events; changing the injected clock does not recalculate the replayed state. |
-
-The former eight mixed scenarios are preserved as 33 gameplay examples and three technical
-examples. Fifteen gameplay examples play the existing official solutions, not new levels.
-Each star-rating example is an individually named Given/When/Then story, not a positional numeric table.
-Six explicit boundary examples isolate movement/time limits; the original 18/45/150-second
-examples remain. Full six-step rotations arrange extra spent moves without changing shape.
-
-[Technical checks](technical/variants/hexa-fit-catalog.test.ts), supported by
-[FitCatalogTestAPI](support/variants/hexa-fit/fit-catalog.test-api.ts), retain fixed piece order
-and exhaustion, the 15 definitions' identity/connectivity/area/piece/threshold checks, and
-progressive figure size/piece count. The independent connectivity check is a data oracle,
-not a reimplementation of the game's scoring or completion rule. Production is unchanged.
-
-## Sort stories
-
-Gameplay: [hexa-sort.test.ts](domain/variants/hexa-sort/hexa-sort.test.ts), using
-[SortMother](support/variants/hexa-sort/sort.mother.ts),
-[SortTestAPI](support/variants/hexa-sort/sort.test-api.ts) and
-[SortProgressTestAPI](support/variants/hexa-sort/sort-progress.test-api.ts).
-
-**When:** the prepared stack is placed, except S09 (undo) and S10 (score/progress read).
+**When:** the prepared move is applied.
 
 | Case | Type | Given | Then |
 | --- | --- | --- | --- |
-| S01 | Exception | An occupied cell, outside coordinate or level hole. | Reject without changing the board, offered stack, score, moves, goals, telemetry, random state or history; no events. |
-| S02 | Happy path | An empty cell and a two-cyan offer followed by two violet tiles. | Place the offer, draw violet, count the move and report its position/event. |
-| S03 | Happy path | Matching adjacent groups of four and two, or tied groups of three. | Transfer into the larger group; on a tie favor the newly placed pile. |
-| S04 | Happy path | Transferring rose exposes emerald next to an emerald pile. | Continue both transfers until equilibrium. |
-| S05 | Boundary | Six cyan above two amber, and an adjacent offer of four cyan. | Clear the ten cyan, preserve both amber, empty the offered cell, add one goal and report the clear. |
-| S06 | Happy path | Two of three goals and a final clear within reach. | Win at three goals and report completion. |
-| S07 | Exception | Only one free cell remains, and no goal can be reached. | Filling it leaves no moves and loses. |
-| S08 | Boundary | Real level five, seven rose tiles and a separate offer of three or five. | Ten stays below the twelve-tile threshold without a clear or goal; twelve clears and adds one goal. |
-| S09 | Happy path / exception | Two valid moves played with the real Sort factory; separately the latest move already undone. | Undo restores the previous board, offered stack, score, moves and random snapshot; redo becomes available. A second undo rejects without effects. |
-| S10 | Happy path | Four transferred tiles, one clear and three cascade steps; separately incomplete/won progress. | Earn 170 points; extract score and completion without stars. |
+| D01 | Happy path | An active game, a free cell and a placement worth 15 points. | The cell is occupied, 15 points are awarded and undo is available. |
+| D02 | Exception | An existing move and a placement outside the board. | It is rejected with no events; board, score, status, history and randomness remain unchanged. |
+| D03 | Exception | An existing move and a random source that fails during the next placement. | The error is reported; the previous board, score, status, history and randomness remain unchanged. |
+| D04 | Exception | A game already won and another placement. | The move is rejected as finished without changing the result. |
+| D05 | Happy path | Two occupied cells and a placement triggering the fake rule's combo. | The engine exposes the combo event, multiplier 2, 60 earned points and 70 total points. |
+| D06 | Happy path | 40 points, target 50 and a placement worth 10. | The game is won with 50 points. |
+| D07 | Boundary | One empty cell and no reachable target. | Filling it ends the game in defeat. |
 
-The former 18 mixed examples are represented by 18 gameplay/scoring/progress stories,
-three [ColorStack domain stories](domain/variants/hexa-sort/color-stack.test.ts) and three
-[technical source/catalog checks](technical/variants/hexa-sort-catalog.test.ts).
-Top-run extraction preserves lower colors during transfers and goal clearing. The team-defined
-rules were explicitly confirmed by the user on 2026-12-11: clear only the matching top group,
-respect each level's configured threshold, and permit undo of the latest move only. This
-supersedes the earlier whole-pile, fixed-ten and no-undo interpretations; the historical RED
-results are retained in the change record. No production rule was changed to make tests pass.
+**When:** a new game is started.
 
-## Merge stories
-
-Gameplay and latest-move history remain under `domain/variants/hexa-merge/`;
-`hexa-merge-engine.integration.test.ts` exercises only the in-memory engine, not external I/O.
-Fresh arrangements come from [MergeMother](support/variants/hexa-merge/merge.mother.ts).
-Focused gameplay, line and tile Testing APIs own construction, parameterless actions and assertions.
-
-| Subject | Given | When | Then |
+| Case | Type | Given | Then |
 | --- | --- | --- | --- |
-| Six directions | One center tile; each direction has its own example. | Slide. | Reach the literal edge coordinate and spawn one additional tile. |
-| Invalid slide | A tile already at the leading edge. | Slide. | Reject without changing board, moves, random state or emitting events. |
-| Score | Independent pairs of twos and fours. | Slide. | Produce four and eight, award exactly twelve points and report a merge. |
-| Endless | Two 1024 tiles, target 2048, endless mode. | Slide. | Report the milestone, remain active and expose score-only progress. |
-| Objective | The same tiles with stop-on-target enabled. | Slide. | Win at the configured target. |
-| Defeat | A nearly full board without compatible neighbors after the last spawn. | Slide. | Fill all nineteen cells and lose. |
-| Chain | Zero, one, two or three prior turns reusing the merged tile; separately an unrelated pair. | Slide. | Report chains one through four; an unrelated pair restarts at one. |
-| Session | Standard factory with seed 99. | Start. | Two tiles on nineteen cells, no score/history, reproducible board. |
-| History | Two prior moves; separately the latest already undone. | Undo. | Restore the previous board, score, telemetry and RNG; reject the second undo without effects. |
-| Replay | A seeded slide already undone. | Repeat that slide. | Reproduce the entire state and spawn position. |
-| Line | Gaps, three no-double-merge arrangements or a compact distinct line. | Slide line. | Compact and merge each source tile at most once, with exact movements. |
-| Tile | Equal/unequal tiles or each of six invalid values. | Try merge, direct merge or construction. | Double compatible values; reject incompatible merges and invalid values. |
+| D08 | Happy path | A game with both undo and redo available, and a fresh game prepared. | The new game is active and empty, with zero score/moves and no old history. |
 
-The former 22 mixed examples are preserved as 37 gameplay/session/line/tile examples
-and 10 [technical examples](technical/variants/hexa-merge-technical.test.ts): six directional
-partitions, two center-line orders, seeded source reproducibility and generic fake-token support.
-No production, shared support, dependency, runner, UI or diagram changes.
+**When:** the prepared history operation is requested.
 
-## Relic stories
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D09 | Happy path | An opening move, or that move already undone. | Undo restores previous state/randomness; redo restores the move, score result, events and later randomness. |
+| D10 | Boundary | No move can be undone or redone. | The requested operation is rejected and the game remains unchanged. |
+| D11 | Boundary | Two moves with history limited to one. | Only the latest move can be undone; redo becomes available. |
+| D12 | Happy path | A losing move with undo available. | Undo restores an active game and the cell becomes empty again. |
 
-[Gameplay](domain/variants/hexa-relic/hexa-relic.test.ts) uses fresh
-[RelicMother](support/variants/hexa-relic/relic.mother.ts) arrangements and a focused
-[RelicTestAPI](support/variants/hexa-relic/relic.test-api.ts).
-The five former mixed stories are retained as fifteen gameplay examples, two generic
-[inventory examples](domain/power-up-inventory.test.ts), and eight
-[configuration examples](technical/variants/hexa-relic-config.test.ts).
+**When:** a prepared move is played after undo.
 
-| Given | When | Then |
-| --- | --- | --- |
-| Seeded initial session or no placed tiles. | Start or play. | Eight unmodified hand tiles on an empty board; empty play rejects without effects. |
-| One or two distant tiles, with six unplayed tiles identified. | Place, detect or play in separate stories. | Placements preserve the hand; fallback selects one high tile; playing consumes both placements and keeps the six IDs/order. |
-| Two wild-painted tiles in the seeded triangle. | Detect or play. | Triangle recognized, Geometer triggered and board cleared. |
-| Three unmodified cyan tens, triangle level one and Geometer. | Play. | Exactly `(28 + 30 + 35) * 3 = 279` round points, with exact hand telemetry. |
-| Prior round score 271 or 270, two hands remaining. | Play the 279-point triangle. | Exactly 550 opens the shop and rewards four coins; 549 continues without reward. |
-| A fresh target tile and two paint charges. | Paint. | Only the target becomes wild and one charge is spent, without mutating prior state. |
-| Shop reached through the real paint/double-hand flow. | Open pack, select upgrade or sell, separately. | Five-coin pack with three options; level one to two without extra charge; Geometer sale adds three coins and frees its slot. |
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D13 | Happy path | An opening move already undone and another placement using the same draw. | The draw is reproduced, the old cell remains empty and the new one is occupied. |
+| D14 | Happy path | An opening move already undone and a different placement. | The abandoned redo is removed; only the new move can be undone. |
 
-Configuration protects targets 550/1400/1210/1390/6360, four literal frozen cells,
-one-hand/hidden-color bosses and 19/21/23-cell shapes. Inventory protects immutable
-hammer consumption and adding three bombs to two. These are not all Relic product rules.
-Round score is not assumed equivalent to the generic engine score when entering the shop;
-that existing semantic distinction remains documented, not silently repaired by tests.
+**When:** a prepared operation is requested before starting.
 
-## Application stories and retained technical contracts
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D15 | Exception | A game not yet started; separate examples for read, move, undo and redo. | The engine reports that the game has not started; no history is available. |
 
-The six former application suites (34 examples) are preserved as 42 examples across nine
-suites, without changing application code or shared fakes.
+These engine scenarios use fake cells/rules and seeded randomness, not a concrete variant.
 
-| Subject | Location | Observable contract |
-| --- | --- | --- |
-| Game use cases (8) | `application/game-use-cases.test.ts` | Fresh start, terminal-start rejection, valid/invalid move, random failure rollback, independent undo/redo and empty-history rejection. |
-| Progress recording (5) | `application/record-progress-use-case.test.ts` | Response plus persistence, score/star maxima, defeat without level completion, save-failure result and active-game rejection. |
-| Progress validators (5) | `domain/progress-validation.test.ts` | Empty game ID, negative score, stars outside 0..3 and invalid level number are rejected. |
-| Level loading (2) | `application/load-variant-levels.use-case.test.ts` | Primary Fit level 3/15 and fallback Sort level 2/10 through in-memory source ports. |
-| Local source adapters (2) | `technical/adapters/local-level-sources.test.ts` | Retain the same real catalog adapter responses separately from application isolation. |
-| Aspects (10) | `technical/application/aop-aspects.test.ts` | Exact logs, timing/clamping, reporting/rethrow/recovery and autosave; rejection and thrown failure are separate stories. |
-| Mode registry (7) | `technical/adapters/game-mode-registry.test.ts` | Public descriptor data, unknown/duplicate errors, registration order, fifth-mode extension and DIRECT/LEVELS kinds. |
-| Standard pipeline (2) | `technical/application/standard-use-case-aspect-pipeline.test.ts` | Returned result, exact duration logs and error reporting. |
-| Composition (1) | `technical/composition/standard-game-pipeline.test.ts` | Retain real starts and pipeline logs for the original four classic variants; existing task boundary remains technical. |
+### Hexa Lines
 
-Focused application Mothers/APIs live under `support/application/`; validator, adapter and
-composition support has its own subject directories. `GameStateMother`, the shared in-memory
-progress repository and AOP doubles are reused unchanged. Registry assertions compare public
-values, not object identity. Technical/transversal contracts are retained, not mislabeled
-as gameplay or silently deleted. Existing unrelated UI/adapter/architecture/tooling suites
-remain untouched and are not certified as fully migrated by this work.
+Tests: [hexa-lines.test.ts](domain/variants/hexa-lines/hexa-lines.test.ts).
+
+**When:** the prepared piece is placed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D16 | Exception | The piece is outside the board, overlaps an occupied cell, partly overhangs the edge or uses an already consumed tray slot. | Placement is rejected without events or changes to board, tray, score, moves, streak or history availability. |
+| D17 | Happy path | A line has only its centre missing; separate examples cover all three hex axes. | The five cells are cleared; one-cell placement plus line bonus awards 110 points and streak 1. |
+| D18 | Happy path | Two crossing lines share their only empty cell. | The nine cells clear simultaneously; multiplier 2 awards 410 points. |
+| D19 | Happy path / boundary | Zero, one or two tray pieces were already consumed. | Placing the next leaves two, one or three pieces respectively; new pieces are supplied only after the last original piece is used. |
+| D20 | Boundary | Filling one gap leaves holes but no room for the remaining three-cell bar. | The game is lost despite remaining empty cells. |
+| D21 | Happy path | The same Lines rules use triangular geometry with one missing cell in a row. | The completed row clears and awards 110 points. |
+
+**When:** a standard Lines session starts.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D22 | Happy path | Standard configuration with deterministic randomness. | An active empty 61-cell board and three tray pieces; undo is unavailable. |
+
+**When:** the Lines progress policy is evaluated.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D23 | Happy path | The Lines endless-progress policy. | No completed level goal and no stars are reported. |
+
+### Hexa Fit
+
+Tests: [hexa-fit.test.ts](domain/variants/hexa-fit/hexa-fit.test.ts).
+
+**When:** the prepared puzzle move is applied.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D24 | Exception | A placement outside the figure, or overlapping an existing piece. | Reject without changing board, tray, rotations, points, move count, clock, telemetry or history; no move events are emitted. |
+| D25 | Happy path | The first or second piece of a seven-cell figure is ready to place. | With three or five cells covered, the game remains active, without completed progress or stars. |
+| D26 | Happy path | Two pieces placed and the final placement prepared; 18 seconds elapsed. | All seven cells are covered, the tray is empty and the game is won with three stars and a completion event. |
+| D27 | Boundary | The same puzzle will finish in 4 moves/30s, 5/30, 4/31, 7/90, 8/90 or 7/91. | Awards 3, 2, 2, 2, 1 and 1 stars respectively. Both movement and time limits are inclusive and must be satisfied. Original 3-move examples at 45s and 150s still award 2 and 1 stars. |
+| D28 | Happy path | A piece in the tray is prepared for a 60-degree rotation; in a separate example it is already rotated and ready for placement. | Rotation consumes one move and emits its event; placement retains that orientation and occupies the expected cells. |
+| D29 | Happy path | A placed piece is prepared for removal. | Its cells become free, the piece returns to the tray and the removal is counted and reported. |
+| D30 | Happy path | Each of the 15 official levels has all but the final supplied solution placement played. | Every preceding placement succeeds; the final one covers its figure, empties its tray and wins. |
+
+**When:** the prepared history operation is executed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D31 | Happy path | Four previous actions: rotate, place, place and remove; or all four already undone. | Four undos restore the initial board/tray/orientations. Two redos restore the first two actions, including score, clock, telemetry and events; changing the injected clock does not recalculate the replayed state. |
+
+The eight star-rating combinations have individually named stories. The fifteen official
+level solutions are played through the real engine; no new levels are invented by these tests.
+
+### Hexa Sort
+
+Tests: [hexa-sort.test.ts](domain/variants/hexa-sort/hexa-sort.test.ts).
+
+**When:** the prepared stack is placed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D32 | Exception | An occupied cell, outside coordinate or level hole. | Reject without changing the board, offered stack, score, moves, goals, telemetry, random state or history; no events. |
+| D33 | Happy path | An empty cell and a two-cyan offer followed by two violet tiles. | Place the offer, draw violet, count the move and report its position/event. |
+| D34 | Happy path | Matching adjacent groups of four and two, or tied groups of three. | Transfer into the larger group; on a tie favor the newly placed pile. |
+| D35 | Happy path | Transferring rose exposes emerald next to an emerald pile. | Continue both transfers until equilibrium. |
+| D36 | Boundary | Six cyan above two amber, and an adjacent offer of four cyan. | Clear the ten cyan, preserve both amber, empty the offered cell, add one goal and report the clear. |
+| D37 | Happy path | Two of three goals and a final clear within reach. | Win at three goals and report completion. |
+| D38 | Exception | Only one free cell remains, and no goal can be reached. | Filling it leaves no moves and loses. |
+| D39 | Boundary | Real level five, seven rose tiles and a separate offer of three or five. | Ten stays below the twelve-tile threshold without a clear or goal; twelve clears and adds one goal. |
+
+**When:** the prepared undo is requested.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D40 | Happy path / exception | Two valid moves played with the real Sort factory; separately the latest move already undone. | Undo restores the previous board, offered stack, score, moves and random snapshot; redo becomes available. A second undo rejects without effects. |
+
+**When:** the turn score is calculated.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D41 | Happy path | Four transferred tiles, one clear and three cascade steps. | Earn exactly 170 points. |
+
+**When:** game progress is read.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D42 | Happy path / Boundary | One of three goals and 120 points; separately all three goals completed in a won game. | Return 120 points and the corresponding incomplete/completed goal, without stars. |
+
+These stories follow the confirmed team rules: clear the matching top group while retaining
+lower colors, respect each level's threshold and allow undo of the latest move only.
+
+### Sort stack values
+
+Tests: [color-stack.test.ts](domain/variants/hexa-sort/color-stack.test.ts).
+
+**When:** the top group is read.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D43 | Happy path | Six tiles: two amber, one emerald and three rose tiles on top. | Report six tiles in total, rose as the top color and three tiles in its top group. |
+
+**When:** the matching top group is extracted for transfer.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D44 | Happy path | Two emerald tiles above amber. | Extract the two emerald tiles, retain amber below and leave the original stack unchanged. |
+
+**When:** more tiles are pushed onto the stack.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D45 | Happy path | A stack with two cyan tiles receives three more cyan tiles. | Return five cyan tiles while the original stack retains its two tiles. |
+
+### Hexa Merge
+
+Tests: [hexa-merge-rules.test.ts](domain/variants/hexa-merge/hexa-merge-rules.test.ts).
+
+**When:** the prepared slide is applied.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D46 | Happy path | One tile at the center; separate examples for east, west, northeast, southwest, northwest and southeast. | Move it to (2,0), (-2,0), (2,-2), (-2,2), (0,-2) or (0,2) respectively, and spawn one additional tile. |
+| D47 | Exception | A tile already at the east edge. | Reject without changing the board, move count or randomness and without emitting events. |
+| D48 | Happy path | Independent pairs of twos and fours. | Create four and eight, award exactly 12 points and report a merge. |
+| D49 | Boundary | Two 1024 tiles, target 2048 and endless mode. | Report the 2048 milestone, remain active and expose 2048 score with no completed goal or stars. |
+| D50 | Boundary | The same target setup with stop-on-target enabled. | Win when the configured target is reached. |
+| D51 | Boundary | A nearly full board with no compatible neighbors after the last spawn. | Fill all 19 cells and lose. |
+| D52 | Happy path | Zero, one, two or three previous turns reusing the merged tile; separately an unrelated pair. | Report chains 1, 2, 3 and 4 respectively; an unrelated pair restarts the chain at 1. |
+
+### Merge sessions and history
+
+Tests: [hexa-merge-engine.integration.test.ts](domain/variants/hexa-merge/hexa-merge-engine.integration.test.ts).
+
+Despite its historical filename, this suite exercises only the in-memory engine, not external I/O.
+
+**When:** a standard Merge session starts.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D53 | Happy path | The real variant factory and seed 99. | Start with 19 cells, two occupied tiles, zero score, active play and no undo; the same seed reproduces the board. |
+
+**When:** the prepared second move is applied.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D54 | Boundary | One valid move already played. | The move succeeds and only one undo is stored. |
+
+**When:** the prepared undo is requested.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D55 | Happy path | Two valid moves with seed 777. | Restore the preceding board, score, telemetry and randomness; undo becomes unavailable and redo available. |
+| D56 | Exception | The latest of those two moves has already been undone. | Reject without effects; the first move remains and the initial board/randomness cannot be recovered by another undo. |
+
+**When:** the undone slide is replayed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D57 | Happy path | A slide with seed 2026 has already been undone. | Reproduce the same board, state and spawned-tile position. |
+
+### Merge lines
+
+Tests: [line-slide-resolver.test.ts](domain/variants/hexa-merge/line-slide-resolver.test.ts).
+
+**When:** the prepared line is slid toward its leading edge.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D58 | Happy path | The line is [empty, 2, empty, 2, 4]. | Produce [4, 4, empty, empty, empty], report one merged four and movement; preserve exact original source/destination and merge flags. |
+| D59 | Boundary | Separate lines [2, 2, 4], [2, 2, 2, 2] and [4, 2, 2]. | Produce two separate fours; no newly created tile merges again during that turn. The four-twos case reports two merges. |
+| D60 | Boundary | The compact line [8, 4, 2, empty]. | Keep it unchanged, with no merge and no movement. |
+
+### Merge tile values
+
+Tests: [merge-tile.test.ts](domain/variants/hexa-merge/merge-tile.test.ts).
+
+**When:** the two tiles are combined.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D61 | Happy path / Boundary | Equal tiles 4/4 or 1024/1024. | Produce 8 or 2048 respectively. |
+| D62 | Exception | Unequal tiles 2/4. | The optional merge produces no result; the direct incompatible merge rejects and compatibility is false. |
+
+**When:** a Merge tile is created.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D63 | Exception | A value of 0, -2, 1, 3, 6 or 2.5; each has its own example. | Reject each value instead of creating a tile. |
+
+### Hexa Relic
+
+Tests: [hexa-relic.test.ts](domain/variants/hexa-relic/hexa-relic.test.ts).
+
+**When:** a seeded Relic session starts.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D64 | Happy path | Seed 123 and the real factory. | Start in the playing phase with eight unmodified hand tiles and an empty board. |
+
+**When:** the prepared hand is played.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D65 | Exception | No tile has been placed. | Reject without changing the state or emitting events. |
+| D66 | Happy path | Two distant tiles placed; six unplayed tiles identified by ID and order. | Consume both placed tiles, award positive round points, clear the board and retain exactly those six unplayed tiles. |
+| D67 | Happy path | The seed-77 triangle prepared with two wild-painted tiles. | Trigger Geometer, score more than 200 round points and clear the board. |
+| D68 | Happy path | Three unmodified cyan tiles worth 10 each, triangle level 1 and Geometer. | Score exactly (28 + 30 + 35) × 3 = 279 round points, with the expected pattern and scoring breakdown; keep playing and clear the board. |
+| D69 | Boundary | The 279-point triangle, prior round score 271 and two hands remaining. | Reach exactly 550, spend one hand, open the shop and reward four coins (three to seven); game status remains active. |
+| D70 | Boundary | The same triangle with prior score 270. | Reach 549, stay in play with three coins and no shop/reward. |
+
+**When:** the prepared tile is placed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D71 | Happy path | The initial first tile at (0,0); separately the second tile at (2,-1) after the first is placed. | Accept each placement, associate the correct hand tile with its cell and preserve the hand until play. |
+
+**When:** the placed pattern is detected.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D72 | Happy path | Two distant tiles. | Choose the high-tile fallback with one coordinate. |
+| D73 | Happy path | The seed-77 triangle with two painted tiles. | Recognize the triangle pattern. |
+
+**When:** the first hand tile is painted.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D74 | Happy path | A valid unplaced tile and two wild-paint charges. | Only that tile becomes wild; spend one charge, preserve other tiles and leave the previous inventory unchanged. |
+
+**When:** the pattern pack is opened.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D75 | Happy path | The shop reached through the real seeded paint/double-hand flow. | Spend five coins, offer three choices and remain in the shop. |
+
+**When:** the first prepared pattern upgrade is chosen.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D76 | Happy path | An opened pack whose first option upgrades a level-one pattern. | Raise it to level two without another charge, close the pack and remain in the shop. |
+
+**When:** Geometer is sold.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D77 | Happy path | The shop after the pattern upgrade, with Geometer equipped. | Add three coins, remove that relic and free its equipment slot without exceeding the limit. |
+
+Round score is not assumed interchangeable with the generic engine score when entering
+the shop. These tests protect the reviewed round/reward rules without claiming that the
+existing scoring distinction has been fixed. The 279-point oracle uses the explicit fixture,
+not an arbitrary seeded hand.
+
+### Power-up inventory
+
+Tests: [power-up-inventory.test.ts](domain/power-up-inventory.test.ts).
+
+**When:** a power-up charge is consumed.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D78 | Happy path | Two bombs and one hammer. | The returned inventory has no hammer charge; the original retains its hammer. |
+
+**When:** charges are added.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D79 | Happy path | An inventory with two bombs receives three bombs. | The returned inventory has five bombs and the original remains unchanged. |
+
+### Progress input validation
+
+Tests: [progress-validation.test.ts](domain/progress-validation.test.ts).
+
+**When:** a progress input value is validated.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| D80 | Exception | A whitespace-only game ID. | Reject it with the expected empty-ID message. |
+| D81 | Exception | A score of -5. | Reject it with the expected non-negative-score message. |
+| D82 | Exception | A star award of 4 or -1, in separate examples. | Reject it with the expected 0..3-star message. |
+| D83 | Exception | A level number of 0. | Reject it with the expected positive-level message. |
+
+## Application
+
+### Start a game
+
+Tests: [game-use-cases.test.ts](application/game-use-cases.test.ts).
+
+**When:** the prepared game is started.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| A01 | Happy path | A valid initial game. | Return an active state with zero score and moves. |
+| A02 | Exception | An initial state already marked won. | Report the exact terminal-start error and leave the engine unstarted. |
+
+### Apply a move
+
+Tests: [game-use-cases.test.ts](application/game-use-cases.test.ts).
+
+**When:** the prepared move is submitted.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| A03 | Happy path | An active game and a placement at (0,0), piece-1, worth 20 points. | Return success, increase score to 20 and move count to 1, and remain active. |
+| A04 | Exception | A placement outside the board. | Return INVALID_MOVE without changing the game. |
+| A05 | Exception | The random source fails during the placement. | Propagate the expected random-source error and preserve the previous state/randomness. |
+
+### Navigate game history
+
+Tests: [game-use-cases.test.ts](application/game-use-cases.test.ts).
+
+**When:** the prepared history operation is requested.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| A06 | Happy path | An opening move worth 15 points. | Undo restores the initial game; undo is unavailable and redo available. |
+| A07 | Happy path | The same opening move already undone. | Redo restores its state and random roll with move count 1; undo is available and redo unavailable. |
+| A08 | Exception | A single-move history with no previous move. | Return NOTHING_TO_UNDO without changing state; neither undo nor redo is available. |
+
+### Record game progress
+
+Tests: [record-progress-use-case.test.ts](application/record-progress-use-case.test.ts).
+
+**When:** the finished result is recorded.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| A09 | Happy path | A victory with 250 points, level 1 and three stars, without previous progress. | Return a saved new record with score 250 and one completed three-star level; persist the score and completion. |
+| A10 | Boundary | A record of 500 points and three stars; a weaker victory with 300 points and two stars. | Retain 500/three stars in the response and saved progress, without a write or new record. |
+| A11 | Happy path | A defeat with 120 points and level 2, after a record of 100. | Save/return the improved score, but do not complete the level. |
+| A12 | Exception | A 400-point victory after a record of 100, but saving fails. | Return calculated progress of 400 and its persistence error with saved=false; storage remains at 100. |
+
+**When:** progress is requested to be recorded before the game ends.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| A13 | Exception | An active game with 50 points. | Reject with the expected still-in-progress error, return no result and perform no save. |
+
+### Load variant levels
+
+Tests: [load-variant-levels.use-case.test.ts](application/load-variant-levels.use-case.test.ts).
+
+**When:** the selected variant level is loaded.
+
+| Case | Type | Given | Then |
+| --- | --- | --- | --- |
+| A14 | Happy path | The primary in-memory source provides Fit level 3 of 15. | Return Fit, the selected level, total 15 and source primary. |
+| A15 | Exception / Recovery | The primary source fails with HTTP 503 and the fallback provides Sort level 2 of 10. | Return Sort, the selected level, total 10 and source fallback. |
+
+## Scope and separate checks
+
+- The catalogue covers the agreed engine, five variant and scoped application stories.
+  It does not claim that every possible business rule has a test, or that every other domain
+  component has been restyled. Existing board, topology, random-source, level and other
+  component suites are retained beyond the enumerated stories.
+- Gameplay/application unit scenarios use real subjects with deterministic in-memory ports.
+  Their success does not demonstrate actual phone storage, HTTP synchronization, Render,
+  MongoDB, audio, gestures or visual rendering.
+- Technical/transversal, adapter, composition, UI, infrastructure, architecture and startup
+  checks remain identifiable. They are not extra gameplay rules and have not been deleted
+  to make the business catalogue smaller.
+- A catalogue row may group several concrete tests. No fixed test total is embedded here:
+  inspect the runner output for the actual checked-out revision.
+
+| Separate subject | Existing coverage |
+| --- | --- |
+| [Lines catalog/Builder](technical/variants/hexa-lines-catalog.test.ts) | The 25-piece catalog and duplicate-cell rejection. |
+| [Fit source/catalog](technical/variants/hexa-fit-catalog.test.ts) | Fixed order/exhaustion, the 15 level definitions and progressive size/piece counts. |
+| [Sort source/catalog](technical/variants/hexa-sort-catalog.test.ts) | Deterministic source and actual level configuration checks. |
+| [Merge geometry/source/genericity](technical/variants/hexa-merge-technical.test.ts) | Six disjoint partitions, exact east/west center order, repeated-seed draws of twos/fours and fake mergeable tokens. |
+| [Relic configuration](technical/variants/hexa-relic-config.test.ts) | Targets 550/1400/1210/1390/6360, four literal frozen cells, one-hand/hidden-color bosses and 19/21/23-cell shapes. |
+| [Local level adapters](technical/adapters/local-level-sources.test.ts) | Real local Fit/Sort catalog responses, separately from application doubles. |
+| [Mode registry adapter](technical/adapters/game-mode-registry.test.ts) | Lookup, unknown/duplicate errors, public descriptor values, registration order, fifth-mode extension and DIRECT/LEVELS kinds. |
+| [Individual aspects](technical/application/aop-aspects.test.ts) | Logging, timing/clamping, report/rethrow/recovery and autosave; rejected and thrown moves are separate stories. |
+| [Standard pipeline](technical/application/standard-use-case-aspect-pipeline.test.ts) | Returned result, exact duration logs and error reporting. |
+| [Real composition](technical/composition/standard-game-pipeline.test.ts) | Existing real starts and pipeline logs for the four original classic variants. Its task boundary stays technical, not a business-unit guarantee. |
+
+Run the retained categories explicitly when reviewing their boundaries:
+
+```sh
+npx --no-install jest test/technical --runInBand
+npx --no-install jest test/adapters --runInBand
+npx --no-install jest test/infrastructure --runInBand
+npm run test:arch -- --runInBand
+npm run test:startup
+```
+
+These commands retain the current runner configuration. No live account, remote service or
+real player data is required for the reviewed business-unit scenarios.
