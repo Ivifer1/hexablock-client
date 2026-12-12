@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ComponentRef,
+} from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -7,6 +13,7 @@ import {
   StatusBar as RNStatusBar,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -83,6 +90,9 @@ export function AuthScreen({
 
   const isRegister = view.mode === 'REGISTER';
   const isSubmitting = view.status === 'SUBMITTING';
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const confirmPasswordInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const trimmedIdentifierLen = view.identifier.trim().length;
   const passwordVisibilityLabel = textCatalog.resolve(
     view.isPasswordVisible ? 'login.password_hide' : 'login.password_show',
     locale,
@@ -103,7 +113,7 @@ export function AuthScreen({
       bodyPaddingBottom={layout.bottomSafeInset + SPACING.s6}
       header={
         <AuthHeader
-          title={textCatalog.resolve(view.title, locale)}
+          title={textCatalog.resolve('auth.header_title', locale)}
           backLabel={textCatalog.resolve(view.backLabel, locale)}
           theme={theme}
           onBack={() => actionController.goBack()}
@@ -147,19 +157,76 @@ export function AuthScreen({
       }
     >
       <View testID="auth-brand-header" style={styles.brandBlock}>
-        <AppLogo testID="auth-brand-logo" size={64} />
+        <AppLogo testID="auth-brand-logo" size={60} />
         <Text style={styles.brandTitle}>
           {textCatalog.resolve('app.title', locale)}
+        </Text>
+        <Text style={styles.brandSubtitle}>
+          {textCatalog.resolve(view.subtitle, locale)}
         </Text>
       </View>
 
       <View testID="auth-form-card" style={styles.card}>
+        <View
+          testID="auth-mode-segmented"
+          accessibilityRole="tablist"
+          style={styles.segmentedControl}
+        >
+          <Pressable
+            testID={isRegister ? 'auth-switch-mode-button' : 'auth-mode-login-tab'}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: !isRegister, disabled: isSubmitting }}
+            disabled={isSubmitting || !isRegister}
+            onPress={() => actionController.switchMode('LOGIN')}
+            style={[
+              styles.segmentedOption,
+              !isRegister && styles.segmentedOptionActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.segmentedLabel,
+                !isRegister && styles.segmentedLabelActive,
+              ]}
+            >
+              {textCatalog.resolve('login.title', locale)}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            testID={!isRegister ? 'auth-switch-mode-button' : 'auth-mode-register-tab'}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isRegister, disabled: isSubmitting }}
+            disabled={isSubmitting || isRegister}
+            onPress={() => actionController.switchMode('REGISTER')}
+            style={[
+              styles.segmentedOption,
+              isRegister && styles.segmentedOptionActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.segmentedLabel,
+                isRegister && styles.segmentedLabelActive,
+              ]}
+            >
+              {textCatalog.resolve('register.title', locale)}
+            </Text>
+          </Pressable>
+        </View>
+
         <AuthTextField
           testID="auth-identifier-input"
           label={textCatalog.resolve(
             isRegister ? 'register.identifier' : 'login.identifier',
             locale,
           )}
+          labelTrailing={
+            isRegister && trimmedIdentifierLen > 0
+              ? `${trimmedIdentifierLen}/20`
+              : null
+          }
+          labelTrailingError={isRegister && trimmedIdentifierLen > 20}
           placeholder={textCatalog.resolve(
             isRegister
               ? 'register.identifier_placeholder'
@@ -172,6 +239,19 @@ export function AuthScreen({
           textContentType="username"
           autoComplete="username"
           returnKeyType="next"
+          hintText={
+            view.identifierHint
+              ? textCatalog.resolve(view.identifierHint, locale)
+              : null
+          }
+          successText={
+            view.fieldSuccess.identifier
+              ? textCatalog.resolve(view.fieldSuccess.identifier, locale)
+              : null
+          }
+          successTestID="auth-identifier-success"
+          isChecking={view.usernameAvailability === 'CHECKING'}
+          checkingText={textCatalog.resolve('register.identifier_checking', locale)}
           errorText={
             view.fieldErrors.identifier
               ? textCatalog.resolve(view.fieldErrors.identifier, locale)
@@ -180,10 +260,12 @@ export function AuthScreen({
           errorTestID="auth-identifier-error"
           onChangeText={(value) => formController.setIdentifier(value)}
           onBlur={() => formController.validateField('identifier')}
+          onSubmitEditing={() => passwordInputRef.current?.focus()}
         />
 
         <AuthTextField
           testID="auth-password-input"
+          inputRef={passwordInputRef}
           label={textCatalog.resolve(
             isRegister ? 'register.password' : 'login.password',
             locale,
@@ -210,6 +292,12 @@ export function AuthScreen({
               ? textCatalog.resolve(view.passwordHint, locale)
               : null
           }
+          successText={
+            view.fieldSuccess.password
+              ? textCatalog.resolve(view.fieldSuccess.password, locale)
+              : null
+          }
+          successTestID="auth-password-success"
           errorText={
             view.fieldErrors.password
               ? textCatalog.resolve(view.fieldErrors.password, locale)
@@ -219,7 +307,9 @@ export function AuthScreen({
           onChangeText={(value) => formController.setPassword(value)}
           onBlur={() => formController.validateField('password')}
           onSubmitEditing={() => {
-            if (!isRegister) {
+            if (isRegister) {
+              confirmPasswordInputRef.current?.focus();
+            } else {
               void actionController.submit();
             }
           }}
@@ -228,6 +318,7 @@ export function AuthScreen({
         {isRegister ? (
           <AuthTextField
             testID="auth-confirm-password-input"
+            inputRef={confirmPasswordInputRef}
             label={textCatalog.resolve('register.confirm', locale)}
             placeholder={textCatalog.resolve('register.confirm_placeholder', locale)}
             value={view.confirmPassword}
@@ -243,6 +334,12 @@ export function AuthScreen({
             textContentType="newPassword"
             autoComplete="new-password"
             returnKeyType="done"
+            successText={
+              view.fieldSuccess.confirmPassword
+                ? textCatalog.resolve(view.fieldSuccess.confirmPassword, locale)
+                : null
+            }
+            successTestID="auth-confirm-password-success"
             errorText={
               view.fieldErrors.confirmPassword
                 ? textCatalog.resolve(view.fieldErrors.confirmPassword, locale)
@@ -291,21 +388,6 @@ export function AuthScreen({
                 : undefined
             }
           />
-
-          <AppButton
-            testID="auth-switch-mode-button"
-            label={textCatalog.resolve(view.switchModeLabel, locale)}
-            onPress={() =>
-              actionController.switchMode(isRegister ? 'LOGIN' : 'REGISTER')
-            }
-            theme={theme}
-            isDark={isDark}
-            variant="ghost"
-            size="m"
-            shape="pill"
-            fullWidth
-            disabled={isSubmitting}
-          />
         </View>
       </View>
 
@@ -340,7 +422,7 @@ function createStyles(theme: Theme) {
     brandBlock: {
       alignItems: 'center',
       justifyContent: 'center',
-      gap: SPACING.s2,
+      gap: SPACING.s1 + 2,
       paddingBottom: SPACING.s2,
     },
     brandTitle: {
@@ -350,6 +432,12 @@ function createStyles(theme: Theme) {
       letterSpacing: -0.3,
       color: theme.textPrimary,
     },
+    brandSubtitle: {
+      fontSize: TYPOGRAPHY.caption.fontSize,
+      lineHeight: TYPOGRAPHY.caption.lineHeight,
+      color: theme.textSecondary,
+      textAlign: 'center',
+    },
     card: {
       backgroundColor: theme.surface,
       borderRadius: RADIUS.xl,
@@ -357,6 +445,36 @@ function createStyles(theme: Theme) {
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
       gap: SPACING.s4,
+    },
+    segmentedControl: {
+      flexDirection: 'row',
+      padding: SPACING.s1,
+      borderRadius: RADIUS.md,
+      backgroundColor: theme.surfaceSubdued,
+      gap: SPACING.s1,
+    },
+    segmentedOption: {
+      flex: 1,
+      minHeight: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: RADIUS.sm + 2,
+      paddingHorizontal: SPACING.s2,
+      paddingVertical: SPACING.s1 + 2,
+    },
+    segmentedOptionActive: {
+      backgroundColor: theme.surface,
+      ...theme.shadowLow,
+    },
+    segmentedLabel: {
+      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
+      lineHeight: TYPOGRAPHY.bodyMedium.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
+    },
+    segmentedLabelActive: {
+      fontWeight: '700',
+      color: theme.textPrimary,
     },
     actions: {
       gap: SPACING.s2,

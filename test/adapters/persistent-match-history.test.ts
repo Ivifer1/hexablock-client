@@ -84,4 +84,32 @@ describe('PersistentMatchHistoryStore', () => {
     expect(await storage.getItem('hexablock.match_history.v1')).toBeNull();
     expect(await storage.getItem('hexablock.match_history.v1:user:alice')).toBeNull();
   });
+
+  it('should_discard_previous_account_history_when_hydration_finishes_after_a_switch', async () => {
+    let scope = 'user:alice';
+    let release: (raw: string) => void = () => undefined;
+    const delayedHistory = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+    const writes: Record<string, string> = {};
+    const store = new PersistentMatchHistoryStore({
+      getItem: async (key) => key.endsWith(':alice') ? delayedHistory : null,
+      setItem: async (key, value) => {
+        writes[key] = value;
+      },
+      removeItem: async () => undefined,
+    }, 20, () => scope);
+
+    const aliceHydration = store.hydrate();
+    scope = 'user:bob';
+    store.resetForActiveScope();
+    await store.hydrate();
+    release(JSON.stringify({
+      lines: [makeEntry({ score: 777, finishedAtIso: '2026-12-11T10:00:00.000Z' })],
+    }));
+    await aliceHydration;
+
+    expect(store.getByGame('lines')).toEqual([]);
+    expect(writes['hexablock.match_history.v1:user:bob']).toBeUndefined();
+  });
 });

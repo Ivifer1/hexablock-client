@@ -54,3 +54,18 @@ export function EyeOffIcon({ color, size = 20 }: AuthIconProps) {
     </Svg>
   );
 }
+
+export function CheckCircleIcon({ color, size = 16 }: AuthIconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={12} r={9.5} stroke={color} strokeWidth={2} />
+      <Path
+        d="M8.5 12.5L10.8 14.8L15.8 9.5"
+        stroke={color}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

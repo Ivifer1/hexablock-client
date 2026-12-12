@@ -805,6 +805,7 @@ export default function App() {
       const session = compositionRoot.sessionReader.getSnapshot();
       return (
         <PointsScreen
+          createOnline={compositionRoot.createOnlineSort}
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}

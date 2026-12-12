@@ -20,16 +20,18 @@ export interface AuthActionControllerDeps {
 
 const LOGIN_ERROR_KEY_BY_CODE: Readonly<Record<AuthGatewayErrorCode, string>> = {
   INVALID_CREDENTIALS: 'login.error_credentials',
+  INVALID_INPUT: 'login.error_credentials',
   ACCOUNT_EXISTS: 'login.error_credentials',
   NETWORK: 'login.error_network',
   SERVER: 'common.error_server',
 };
 
 const REGISTER_ERROR_KEY_BY_CODE: Readonly<Record<AuthGatewayErrorCode, string>> = {
-  INVALID_CREDENTIALS: 'common.error_server',
+  INVALID_CREDENTIALS: 'register.error_invalid_input',
+  INVALID_INPUT: 'register.error_invalid_input',
   ACCOUNT_EXISTS: 'register.error_exists',
-  NETWORK: 'common.error_network',
-  SERVER: 'common.error_server',
+  NETWORK: 'register.error_network',
+  SERVER: 'register.error_server',
 };
 
 function hasFieldErrors(snapshot: AuthSnapshot): boolean {
@@ -37,6 +39,31 @@ function hasFieldErrors(snapshot: AuthSnapshot): boolean {
     snapshot.fieldErrors.identifier ||
       snapshot.fieldErrors.password ||
       snapshot.fieldErrors.confirmPassword,
+  );
+}
+
+const REGISTER_SUMMARY_BY_FIELD_ERROR: Readonly<Record<string, string>> = {
+  'register.error_invalid_username': 'register.error_cannot_create_username',
+  'register.error_username_taken': 'register.error_exists',
+  'register.error_short': 'register.error_cannot_create_password',
+  'register.error_mismatch': 'register.error_cannot_create_mismatch',
+};
+
+function resolveValidationSummaryError(snapshot: AuthSnapshot): string | null {
+  if (snapshot.mode !== 'REGISTER') return null;
+
+  const activeErrorKeys = [
+    snapshot.fieldErrors.identifier,
+    snapshot.fieldErrors.password,
+    snapshot.fieldErrors.confirmPassword,
+  ].filter((key): key is string => Boolean(key));
+
+  if (activeErrorKeys.length === 0) return null;
+  if (activeErrorKeys.length > 1) return 'register.error_cannot_create_fields';
+
+  return (
+    REGISTER_SUMMARY_BY_FIELD_ERROR[activeErrorKeys[0]] ??
+    'register.error_cannot_create_fields'
   );
 }
 
@@ -64,9 +91,23 @@ export class AuthActionController implements IAuthActionController {
       password: current.password,
       confirmPassword: current.confirmPassword,
     });
-    const validated = this.state.update({ fieldErrors, formErrorKey: null });
+    const mergedFieldErrors =
+      current.mode === 'REGISTER' &&
+      !fieldErrors.identifier &&
+      current.usernameAvailability === 'TAKEN'
+        ? { ...fieldErrors, identifier: 'register.error_username_taken' }
+        : fieldErrors;
+    const validated = this.state.update({
+      fieldErrors: mergedFieldErrors,
+      formErrorKey: null,
+    });
     if (hasFieldErrors(validated)) {
-      this.presenter.present(validated);
+      const summaryError = resolveValidationSummaryError(validated);
+      this.presenter.present(
+        summaryError
+          ? this.state.update({ formErrorKey: summaryError })
+          : validated,
+      );
       return;
     }
 
@@ -125,10 +166,22 @@ export class AuthActionController implements IAuthActionController {
       submitted.mode === 'REGISTER'
         ? REGISTER_ERROR_KEY_BY_CODE
         : LOGIN_ERROR_KEY_BY_CODE;
+    const current = this.state.getSnapshot();
+    const isUsernameTaken =
+      submitted.mode === 'REGISTER' && result.error === 'ACCOUNT_EXISTS';
     this.presenter.present(
       this.state.update({
         status: 'IDLE',
         formErrorKey: errorMap[result.error],
+        ...(isUsernameTaken
+          ? {
+              usernameAvailability: 'TAKEN',
+              fieldErrors: {
+                ...current.fieldErrors,
+                identifier: 'register.error_username_taken',
+              },
+            }
+          : {}),
       }),
     );
   }

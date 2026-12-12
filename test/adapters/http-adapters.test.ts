@@ -228,6 +228,36 @@ describe('HttpAuthGateway', () => {
 
     expect(tokenStore.getToken()).toBeNull();
   });
+
+  it('should_check_username_availability_against_backend_endpoint', async () => {
+    const fetchFn: jest.MockedFunction<HttpFetch> = jest
+      .fn()
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, { username: 'nuevo_01', available: true }),
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, { username: 'usado_01', available: false }),
+      )
+      .mockRejectedValueOnce(new Error('Network down'));
+
+    const tokenStore = new InMemoryTokenStore();
+    const gateway = new HttpAuthGateway({
+      httpClient: new HttpClient({
+        baseUrl: 'http://localhost:3000',
+        fetchFn,
+      }),
+      tokenStore,
+    });
+
+    expect(await gateway.checkUsernameAvailability('  nuevo_01  ')).toBe('AVAILABLE');
+    expect(fetchFn).toHaveBeenNthCalledWith(
+      1,
+      'http://localhost:3000/api/v1/auth/availability?username=nuevo_01',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(await gateway.checkUsernameAvailability('usado_01')).toBe('TAKEN');
+    expect(await gateway.checkUsernameAvailability('offline_01')).toBe('UNKNOWN');
+  });
 });
 
 describe('HttpLevelCatalogProvider', () => {

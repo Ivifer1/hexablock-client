@@ -33,6 +33,8 @@ export interface RecordedProgressWrite {
 interface DeferredResponse {
   readonly resolve: () => void;
   readonly promise: Promise<void>;
+  readonly started: Promise<void>;
+  readonly markStarted: () => void;
 }
 
 function createDeferred(): DeferredResponse {
@@ -40,7 +42,11 @@ function createDeferred(): DeferredResponse {
   const promise = new Promise<void>((resolve) => {
     resolveFn = resolve;
   });
-  return { promise, resolve: resolveFn };
+  let markStartedFn: () => void = () => undefined;
+  const started = new Promise<void>((resolve) => {
+    markStartedFn = resolve;
+  });
+  return { promise, resolve: resolveFn, started, markStarted: markStartedFn };
 }
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -76,8 +82,174 @@ export class SessionIsolationTestAPI {
   private readonly progressWrites: RecordedProgressWrite[] = [];
   private readonly scoreSubmissions: RecordedScoreSubmission[] = [];
   private readonly deferredProgressGets = new Map<string, DeferredResponse>();
+  private delayedProgressResponse: DeferredResponse | null = null;
+  private readonly homeProgressByUser = new Map<string, Map<string, unknown>>();
+  private latestPointsSummary: Awaited<ReturnType<CompositionRoot['loadPointsSummary']>> = [];
+  private latestFitLevels: readonly LevelSelectionItemDTO[] = [];
+  private restoredSession = false;
   private rejectNextAuthMeWith401 = false;
   private root: CompositionRoot | null = null;
+
+  public async givenAliceHasPreviousProgress(): Promise<this> {
+    this.givenAccountProgress('alice', 'hexa-lines', { bestScore: 1500, levels: {} });
+    this.givenAccountProgress('alice', 'hexa-merge', { bestScore: 2048, levels: {} });
+    this.givenAccountProgress('alice', 'hexa-relic', { bestScore: 800, levels: {} });
+    this.givenAccountProgress('alice', 'hexa-fit', {
+      bestScore: null,
+      levels: {
+        'hexa-fit-level-01': { completed: true, stars: 3, bestScore: 500 },
+        'hexa-fit-level-02': { completed: true, stars: 2, bestScore: 400 },
+      },
+    });
+    this.givenAccountProgress('alice', 'hexa-sort', {
+      bestScore: null,
+      levels: { 'hexa-sort-level-01': { completed: true, stars: 0, bestScore: 300 } },
+    });
+    await this.givenLegacyUnscopedData('lines', 1500);
+    await this.givenLegacyUnscopedData('fit', 500, { level: 1, stars: 3 });
+    return this;
+  }
+
+  public givenAliceAndBobHaveDifferentProgress(): this {
+    this.givenAccountProgress('alice', 'hexa-lines', { bestScore: 1500, levels: {} });
+    this.givenAccountProgress('bob', 'hexa-lines', { bestScore: 300, levels: {} });
+    return this;
+  }
+
+  public givenAliceHasSlowProgressLoading(): this {
+    this.givenAccountProgress('alice', 'hexa-lines', { bestScore: 9999, levels: {} });
+    this.delayedProgressResponse = this.givenDeferredProgressFetch('alice', 'hexa-lines');
+    return this;
+  }
+
+  public givenGuestHasProgress(): Promise<this> {
+    return this.whenGuestRecordsLinesProgress(900);
+  }
+
+  public givenAliceReturnsWithAnExpiredSession(): this {
+    this.givenAuthMeReturns401();
+    this.rebootApp();
+    return this;
+  }
+
+  public async whenPlayerSignsIn(username: string): Promise<this> {
+    return this.whenUserLogsIn(username);
+  }
+
+  public async whenNewPlayerRegisters(username: string): Promise<this> {
+    return this.whenUserRegisters(username);
+  }
+
+  public async whenPlayerSignsOut(): Promise<this> {
+    return this.whenUserSignsOut();
+  }
+
+  public async whenOpeningHomeScreen(): Promise<this> {
+    await this.whenOpeningHome();
+    const username = this.getSessionSnapshot().displayName?.toLowerCase() ?? 'guest';
+    const modes = this.ensureRoot().homeOutput.current?.modes ?? [];
+    this.homeProgressByUser.set(
+      username,
+      new Map(modes.map((mode) => [mode.id, mode.progress] as const)),
+    );
+    return this;
+  }
+
+  public async whenOpeningPointsScreen(): Promise<this> {
+    await this.whenLoadingPointsSummary();
+    return this;
+  }
+
+  public async whenOpeningFitLevelSelection(): Promise<this> {
+    this.latestFitLevels = await this.whenLoadingLevelsFor('fit');
+    return this;
+  }
+
+  public async whenOpeningAllGames(): Promise<this> {
+    return this.whenStartingAllGames();
+  }
+
+  public async whenGuestReturnsToTheApp(): Promise<this> {
+    await this.whenRestoringBootState();
+    return this;
+  }
+
+  public async whenHomeLoadingBegins(): Promise<this> {
+    this.ensureRoot().initializeHome();
+    await Promise.all([...this.deferredProgressGets.values()].map((deferred) => deferred.started));
+    return this;
+  }
+
+  public async whenDelayedProgressArrives(): Promise<this> {
+    this.delayedProgressResponse?.resolve();
+    await this.flushAsync();
+    return this;
+  }
+
+  public async whenRestoringTheSession(): Promise<this> {
+    this.restoredSession = await this.whenRestoringSession();
+    return this;
+  }
+
+  public thenPlayerSeesLinesProgressOnHome(score: number): void {
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'BEST', value: score });
+  }
+
+  public thenPlayerSeesLinesProgressDuringGameplay(score: number): void {
+    expect(this.getControllerBestScores().lines).toBe(score);
+  }
+
+  public async thenNewPlayerStartsWithoutPreviousProgress(username: string): Promise<void> {
+    expect(this.getSessionSnapshot()).toEqual({ isAuthenticated: true, displayName: username });
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
+    expect(this.getHomeModeProgress('merge')).toEqual({ kind: 'NONE' });
+    expect(this.getHomeModeProgress('relic')).toEqual({ kind: 'NONE' });
+    expect(this.getHomeModeProgress('fit')).toEqual({ kind: 'LEVELS', completed: 0, total: 15 });
+    expect(this.getHomeModeProgress('sort')).toEqual({ kind: 'LEVELS', completed: 0, total: 10 });
+    expect(this.latestPointsSummary.every((entry) =>
+      entry.bestScore === 0 && entry.completedLevels === 0 && entry.history.length === 0,
+    )).toBe(true);
+    expect(this.latestFitLevels[0]).toMatchObject({ levelNumber: 1, status: 'AVAILABLE', stars: 0 });
+    expect(this.latestFitLevels[1]).toMatchObject({ levelNumber: 2, status: 'LOCKED', stars: 0 });
+    expect(this.getControllerBestScores()).toEqual({ lines: 0, merge: 0, sort: 0, relic: 0 });
+    expect(this.scoreSubmissions.filter((submission) => submission.username === username)).toEqual([]);
+    expect(this.progressWrites.filter((write) => write.username === username)).toEqual([]);
+    expect(await this.getRawStorageItem('hexablock:progress:lines')).toBeNull();
+    expect(await this.getRawStorageItem('hexablock:progress:user:alice:lines')).toBeNull();
+    expect(await this.getRawStorageItem('hexablock.match_history.v1')).toBeNull();
+  }
+
+  public thenGuestProgressIsNotSharedWith(username: string): void {
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
+    const progress = this.latestPointsSummary.find((entry) => entry.gameId === 'lines');
+    expect(progress?.bestScore).toBe(0);
+    expect(progress?.history).toEqual([]);
+    expect(this.scoreSubmissions.filter((submission) => submission.username === username)).toEqual([]);
+  }
+
+  public thenEachPlayerSeesTheirOwnProgress(): void {
+    expect(this.homeProgressByUser.get('alice')?.get('lines')).toEqual({ kind: 'BEST', value: 1500 });
+    expect(this.homeProgressByUser.get('bob')?.get('lines')).toEqual({ kind: 'BEST', value: 300 });
+  }
+
+  public async thenLateProgressDoesNotReachTheNewPlayer(): Promise<void> {
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
+    const bobProgress = await this.getRawStorageItem('hexablock:progress:user:bob:lines');
+    expect(bobProgress ?? '').not.toContain('9999');
+  }
+
+  public thenGuestStartsCleanWithoutRemoteWrites(): void {
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
+    expect(this.progressGets).toEqual([]);
+    expect(this.progressWrites).toEqual([]);
+    expect(this.scoreSubmissions).toEqual([]);
+  }
+
+  public thenExpiredSessionStartsAsGuest(): void {
+    expect(this.restoredSession).toBe(false);
+    expect(this.getSessionSnapshot()).toEqual({ isAuthenticated: false, displayName: null });
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
+  }
 
   public givenAccountProgress(
     username: string,
@@ -222,6 +394,7 @@ export class SessionIsolationTestAPI {
 
   public async whenLoadingPointsSummary() {
     const entries = await this.ensureRoot().loadPointsSummary();
+    this.latestPointsSummary = entries;
     await this.flushAsync();
     return entries;
   }
@@ -377,6 +550,7 @@ export class SessionIsolationTestAPI {
           const deferred = this.deferredProgressGets.get(deferredKey);
           if (deferred) {
             this.deferredProgressGets.delete(deferredKey);
+            deferred.markStarted();
             await deferred.promise;
           }
           const entry = this.progressByUser.get(username)?.get(remoteGameId);

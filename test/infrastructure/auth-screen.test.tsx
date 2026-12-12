@@ -100,7 +100,7 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
     );
     expect(screen.getByText('Contraseña')).toBeTruthy();
     expect(screen.getByTestId('auth-password-input').props.placeholder).toBe(
-      'Tu contraseña',
+      '••••••••',
     );
     expect(screen.getByTestId('auth-password-input').props.secureTextEntry).toBe(true);
     expect(screen.getByTestId('auth-submit-button').props.accessibilityState.disabled).toBe(
@@ -134,6 +134,13 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
 
     // Assert Register elements
     expect(screen.getByText('Confirmar contraseña')).toBeTruthy();
+    expect(screen.getByTestId('auth-identifier-input').props.placeholder).toBe(
+      'jugador_01',
+    );
+    expect(screen.getByTestId('auth-password-input').props.placeholder).toBe(
+      '••••••••',
+    );
+    expect(screen.getByText('3–20 caracteres · minúsculas, números o _')).toBeTruthy();
     expect(screen.getByText('Mínimo 8 caracteres')).toBeTruthy();
     expect(screen.queryByTestId('auth-guest-button')).toBeNull();
 
@@ -145,7 +152,11 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
       await fireEvent.press(screen.getByTestId('auth-submit-button'));
     });
 
-    // Assert inline errors
+    // Assert inline errors + descriptive error banner
+    expect(screen.getByTestId('auth-error-banner')).toBeTruthy();
+    expect(
+      screen.getByText('No se pudo crear la cuenta: revisa los campos marcados.'),
+    ).toBeTruthy();
     expect(screen.getByTestId('auth-password-error').props.children).toBe(
       'La contraseña es demasiado corta',
     );
@@ -288,5 +299,45 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
       isAuthenticated: true,
       displayName: 'leo',
     });
+  });
+
+  it('should_show_positive_feedback_for_available_username_and_matching_passwords_in_register', async () => {
+    const availabilityGateway: IAuthGatewayPort = {
+      login: async () => ({ ok: true, displayName: 'jugador_01' }),
+      register: async () => ({ ok: true, displayName: 'jugador_01' }),
+      checkUsernameAvailability: async (username) =>
+        username === 'ocupado_01' ? 'TAKEN' : 'AVAILABLE',
+    };
+    const harness = createAuthScreenHarness({
+      mode: 'REGISTER',
+      gateway: availabilityGateway,
+    });
+    const screen = await harness.render();
+
+    await fireEvent.changeText(screen.getByTestId('auth-identifier-input'), 'jugador_01');
+    await act(async () => {
+      fireEvent(screen.getByTestId('auth-identifier-input'), 'blur');
+    });
+    expect(screen.getByTestId('auth-identifier-success').props.children).toBe(
+      'Usuario disponible',
+    );
+
+    await fireEvent.changeText(screen.getByTestId('auth-password-input'), 'secreta123');
+    expect(screen.getByTestId('auth-password-success').props.children).toBe(
+      'Contraseña válida',
+    );
+
+    await fireEvent.changeText(screen.getByTestId('auth-confirm-password-input'), 'secreta123');
+    expect(screen.getByTestId('auth-confirm-password-success').props.children).toBe(
+      'Las contraseñas coinciden',
+    );
+
+    await fireEvent.changeText(screen.getByTestId('auth-identifier-input'), 'ocupado_01');
+    await act(async () => {
+      fireEvent(screen.getByTestId('auth-identifier-input'), 'blur');
+    });
+    expect(screen.getByTestId('auth-identifier-error').props.children).toBe(
+      'Este usuario ya está en uso',
+    );
   });
 });
