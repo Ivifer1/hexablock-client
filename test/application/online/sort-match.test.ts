@@ -78,23 +78,23 @@ describe('Online Sort match', () => {
     api.thenScores(0, 150, 0);
   });
 
-  it('should_freeze_only_the_exhausted_board_when_moves_run_out', async () => {
+  it('should_end_the_match_in_a_loss_when_a_player_runs_out_of_moves', async () => {
     // Given (Arrange)
     const ana = new MatchTestAPI()
       .givenOneCell();
-    const luis = new MatchTestAPI()
-      .givenOneCell()
-      .givenOpponent();
+    const luis = ana.givenOpponentInTheSameMatch();
 
     // When (Act)
     await ana.whenJoined();
     await luis.whenJoined();
     await ana.whenFirstMove();
     await ana.whenUndoneTwice();
+    await luis.whenResultArrives();
+    await luis.whenFirstMove();
 
     // Then (Assert)
-    ana.thenWaitingForOpponent();
-    luis.thenStillPlayingOnEmptyBoard();
+    ana.thenLosesWithoutMoves();
+    luis.thenWinsWithoutAnotherMove();
   });
 
   it('should_restore_the_board_and_original_deadline_when_rejoining', async () => {

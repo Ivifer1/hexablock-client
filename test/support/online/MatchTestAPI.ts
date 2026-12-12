@@ -25,6 +25,10 @@ export class MatchTestAPI {
       if (path.endsWith('/score')) {
         if (this.failScore) throw new Error('Offline');
         Object.assign(this.match.players.find(p => p.userId === this.user)!, body);
+        if (body.finished) {
+          this.match.status = 'finished';
+          this.match.winnerId = 'luis';
+        }
         this.match.revision++;
       }
       if (path.endsWith('/ready')) {
@@ -65,6 +69,12 @@ export class MatchTestAPI {
     return this;
   }
 
+  givenOpponentInTheSameMatch() {
+    const opponent = new MatchTestAPI().givenOpponent();
+    opponent.match = this.match;
+    return opponent;
+  }
+
   givenWaiting() {
     this.match.status = 'waiting';
     this.match.players[0].ready = false;
@@ -101,6 +111,10 @@ export class MatchTestAPI {
   async whenJoined() {
     await this.controller.refresh();
     await this.controller.open(this.match.id);
+  }
+
+  async whenResultArrives() {
+    await this.controller.refresh();
   }
 
   async whenInvited() {
@@ -197,8 +211,9 @@ export class MatchTestAPI {
     expect(this.controller.view()).toMatchObject({ canPlay: true, score: 150 });
   }
 
-  thenStillPlayingOnEmptyBoard() {
-    expect(this.controller.view()).toMatchObject({ canPlay: true, finished: false, board: { moveCount: 0 } });
+  thenWinsWithoutAnotherMove() {
+    expect(this.controller.view()).toMatchObject({ canPlay: false, opponentFinished: true, result: 'win' });
+    expect(this.controller.view().board).toBeUndefined();
     this.thenScores();
   }
 
@@ -208,10 +223,10 @@ export class MatchTestAPI {
     this.thenScores(0);
   }
 
-  thenWaitingForOpponent() {
-    expect(this.controller.view().board).toEqual(this.priorBoard);
+  thenLosesWithoutMoves() {
+    expect(this.controller.view().board).toBeUndefined();
     expect(this.controller.view()).toMatchObject({
-      canPlay: false, finished: true, result: null, board: { moveCount: 1 },
+      canPlay: false, finished: true, result: 'loss', score: 0,
     });
     expect(this.requests.filter(r => r.path.endsWith('/score')).map(r => r.body)).toEqual([
       { sequence: 1, score: 0, finished: true },

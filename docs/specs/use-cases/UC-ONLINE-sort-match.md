@@ -3,7 +3,8 @@
 Status: PROPOSED
 
 Two signed-in friends play on separate boards with the same starting challenge.
-The higher final score wins. The solo level's clearing target does not decide or end a match.
+At the deadline, the higher score wins. Running out of moves or abandoning ends the match
+earlier in a loss. The solo level's clearing target does not decide or end a match.
 
 | Field | Value |
 | --- | --- |
@@ -27,16 +28,17 @@ from the friends view. A pending friend request is not an accepted friendship.
 3. At the shared start, each plays independently. The screen shows both scores and time remaining.
 4. Players use ordinary Sort placements, cascades, scoring and single-move undo. Clearing stacks
    earns points, but completing the original level goal does not stop free play.
-5. At 180 seconds, or earlier if both boards have finished, the server compares the last
+5. If the match reaches 180 seconds, the server compares the last
    accepted totals. Each player sees the final scores and the result: win, loss or draw.
 
 ## Agreed rules and alternative flows
 
-- **No legal moves:** that board stops immediately. Its score remains in contention; the other
-  player continues until their board also stops or time expires. Neither can restart a finished board.
+- **No legal moves (step 4):** the match ends immediately. The player who runs out of moves
+  loses even if ahead on points. The opponent wins. Both retain their scores and neither can
+  play or undo another move.
 - **Undo:** only the latest move can be undone under the existing Sort restriction. The latest score
   can be lower than a previous total. No move or undo is available once the board has finished.
-- **Tie:** equal final scores produce a draw, not a time-based tiebreaker.
+- **Tie (step 5):** equal scores at the deadline produce a draw.
 - **Interruption:** there is no pause. Reconnecting before expiry resumes the same match with
   the original deadline. Losing connectivity is not an explicit forfeit.
 - **Explicit abandonment:** the player who abandons loses, regardless of the score.
@@ -52,8 +54,11 @@ from the friends view. A pending friend request is not an accepted friendship.
 
 ## Postconditions
 
-The match result is separate from solo progress, personal bests, history and leaderboards.
-An unsuccessful invitation or failed recovery must not alter any of these records.
+After the server confirms the result, each signed-in player submits their own final positive
+score to the Sort leaderboard, including a score retained after board exhaustion or abandonment.
+Only a server-confirmed result triggers submission. Reopening it in the same session does
+not submit it again. The match does not complete a campaign level or update solo progress or
+history. An unsuccessful invitation or failed recovery does not submit a score.
 
 ## Review
 

@@ -58,7 +58,7 @@ session, not the display name. A null winner means a draw only when status is `f
 The server verifies membership and schedules a three-second countdown once both are ready.
 The deadline is exactly 180 seconds after the start. Use server time and the
 injected clock to display the countdown; refresh on foreground and reconnect. Only the server
-accepts scores and decides the result. At or after the deadline, do not submit another score.
+accepts scores and decides the result. At or after the deadline, do not send another move total to the match.
 
 ### Play and recovery
 
@@ -66,7 +66,8 @@ accepts scores and decides the result. At or after the deadline, do not submit a
    snapshot, not local level overrides. Configure free play without a reachable solo clearance
    target; keep ordinary scoring, cascades, board exhaustion and single-move undo unchanged.
 2. Reuse HexStackBoardSvg and SortStackTray. Do not offer pause or restart. Freeze the local board
-   on its terminal move and continue displaying the opponent's score until settlement.
+   on its terminal move. The server ends the match immediately with a loss for the player who
+   ran out of moves, regardless of their score. Neither player can keep playing.
 3. Record moves and undo in an online-only checkpoint. Sequence each accepted local change.
    Start at sequence 1. Retry an uncertain submission with the same sequence and payload.
    Ignore stale polls and reconcile conflicts against the latest server revision.
@@ -74,7 +75,9 @@ accepts scores and decides the result. At or after the deadline, do not submit a
    Never restart the clock. If replay is unsafe, preserve the confirmed score and report the failure.
 5. Bind requests to the session generation. Invalidate queued commands and polling on sign-out or
    account change; recheck identity immediately before dispatch and discard obsolete responses.
-   Store no credentials in checkpoints. Never call solo progress, history or leaderboard writers.
+   Store no credentials in checkpoints. Never call solo progress or history writers.
+6. When the server settles a match, submit only the signed-in player's retained positive score
+   through UC-009. Do not include a campaign level, even if the challenge came from one.
 
 ## Clean Architecture and SOLID
 
@@ -114,13 +117,17 @@ Use deterministic clocks, seeded real Sort engines and in-memory port doubles. N
 | Shared challenge | should_offer_identical_stacks_when_players_use_the_same_snapshot | Engine adapter |
 | Free play | should_continue_when_the_solo_goal_is_reached | Engine adapter |
 | Undo | should_send_the_lower_total_when_the_last_move_is_undone | Application |
-| Terminal board | should_freeze_only_the_exhausted_board_when_moves_run_out | Controller |
+| Terminal board | should_end_the_match_in_a_loss_when_a_player_runs_out_of_moves | Controller |
 | Result | should_show_a_draw_when_the_server_confirms_equal_totals | UI |
 | Reconnect | should_restore_the_board_and_original_deadline_when_rejoining | Controller |
 | Ordering | should_keep_the_newer_score_when_an_older_poll_finishes_last | Controller |
 | Account switch | should_discard_pending_commands_when_the_session_changes | Controller |
 | Abandonment | should_show_a_loss_when_the_leading_player_forfeits | UI |
-| Isolation | should_leave_solo_records_unchanged_when_a_match_ends | Composition |
+| Isolation | should_rank_the_retained_score_without_campaign_progress_when_a_player_abandons | Composition |
+| Settlement | should_rank_the_retained_score_once_when_a_player_reopens_a_loss_by_board_exhaustion | Composition |
+| Deadline win | should_rank_the_winner_once_when_time_runs_out | Composition |
+| Deadline draw | should_rank_the_tied_score_once_when_time_runs_out | Composition |
+| Sign-out | should_hide_the_match_when_the_player_signs_out | Composition |
 
 ## Implementation notes
 
@@ -138,9 +145,27 @@ Use deterministic clocks, seeded real Sort engines and in-memory port doubles. N
   between responses. Stale replies cannot reset the clock. One unacknowledged move can be retried
   with its original sequence after reconnecting. A slow connection therefore delays the next turn.
 - The backend adjudicates totals; there is no move-level anti-cheat. Losing local device data
-  prevents board reconstruction. Online play is isolated from personal progress and leaderboards.
+  prevents board reconstruction. Online play stays separate from solo progress and history.
+- `OnlineSortMatchController` reports the signed-in participant's final server score only after
+  settlement. `CompositionRoot` reuses the decorated `SubmitGameScoreUseCase` without a level ID.
+  A set of match IDs per session avoids repeat submissions when reopening the result. As in
+  other modes, submission is best effort, not a delivery guarantee across network failures or restarts.
 
 ## Verification
+
+### Leaderboard integration
+
+- Before wiring the generic submission, abandonment and board exhaustion each lacked a score
+  submission. Both cases and sign-out passed after wiring. Removing deduplication, adding a level,
+  selecting the wrong participant or ranking before settlement broke the tests. An equivalent
+  duplicate check passed.
+- Two additional probes caught omitted winner and draw submissions, including a second-seat
+  win. Rereading the same participant score kept all five result scenarios green.
+- The online and leaderboard suites passed 28 tests. The full run passed 645 Jest tests in 92
+  suites and 19 startup checks. Typechecking passed. Focused lint reported the same four duplicate
+  import warnings in `CompositionRoot` as before, with no errors. No live service was contacted.
+
+### Original match implementation
 
 - Focused Jest: 18 tests passed across match behaviour, composition and the friends entry.
   The initial 12 behaviour scenarios failed against an empty controller. Later failing cases exposed
@@ -158,6 +183,7 @@ Use deterministic clocks, seeded real Sort engines and in-memory port doubles. N
 ## AI usage
 
 Codex drafted the use case and proposal, then implemented the approved three-minute match,
-replay, friends UI and tests. The team specified that a blocked player's score remains in contention
-and that the solo target must not end the competition. Timing and recovery checks were added
+replay, friends UI and tests. The initial test doubles allowed play after one board ran out of
+moves. They now model immediate defeat with the final score retained for the leaderboard.
+The solo target does not end the competition. Timing and recovery checks were added
 after testing stale responses and silent storage failures.

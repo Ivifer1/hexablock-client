@@ -191,6 +191,7 @@ import {
   type IHomeNavigationPort,
   type IHomeProgressProvider,
   type IHomeSelectionPreference,
+  type HomeSessionSnapshot,
   type IHomeSessionReader,
   type IKeyValueStoragePort,
   type ILevelCatalogProvider,
@@ -999,9 +1000,13 @@ export class CompositionRoot {
     const localSortLevelSource = new LocalSortLevelSource();
     const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
     if (httpClient) {
+      // Reopening a result creates a new controller, but not a new player session.
+      const rankedMatches = new WeakMap<HomeSessionSnapshot, Set<string>>();
       this.createOnlineSort = () => {
         const token = tokenStore.getToken();
         const session = this.sessionReader.getSnapshot();
+        const submitted = rankedMatches.get(session) ?? new Set<string>();
+        rankedMatches.set(session, submitted);
         return new OnlineSortMatchController({
           gateway: new HttpOnlineMatchGateway(httpClient, sortRemoteGameId),
           checkpoint: new OnlineReplayStore(this.keyValueStorage),
@@ -1009,6 +1014,11 @@ export class CompositionRoot {
           isCurrent: () => !!token && tokenStore.getToken() === token &&
             session.isAuthenticated && this.sessionReader.getSnapshot() === session,
           newId: newMatchId,
+          onMatchCompleted: (matchId, score) => {
+            if (submitted.has(matchId)) return;
+            submitted.add(matchId);
+            submitScoreIfSignedIn('sort', score);
+          },
         });
       };
     }

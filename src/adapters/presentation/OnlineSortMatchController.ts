@@ -29,6 +29,7 @@ interface Config {
   readonly clock: IClockPort;
   readonly isCurrent: () => boolean;
   readonly newId: () => string;
+  readonly onMatchCompleted?: (matchId: string, score: number) => void;
 }
 
 function boardView(game: OnlineGame): OnlineBoard {
@@ -178,13 +179,15 @@ export class OnlineSortMatchController implements IOnlineMatchController {
     this.problem = undefined;
     if (first) await this.config.checkpoint.remember(this.user, match.id);
     if (!this.valid(turn)) return;
-    if (match.status === 'finished') {
-      this.game = undefined;
-      await this.config.checkpoint.forget(this.user, match.id);
-      return;
-    }
+    if (match.status === 'finished') return this.finish(match.id, player.score);
     if (player.finished || this.game?.confirms(player)) return;
     await this.restore(this.match, player, turn);
+  }
+
+  private finish(matchId: string, score: number) {
+    this.game = undefined;
+    this.config.onMatchCompleted?.(matchId, score);
+    return this.config.checkpoint.forget(this.user, matchId);
   }
 
   private async restore(match: OnlineMatch, player: Participant, turn: number) {
