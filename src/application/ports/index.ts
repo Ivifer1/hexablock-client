@@ -83,6 +83,7 @@ export type { IRoguelikeController } from './IRoguelikeController';
 export type { IRoguelikePackController } from './IRoguelikePackController';
 export type { IRoguelikeShopController } from './IRoguelikeShopController';
 export type { ISessionActionsPort } from './ISessionActionsPort';
+export type { ISessionResettable } from './ISessionResettable';
 export type { ISettingsAccountController } from './ISettingsAccountController';
 export type { ISettingsNavigationPort } from './ISettingsNavigationPort';
 export type { ISettingsPreferencesController } from './ISettingsPreferencesController';

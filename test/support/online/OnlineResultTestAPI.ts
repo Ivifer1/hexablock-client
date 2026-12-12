@@ -16,7 +16,7 @@ export class OnlineResultTestAPI {
     keyValueStorage: {
       getItem: async key => this.store.get(key) ?? null,
       setItem: async (key, value) => { this.store.set(key, value); this.writes.push(key); },
-      removeItem: async key => { this.store.delete(key); this.writes.push(key); },
+      removeItem: async key => { this.store.delete(key); },
     },
     fetchFn: async (url, init) => {
       const { match } = this;

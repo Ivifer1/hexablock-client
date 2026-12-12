@@ -10,6 +10,7 @@ import {
   type IGameAudioEventListener,
   type IGameModeCatalog,
   type IProgressRepository,
+  type ISessionResettable,
   type ISortGamePlayOutputPort,
   type ISortMoveActionsController,
   type ISortSessionController,
@@ -127,7 +128,7 @@ function hasSortLevelConfigChanged(
  * UndoRedoUseCase (single-move GoF Memento without redo), and RecordProgressUseCase.
  */
 export class HexaSortGameController
-  implements ISortSessionController, ISortMoveActionsController
+  implements ISortSessionController, ISortMoveActionsController, ISessionResettable
 {
   private readonly output: ISortGamePlayOutputPort;
   private readonly catalog: IGameModeCatalog;
@@ -164,6 +165,7 @@ export class HexaSortGameController
   private currentLevelNumber = 1;
   private totalLevels = HEXA_SORT_LEVELS.length;
   private bestScore = 0;
+  private bestScoreEpoch = 0;
   private isPaused = false;
   private isAnimating = false;
   private animationFrame: CascadeAnimationFrame | null = null;
@@ -548,14 +550,24 @@ export class HexaSortGameController
     }
   }
 
+  public resetSessionProgress(): void {
+    this.bestScoreEpoch += 1;
+    this.bestScore = 0;
+  }
+
   private async hydrateBestScore(): Promise<void> {
     if (!this.progressRepository) {
       return;
     }
+    const epoch = this.bestScoreEpoch;
     try {
       const progress = await this.progressRepository.findByVariant(SORT_GAME_ID);
-      if (progress && progress.bestScore > this.bestScore) {
-        this.bestScore = progress.bestScore;
+      if (epoch !== this.bestScoreEpoch) {
+        return;
+      }
+      const nextBest = progress?.bestScore ?? 0;
+      if (nextBest > this.bestScore) {
+        this.bestScore = nextBest;
         this.publishView();
       }
     } catch {

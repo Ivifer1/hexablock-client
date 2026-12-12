@@ -256,6 +256,7 @@ export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('HOME');
   const linesElapsedSecondsRef = useRef(0);
+  const pointsLoadRequestRef = useRef(0);
   const [homeView, setHomeView] = useState<HomeViewDTO | null>(
     () => compositionRoot.homeOutput.current ?? null,
   );
@@ -462,10 +463,18 @@ export default function App() {
       handler?.openGame?.(gameId);
     };
     navigationHandlers.onOpenPoints = () => {
+      const requestId = pointsLoadRequestRef.current + 1;
+      pointsLoadRequestRef.current = requestId;
+      setPointsEntries([]);
       setActiveScreen('POINTS');
-      void compositionRoot.loadPointsSummary().then(setPointsEntries);
+      void compositionRoot.loadPointsSummary().then((entries) => {
+        if (requestId === pointsLoadRequestRef.current) {
+          setPointsEntries(entries);
+        }
+      });
     };
     navigationHandlers.onGoBackHome = () => {
+      pointsLoadRequestRef.current += 1;
       setGamePlayView(null);
       setMergePlayView(null);
       setSortPlayView(null);

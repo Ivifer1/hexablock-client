@@ -8,6 +8,7 @@ import {
   type IRoguelikeController,
   type IRoguelikePackController,
   type IRoguelikeShopController,
+  type ISessionResettable,
   type ISoundEffectPlayer,
 } from '../../application/ports';
 import type { IRoguelikeOutputPort } from '../../application/ports/output';
@@ -40,7 +41,8 @@ export class HexaRelicGameController
     IRoguelikeController,
     IRoguelikeActionsController,
     IRoguelikeShopController,
-    IRoguelikePackController
+    IRoguelikePackController,
+    ISessionResettable
 {
   private readonly factory = new HexaRelicVariantFactory();
   private readonly output: IRoguelikeOutputPort;
@@ -58,6 +60,7 @@ export class HexaRelicGameController
   private titleKey = 'game.relic.name';
   private accentColor = '#E11D48';
   private bestScore = 0;
+  private bestScoreEpoch = 0;
   private selectedHandIndex = 0;
   private activePowerUpId: string | null = null;
   private sessionCounter = 1;
@@ -257,12 +260,20 @@ export class HexaRelicGameController
     }
   }
 
+  public resetSessionProgress(): void {
+    this.bestScoreEpoch += 1;
+    this.bestScore = 0;
+  }
+
   private async loadStoredBestScore(gameId: GameId): Promise<void> {
     if (!this.progressRepository) return;
+    const epoch = this.bestScoreEpoch;
     try {
       const stored = await this.progressRepository.findByVariant(gameId);
-      if (stored && stored.bestScore > this.bestScore) {
-        this.bestScore = stored.bestScore;
+      if (epoch !== this.bestScoreEpoch) return;
+      const nextBest = stored?.bestScore ?? 0;
+      if (nextBest > this.bestScore) {
+        this.bestScore = nextBest;
         this.publish();
       }
     } catch {
