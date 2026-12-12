@@ -1,198 +1,189 @@
-import { HexBoardTestAPI } from '../../_support/board/hex-board-test-api';
+import { HexBoardStoryAPI } from '../../support/board/hex-board-story-api';
 
-describe('HexBoard<TCell> Aggregate Root (Invariants & Spatial Line Queries)', () => {
-  describe('initialization and boundary containment invariants', () => {
-    it('should_initialize_empty_radius_2_arena_matching_shape_capacity', () => {
+describe('Hex board scenarios', () => {
+  describe('arena boundaries and occupancy', () => {
+    it('should_start_empty_inside_its_arena', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
 
       // When (Act)
-      api.givenEmptyRadius2Arena();
+      api
+        .whenInspectingArena();
 
       // Then (Assert)
-      expect(api.currentSummary.cellCount).toBe(19);
-      expect(api.currentSummary.occupiedCount).toBe(0);
-      expect(api.currentSummary.emptyCount).toBe(19);
-      expect(api.currentSummary.isFull).toBe(false);
-      expect(api.occupiedEntriesSummary).toHaveLength(0);
-      expect(api.emptyCoordKeys).toHaveLength(19);
+      api
+        .thenArenaIsEmpty();
     });
 
-    it('should_reject_cell_placement_outside_arena_boundaries', () => {
+    it('should_reject_a_cell_outside_the_arena', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenEmptyRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
 
       // When (Act)
-      api.whenAttemptingPlacementOutsideArena('c1');
+      api
+        .whenPlacingOutsideArena();
 
       // Then (Assert)
-      expect(api.errorMessage).toMatch(/outside/i);
+      api
+        .thenPlacementIsRejectedOutsideArena();
     });
-  });
 
-  describe('immutability and pure state snapshot transitions (UC-002, UC-003)', () => {
-    it('should_return_new_board_snapshot_without_mutating_prior_board_when_placing_cell', () => {
+    it('should_report_occupied_and_empty_positions_consistently', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenEmptyRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenArenaWithCell(1, 0, 'c1');
 
       // When (Act)
-      api.whenPlacingCellAt(0, 0, 'center-cell');
+      api
+        .whenInspectingArena();
 
       // Then (Assert)
-      expect(api.isNewInstanceCreated).toBe(true);
-      expect(api.cellIdAt(0, 0, true)).toBeUndefined();
-      expect(api.previousSummary.occupiedCount).toBe(0);
-      expect(api.cellIdAt(0, 0)).toBe('center-cell');
-      expect(api.currentSummary.occupiedCount).toBe(1);
-      expect(api.currentSummary.emptyCount).toBe(18);
+      api
+        .thenOccupancyMatchesCellAvailability();
     });
 
-    it('should_return_new_board_snapshot_without_mutating_prior_board_when_clearing_cell', () => {
+    it('should_report_when_every_position_is_occupied', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenArenaWithOccupiedCell(1, -1, 'c1');
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenFullArena();
 
       // When (Act)
-      api.whenClearingCellAt(1, -1);
+      api
+        .whenInspectingArena();
 
       // Then (Assert)
-      expect(api.isNewInstanceCreated).toBe(true);
-      expect(api.cellIdAt(1, -1, true)).toBe('c1');
-      expect(api.previousSummary.occupiedCount).toBe(1);
-      expect(api.cellIdAt(1, -1)).toBeUndefined();
-      expect(api.currentSummary.occupiedCount).toBe(0);
-      expect(api.currentSummary.emptyCount).toBe(19);
+      api
+        .thenArenaIsFull();
     });
 
-    it('should_clear_all_cells_preserving_original_populated_snapshot', () => {
+    it('should_keep_occupied_and_available_positions_disjoint', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenFullyOccupiedRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenArenaWithTwoCells();
 
       // When (Act)
-      api.whenClearingEntireArena();
+      api
+        .whenInspectingArena();
 
       // Then (Assert)
-      expect(api.previousSummary.isFull).toBe(true);
-      expect(api.currentSummary.occupiedCount).toBe(0);
-      expect(api.currentSummary.emptyCount).toBe(19);
-      expect(api.currentSummary.isFull).toBe(false);
-    });
-  });
-
-  describe('occupancy consistency invariants', () => {
-    it('should_accurately_report_occupied_empty_and_contained_coordinates', () => {
-      // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenArenaWithOccupiedCell(1, 0, 'c1');
-
-      // When (Act) & Then (Assert)
-      expect(api.hasCellAt(1, 0)).toBe(true);
-      expect(api.hasCellAt(5, 5)).toBe(false);
-      expect(api.isOccupiedAt(1, 0)).toBe(true);
-      expect(api.isEmptyAt(1, 0)).toBe(false);
-      expect(api.isOccupiedAt(0, 1)).toBe(false);
-      expect(api.isEmptyAt(0, 1)).toBe(true);
-    });
-
-    it('should_report_arena_full_when_zero_empty_cells_remain', () => {
-      // Given (Arrange)
-      const api = HexBoardTestAPI.create();
-
-      // When (Act)
-      api.givenFullyOccupiedRadius2Arena();
-
-      // Then (Assert)
-      expect(api.currentSummary.isFull).toBe(true);
-      expect(api.currentSummary.occupiedCount).toBe(19);
-      expect(api.currentSummary.emptyCount).toBe(0);
-      expect(api.emptyCoordKeys).toHaveLength(0);
-      expect(api.occupiedEntriesSummary).toHaveLength(19);
-    });
-
-    it('should_partition_arena_into_disjoint_occupied_entries_and_empty_coordinates', () => {
-      // Given (Arrange)
-      const api = HexBoardTestAPI.create();
-
-      // When (Act)
-      api.givenArenaWithTwoOccupiedCells();
-
-      // Then (Assert)
-      expect(api.occupiedEntriesSummary).toHaveLength(2);
-      expect(api.occupiedEntriesSummary).toEqual(
-        expect.arrayContaining([
-          { key: '0,0', id: 'c1' },
-          { key: '1,-1', id: 'c2' },
-        ]),
-      );
-      expect(api.emptyCoordKeys).toHaveLength(17);
-      expect(api.emptyCoordKeys).not.toContain('0,0');
-      expect(api.emptyCoordKeys).not.toContain('1,-1');
+      api
+        .thenOccupiedAndEmptyCellsAreDisjoint();
     });
   });
 
-  describe('spatial line extraction across three hex axes (FR-005 Hexa Lines)', () => {
-    it('should_extract_five_parallel_lines_along_q_axis_holding_constant_r', () => {
+  describe('immutable board changes', () => {
+    it('should_place_a_cell_without_changing_the_previous_arena', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenEmptyRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
 
       // When (Act)
-      api.whenExtractingLinesAlongQAxis();
+      api
+        .whenPlacingCell();
 
       // Then (Assert)
-      expect(api.lines).toHaveLength(5);
-      const totalCells = api.lines.reduce((sum, line) => sum + line.length, 0);
-      expect(totalCells).toBe(19);
-      api.lines.forEach((line) => {
-        const expectedR = line[0].r;
-        expect(line.every((cell) => cell.r === expectedR)).toBe(true);
-      });
+      api
+        .thenPlacementCreatesANewSnapshot();
     });
 
-    it('should_extract_five_parallel_lines_along_r_axis_holding_constant_q', () => {
+    it('should_clear_a_cell_without_changing_the_previous_arena', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenEmptyRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenArenaWithCell(1, -1, 'c1');
 
       // When (Act)
-      api.whenExtractingLinesAlongRAxis();
+      api
+        .whenClearingCell();
 
       // Then (Assert)
-      expect(api.lines).toHaveLength(5);
-      const totalCells = api.lines.reduce((sum, line) => sum + line.length, 0);
-      expect(totalCells).toBe(19);
-      api.lines.forEach((line) => {
-        const expectedQ = line[0].q;
-        expect(line.every((cell) => cell.q === expectedQ)).toBe(true);
-      });
+      api
+        .thenClearingCreatesANewSnapshot();
     });
 
-    it('should_extract_five_parallel_lines_along_s_axis_holding_constant_s', () => {
+    it('should_clear_the_arena_without_changing_the_previous_full_arena', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenEmptyRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenFullArena();
 
       // When (Act)
-      api.whenExtractingLinesAlongSAxis();
+      api
+        .whenClearingArena();
 
       // Then (Assert)
-      expect(api.lines).toHaveLength(5);
-      const totalCells = api.lines.reduce((sum, line) => sum + line.length, 0);
-      expect(totalCells).toBe(19);
-      api.lines.forEach((line) => {
-        const expectedS = line[0].s;
-        expect(line.every((cell) => cell.s === expectedS)).toBe(true);
-      });
+      api
+        .thenArenaIsClearedWithoutChangingPriorSnapshot();
+    });
+  });
+
+  describe('spatial lines', () => {
+    it('should_group_positions_along_the_q_axis', () => {
+      // Given (Arrange)
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
+
+      // When (Act)
+      api
+        .whenListingQAxisLines();
+
+      // Then (Assert)
+      api
+        .thenQAxisLinesCoverTheArena();
     });
 
-    it('should_sort_cells_spatially_in_ascending_q_order_within_q_axis_lines', () => {
+    it('should_group_positions_along_the_r_axis', () => {
       // Given (Arrange)
-      const api = HexBoardTestAPI.create().givenEmptyRadius2Arena();
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
 
       // When (Act)
-      api.whenExtractingLinesAlongQAxis();
+      api
+        .whenListingRAxisLines();
 
       // Then (Assert)
-      api.lines.forEach((line) => {
-        for (let i = 0; i < line.length - 1; i++) {
-          expect(line[i].q).toBeLessThan(line[i + 1].q);
-        }
-      });
+      api
+        .thenRAxisLinesCoverTheArena();
+    });
+
+    it('should_group_positions_along_the_s_axis', () => {
+      // Given (Arrange)
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
+
+      // When (Act)
+      api
+        .whenListingSAxisLines();
+
+      // Then (Assert)
+      api
+        .thenSAxisLinesCoverTheArena();
+    });
+
+    it('should_order_positions_along_each_q_axis_line', () => {
+      // Given (Arrange)
+      const api = HexBoardStoryAPI.create();
+      api
+        .givenEmptyArena();
+
+      // When (Act)
+      api
+        .whenListingQAxisLines();
+
+      // Then (Assert)
+      api
+        .thenQAxisCellsAreOrdered();
     });
   });
 });
