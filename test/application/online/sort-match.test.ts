@@ -1,7 +1,7 @@
 import { MatchTestAPI } from '../../support/online/MatchTestAPI';
 
 describe('Online Sort match', () => {
-  it('should_send_friendship_id_when_inviting_a_friend', async () => {
+  it('should_invite_an_accepted_friend', async () => {
     // Given (Arrange)
     const api = new MatchTestAPI();
 
