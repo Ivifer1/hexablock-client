@@ -167,3 +167,74 @@ test('should_preserve_dotenv_local_override_when_lan_is_unavailable', async () =
   // Then (Assert)
   assertExpoOnly(api, 'https://staging.example.test');
 });
+
+test('should_start_expo_offline_when_client_flag_is_passed_in_argv', async () => {
+  // Given (Arrange)
+  const api = new LauncherTestAPI().givenArgs('--client', '--web');
+  // When (Act)
+  await api.whenStarted();
+  // Then (Assert)
+  assertExpoOnly(api, '');
+  assert.deepEqual(api.remoteProbes, []);
+  assert.deepEqual(Array.from(api.expo.args), ['start', '--web']);
+});
+
+test('should_start_expo_offline_when_npm_config_client_is_set', async () => {
+  // Given (Arrange)
+  const api = new LauncherTestAPI()
+    .givenEnvironment({ npm_config_client: 'true', EXPO_PUBLIC_API_URL: sharedUrl })
+    .givenPlatformArgument('--ios');
+  // When (Act)
+  await api.whenStarted();
+  // Then (Assert)
+  assertExpoOnly(api, '');
+  assert.deepEqual(api.remoteProbes, []);
+  assert.deepEqual(Array.from(api.expo.args), ['start', '--ios']);
+});
+
+for (const viaEnv of [false, true]) {
+  test(`should_start_only_local_backend_when_back_flag_is_passed_via_${viaEnv ? 'npm_config' : 'argv'}`, async () => {
+    // Given (Arrange)
+    const api = new LauncherTestAPI();
+    if (viaEnv) api.givenEnvironment({ npm_config_back: 'true' });
+    else api.givenArgs('--back');
+    // When (Act)
+    await api.whenStarted();
+    // Then (Assert)
+    assert.equal(api.expo, undefined);
+    assert.equal(api.started.length, 1);
+    assert.equal(api.started[0].args.join(' '), 'run start:dev');
+    assert.ok(api.probes.some((entry) => entry.port === 3000));
+  });
+}
+
+test('should_exit_cleanly_when_back_flag_is_used_and_backend_is_already_running', async () => {
+  // Given (Arrange)
+  const api = new LauncherTestAPI().givenArgs('--back').givenRunningBackend();
+  // When (Act)
+  await api.whenStarted();
+  // Then (Assert)
+  assert.equal(api.started.length, 0);
+  assert.equal(api.exitCode, 0);
+});
+
+test('should_fail_when_client_and_back_flags_are_combined', async () => {
+  // Given (Arrange)
+  const api = new LauncherTestAPI().givenArgs('--client', '--back');
+  // When (Act)
+  await api.whenStarted();
+  // Then (Assert)
+  assert.equal(api.started.length, 0);
+  assert.equal(api.exitCode, 1);
+});
+
+test('should_fallback_to_local_backend_when_remote_render_is_unreachable', async () => {
+  // Given (Arrange)
+  const api = new LauncherTestAPI().givenRemoteUnreachable();
+  // When (Act)
+  await api.whenStarted();
+  // Then (Assert)
+  assert.deepEqual(api.remoteProbes, [`${sharedUrl}/health`]);
+  assert.ok(api.started.some((entry) => entry.args.join(' ') === 'run start:dev'));
+  assert.equal(api.expo.env.EXPO_PUBLIC_API_URL, 'http://192.168.1.20:3000');
+});
