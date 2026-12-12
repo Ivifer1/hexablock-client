@@ -163,13 +163,6 @@ export function createStablePieceDragController<TKey = number>(
   };
 }
 
-export interface BoardBounds {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 export interface MeasurableBoardNode {
   readonly getBoundingClientRect?: () => {
     readonly left: number;

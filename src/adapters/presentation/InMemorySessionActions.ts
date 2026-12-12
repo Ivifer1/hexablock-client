@@ -8,10 +8,10 @@ export class InMemorySessionActions implements ISessionActionsPort {
   ) {}
 
   public signOut(): void {
+    this.onSignOut?.();
     this.sessionReader?.setSnapshot({
       isAuthenticated: false,
       displayName: null,
     });
-    this.onSignOut?.();
   }
 }
