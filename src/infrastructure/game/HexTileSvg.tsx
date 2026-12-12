@@ -214,6 +214,17 @@ export function HexPreviewTileSvg({
   );
 }
 
+export function countTopRun(tiles: readonly string[]): number {
+  if (tiles.length === 0) return 0;
+  const top = tiles[tiles.length - 1];
+  let count = 0;
+  for (let i = tiles.length - 1; i >= 0; i -= 1) {
+    if (tiles[i] !== top) break;
+    count += 1;
+  }
+  return count;
+}
+
 export interface HexTileStackSvgProps {
   readonly cx: number;
   readonly baseCy: number;

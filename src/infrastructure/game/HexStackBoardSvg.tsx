@@ -22,6 +22,7 @@ import {
   HexEmptyCellSvg,
   HexTileStackSvg,
   axialToPixel,
+  countTopRun,
   pixelToAxial,
 } from './HexTileSvg';
 
@@ -61,17 +62,6 @@ interface HexStackBoardSvgProps {
   readonly theme?: Theme;
   readonly previewController?: BoardPreviewController;
   readonly onCellPress: (q: number, r: number) => void;
-}
-
-function countTopRun(tiles: readonly string[]): number {
-  if (tiles.length === 0) return 0;
-  const top = tiles[tiles.length - 1];
-  let count = 0;
-  for (let i = tiles.length - 1; i >= 0; i -= 1) {
-    if (tiles[i] !== top) break;
-    count += 1;
-  }
-  return count;
 }
 
 function TransferFlightOverlay({
@@ -277,7 +267,6 @@ interface SortBaseBoardSvgProps {
   readonly baseSignature: string;
   readonly centerX: number;
   readonly centerY: number;
-  readonly flashActive: boolean;
   readonly isDark: boolean;
   readonly theme: Theme;
   readonly onCellPress: (q: number, r: number) => void;
@@ -289,7 +278,6 @@ const SortBaseBoardSvg = memo(
     backStacks,
     centerX,
     centerY,
-    flashActive,
     isDark,
     theme,
     onCellPress,
@@ -320,7 +308,6 @@ const SortBaseBoardSvg = memo(
         {/* Layer 2: Stacks behind or level with any active placement */}
         {backStacks.map((cell) => {
           const { x, y } = sortAxialToPixel(cell.q, cell.r);
-          const isFlashing = flashActive && cell.justCleared;
           return (
             <HexTileStackSvg
               key={`stack-${cell.key}`}
@@ -333,7 +320,6 @@ const SortBaseBoardSvg = memo(
               badgeText={String(countTopRun(cell.tiles))}
               theme={theme}
               isDark={isDark}
-              isFlashing={isFlashing}
               onPress={() => onCellPress(cell.q, cell.r)}
             />
           );
@@ -343,7 +329,6 @@ const SortBaseBoardSvg = memo(
   },
   (prev, next) =>
     prev.baseSignature === next.baseSignature &&
-    prev.flashActive === next.flashActive &&
     prev.isDark === next.isDark &&
     prev.theme === next.theme &&
     prev.onCellPress === next.onCellPress,
@@ -363,7 +348,6 @@ export function HexStackBoardSvg({
 }: HexStackBoardSvgProps) {
   const reduceMotion = useReducedMotion();
   const [containerSize, setContainerSize] = useState<number>(SORT_BOARD_VIEW_SIZE);
-  const [dismissedFlashMove, setDismissedFlashMove] = useState<number>(-1);
   const [trackedMoveCount, setTrackedMoveCount] = useState<number>(moveCount);
   const [trackedLevelNumber, setTrackedLevelNumber] = useState<number | undefined>(levelNumber);
   const [prevOccupiedStacks, setPrevOccupiedStacks] = useState<readonly SortCellViewDTO[]>(() =>
@@ -371,8 +355,6 @@ export function HexStackBoardSvg({
   );
   const [vanishingStacks, setVanishingStacks] = useState<readonly SortCellViewDTO[]>([]);
   const [vanishEpoch, setVanishEpoch] = useState<number>(0);
-  const hasCleared = cells.some((c) => c.justCleared);
-  const flashActive = hasCleared && dismissedFlashMove !== moveCount;
 
   if (moveCount !== trackedMoveCount || levelNumber !== trackedLevelNumber) {
     const isSameLevelRestart =
@@ -390,12 +372,6 @@ export function HexStackBoardSvg({
     setTrackedLevelNumber(levelNumber);
     setPrevOccupiedStacks(cells.filter((c) => c.tiles.length > 0));
   }
-
-  useEffect(() => {
-    if (!hasCleared) return;
-    const timer = setTimeout(() => setDismissedFlashMove(moveCount), 380);
-    return () => clearTimeout(timer);
-  }, [moveCount, hasCleared]);
 
   useEffect(() => {
     if (vanishingStacks.length === 0) return;
@@ -454,7 +430,7 @@ export function HexStackBoardSvg({
   const baseSignature = useMemo(
     () =>
       `${placementY ?? 'none'}|${sortedCells
-        .map((c) => `${c.key}:${c.tiles.join(',')}:${c.justCleared ? 1 : 0}`)
+        .map((c) => `${c.key}:${c.tiles.join(',')}`)
         .join('|')}`,
     [sortedCells, placementY],
   );
@@ -476,7 +452,6 @@ export function HexStackBoardSvg({
         baseSignature={baseSignature}
         centerX={centerX}
         centerY={centerY}
-        flashActive={flashActive}
         isDark={isDark}
         theme={theme}
         onCellPress={onCellPress}
@@ -515,7 +490,6 @@ export function HexStackBoardSvg({
           >
             {frontStacks.map((cell) => {
               const { x, y } = sortAxialToPixel(cell.q, cell.r);
-              const isFlashing = flashActive && cell.justCleared;
               return (
                 <HexTileStackSvg
                   key={`front-stack-${cell.key}`}
@@ -528,7 +502,6 @@ export function HexStackBoardSvg({
                   badgeText={String(countTopRun(cell.tiles))}
                   theme={theme}
                   isDark={isDark}
-                  isFlashing={isFlashing}
                 />
               );
             })}
