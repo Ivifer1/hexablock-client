@@ -45,5 +45,7 @@ export { MenuScreenShell } from './MenuScreenShell';
 export type { MenuScreenShellProps } from './MenuScreenShell';
 export { ModalDepthStack } from './ModalDepthStack';
 export type { ModalDepthStackProps } from './ModalDepthStack';
+export { Skeleton } from './Skeleton';
+export type { SkeletonProps } from './Skeleton';
 export { UserAvatar } from './UserAvatar';
 export type { UserAvatarProps } from './UserAvatar';

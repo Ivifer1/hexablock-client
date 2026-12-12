@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,7 +30,7 @@ import {
   resolveAccentColor,
   type Theme,
 } from '../theme';
-import { AppButton, UserAvatar } from '../ui';
+import { AppButton, Skeleton, UserAvatar } from '../ui';
 
 interface LeaderboardPanelProps {
   readonly modes: readonly GameModeDescriptor[];
@@ -352,8 +351,23 @@ export function LeaderboardPanel({
         </View>
 
         {isLoading ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator color={resolvedAccent} />
+          <View testID="leaderboard-loading-skeleton" style={styles.rowsList}>
+            {(['56%', '44%', '62%', '48%', '52%'] as const).map((nameWidth, idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.rankRow,
+                  { backgroundColor: theme.surfaceSubdued, borderColor: 'transparent' },
+                ]}
+              >
+                <Skeleton width={22} height={16} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+                <Skeleton width={34} height={34} radius={RADIUS.full} theme={theme} isDark={isDark} />
+                <View style={styles.skeletonNameWrap}>
+                  <Skeleton width={nameWidth} height={14} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+                </View>
+                <Skeleton width={52} height={16} radius={RADIUS.sm} theme={theme} isDark={isDark} />
+              </View>
+            ))}
           </View>
         ) : entries.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -518,6 +532,9 @@ function createStyles(theme: Theme) {
     loadingBox: {
       paddingVertical: SPACING.s6,
       alignItems: 'center',
+    },
+    skeletonNameWrap: {
+      flex: 1,
     },
     emptyBox: {
       gap: SPACING.s3,
