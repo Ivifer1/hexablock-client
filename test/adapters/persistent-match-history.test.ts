@@ -57,4 +57,31 @@ describe('PersistentMatchHistoryStore', () => {
 
     expect(nextSession.getByGame('lines').map((e) => e.score)).toEqual([222, 111]);
   });
+
+  it('should_isolate_match_history_by_session_scope_and_clear_signed_out_scope', async () => {
+    // Given (Arrange)
+    const storage = new InMemoryKeyValueStorage();
+    let currentScope = 'user:alice';
+    await storage.setItem(
+      'hexablock.match_history.v1',
+      JSON.stringify({ lines: [makeEntry({ score: 999 })] }),
+    );
+    const store = new PersistentMatchHistoryStore(storage, 20, () => currentScope);
+    await store.hydrate();
+    store.record(makeEntry({ score: 500, finishedAtIso: '2026-12-10T10:00:00.000Z' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(store.getByGame('lines').map((e) => e.score)).toEqual([500]);
+
+    // When (Act): Sign out Alice, clear her scope and legacy key, then sign in Bob
+    currentScope = 'user:bob';
+    store.resetForActiveScope();
+    await store.clearScope('user:alice');
+    await store.clearLegacyUnscoped();
+    await store.hydrate();
+
+    // Then (Assert): Bob sees empty history and Alice's/legacy storage keys are removed
+    expect(store.getByGame('lines')).toEqual([]);
+    expect(await storage.getItem('hexablock.match_history.v1')).toBeNull();
+    expect(await storage.getItem('hexablock.match_history.v1:user:alice')).toBeNull();
+  });
 });

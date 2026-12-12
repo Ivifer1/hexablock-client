@@ -15,6 +15,7 @@ import {
   type IGameModeCatalog,
   type IMergeGamePlayController,
   type IProgressRepository,
+  type ISessionResettable,
   type ISoundEffectPlayer,
   type IUseCase,
 } from '../../application/ports';
@@ -69,7 +70,9 @@ export interface HexaMergeGameControllerConfig {
  * StartGameUseCase, ApplyMoveUseCase (wrapped in AudioFeedbackUseCaseDecorator),
  * UndoRedoUseCase (1-move undo), RecordProgressUseCase, and BoardPresenter.
  */
-export class HexaMergeGameController implements IMergeGamePlayController {
+export class HexaMergeGameController
+  implements IMergeGamePlayController, ISessionResettable
+{
   private readonly factory = new HexaMergeVariantFactory();
   private readonly visualMapper = new MergeTileVisualMapper();
   private readonly transitionMapper = new MergeTurnTransitionMapper(this.visualMapper);
@@ -110,6 +113,7 @@ export class HexaMergeGameController implements IMergeGamePlayController {
   private titleKey = 'game.merge.name';
   private accentColor = 'cyan';
   private bestScore = 0;
+  private bestScoreEpoch = 0;
   private isPaused = false;
   private isNewBest = false;
   private lastPointsEarned: number | null = null;
@@ -287,12 +291,21 @@ export class HexaMergeGameController implements IMergeGamePlayController {
     this.presentCurrentState();
   }
 
+  public resetSessionProgress(): void {
+    this.bestScoreEpoch += 1;
+    this.bestScore = 0;
+    this.isNewBest = false;
+  }
+
   private async loadStoredBestScore(gameId: GameId): Promise<void> {
     if (!this.progressRepository) return;
+    const epoch = this.bestScoreEpoch;
     try {
       const stored = await this.progressRepository.findByVariant(gameId);
-      if (stored && stored.bestScore > this.bestScore) {
-        this.bestScore = stored.bestScore;
+      if (epoch !== this.bestScoreEpoch) return;
+      const nextBest = stored?.bestScore ?? 0;
+      if (nextBest > this.bestScore) {
+        this.bestScore = nextBest;
         this.presentCurrentState();
       }
     } catch {

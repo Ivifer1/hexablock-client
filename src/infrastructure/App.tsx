@@ -38,7 +38,6 @@ import { HexaSortPlayScreen } from './HexaSortPlayScreen';
 import { DEFAULT_HOME_MODE_REGISTRATIONS } from './homeModeRegistrations';
 import { HomeScreen } from './HomeScreen';
 import { useLocale } from './i18n/useLocale';
-import { DEFAULT_LEVEL_SELECTION_FIXTURES } from './levelSelectionFixtures';
 import { LevelSelectionScreen } from './LevelSelectionScreen';
 import { MotionRoot } from './motion';
 import { DEFAULT_OUTCOME_FIXTURES } from './outcomeFixtures';
@@ -240,7 +239,6 @@ const compositionRoot = new CompositionRoot(
     settingsNavigator,
     authNavigator,
     levelSelectionNavigator,
-    levelSelectionFixtures: DEFAULT_LEVEL_SELECTION_FIXTURES,
     victoryNavigator,
     defeatNavigator,
     pauseNavigator,
@@ -256,6 +254,7 @@ export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('HOME');
   const linesElapsedSecondsRef = useRef(0);
+  const pointsLoadRequestRef = useRef(0);
   const [homeView, setHomeView] = useState<HomeViewDTO | null>(
     () => compositionRoot.homeOutput.current ?? null,
   );
@@ -291,6 +290,7 @@ export default function App() {
     () => compositionRoot.fitPlayOutput.current ?? null,
   );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
+  const [isLoadingPoints, setIsLoadingPoints] = useState(false);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
   );
@@ -462,10 +462,28 @@ export default function App() {
       handler?.openGame?.(gameId);
     };
     navigationHandlers.onOpenPoints = () => {
+      const requestId = pointsLoadRequestRef.current + 1;
+      pointsLoadRequestRef.current = requestId;
+      setPointsEntries([]);
+      setIsLoadingPoints(true);
       setActiveScreen('POINTS');
-      void compositionRoot.loadPointsSummary().then(setPointsEntries);
+      void compositionRoot
+        .loadPointsSummary()
+        .then((entries) => {
+          if (requestId === pointsLoadRequestRef.current) {
+            setPointsEntries(entries);
+            setIsLoadingPoints(false);
+          }
+        })
+        .catch(() => {
+          if (requestId === pointsLoadRequestRef.current) {
+            setIsLoadingPoints(false);
+          }
+        });
     };
     navigationHandlers.onGoBackHome = () => {
+      pointsLoadRequestRef.current += 1;
+      setIsLoadingPoints(false);
       setGamePlayView(null);
       setMergePlayView(null);
       setSortPlayView(null);
@@ -790,6 +808,25 @@ export default function App() {
           displayName={session.displayName}
           isAuthenticated={session.isAuthenticated}
           entries={pointsEntries}
+          isLoading={isLoadingPoints}
+          modes={compositionRoot.modeRegistry.findAll()}
+          levelCatalogProvider={compositionRoot.levelCatalogProvider}
+          onLoadLeaderboard={(input) =>
+            compositionRoot.loadLeaderboardUseCase.execute(input)
+          }
+          onListFriends={() => compositionRoot.manageFriendsUseCase.list()}
+          onSendFriendInvitation={(username) =>
+            compositionRoot.manageFriendsUseCase.sendInvitation(username)
+          }
+          onAcceptFriendInvitation={(id) =>
+            compositionRoot.manageFriendsUseCase.acceptInvitation(id)
+          }
+          onDeclineFriendInvitation={(id) =>
+            compositionRoot.manageFriendsUseCase.declineInvitation(id)
+          }
+          onRemoveFriend={(id) =>
+            compositionRoot.manageFriendsUseCase.removeFriend(id)
+          }
           modeIconResolver={compositionRoot.modeIconResolver}
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}

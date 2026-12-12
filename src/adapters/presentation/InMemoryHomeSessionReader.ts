@@ -5,11 +5,18 @@ const GUEST_SESSION: HomeSessionSnapshot = {
   displayName: null,
 };
 
+export type SessionChangeListener = (
+  next: HomeSessionSnapshot,
+  previous: HomeSessionSnapshot,
+) => void;
+
 /**
  * In-memory session reader for Inicio until an auth adapter is connected.
+ * Notifies subscribed observers whenever the active account or auth state changes.
  */
 export class InMemoryHomeSessionReader implements IHomeSessionReader {
   private snapshot: HomeSessionSnapshot;
+  private readonly listeners = new Set<SessionChangeListener>();
 
   public constructor(initialSnapshot: HomeSessionSnapshot = GUEST_SESSION) {
     this.snapshot = { ...initialSnapshot };
@@ -20,6 +27,24 @@ export class InMemoryHomeSessionReader implements IHomeSessionReader {
   }
 
   public setSnapshot(nextSnapshot: HomeSessionSnapshot): void {
-    this.snapshot = { ...nextSnapshot };
+    const previous = this.snapshot;
+    const normalized: HomeSessionSnapshot = { ...nextSnapshot };
+    const changed =
+      previous.isAuthenticated !== normalized.isAuthenticated ||
+      previous.displayName !== normalized.displayName;
+    this.snapshot = normalized;
+    if (!changed) {
+      return;
+    }
+    for (const listener of this.listeners) {
+      listener(this.snapshot, previous);
+    }
+  }
+
+  public subscribe(listener: SessionChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 }

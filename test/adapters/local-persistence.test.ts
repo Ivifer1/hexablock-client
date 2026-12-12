@@ -2,6 +2,7 @@ import {
   HybridProgressRepository,
   InMemoryKeyValueStorage,
   LocalProgressRepository,
+  SessionScopedKeyValueStorage,
   PersistentAudioSettingsPreference,
   PersistentHomeSelectionPreference,
   PersistentLocalePreference,
@@ -126,5 +127,112 @@ describe('Local persistence adapters', () => {
     expect(root2.themeController.getMode()).toBe('dark');
     expect(root2.homeSelectionPreference.load()).toBe('sort');
     expect(root2.homeOutput.current?.selectedModeId).toBe('sort');
+  });
+
+  it('should_isolate_progress_by_session_scope_and_clear_signed_out_scope_and_legacy_keys', async () => {
+    // Given (Arrange)
+    const storage = new InMemoryKeyValueStorage();
+    let currentScope = 'user:alice';
+    const repo = new LocalProgressRepository(storage, undefined, () => currentScope);
+    await storage.setItem(
+      'hexablock:progress:lines',
+      JSON.stringify({ bestScore: 999, starsByLevel: {} }),
+    );
+    await repo.save(GameProgress.initial('lines').withHighScore(1500));
+
+    // When (Act): Switch to Bob and clear Alice + legacy keys
+    currentScope = 'user:bob';
+    const bobBeforeClear = await repo.findByVariant('lines');
+    await repo.clearScope('user:alice', ['lines']);
+    await repo.clearLegacyUnscoped(['lines']);
+    await repo.save(GameProgress.initial('lines').withHighScore(250));
+
+    // Then (Assert)
+    expect(bobBeforeClear).toBeUndefined();
+    expect((await repo.findByVariant('lines'))?.bestScore).toBe(250);
+    expect(await storage.getItem('hexablock:progress:lines')).toBeNull();
+    expect(await storage.getItem('hexablock:progress:user:alice:lines')).toBeNull();
+  });
+
+  it('should_skip_remote_sync_for_guests_and_discard_stale_remote_when_scope_changes_mid_flight', async () => {
+    // Given (Arrange)
+    const storage = new InMemoryKeyValueStorage();
+    let currentScope = 'guest';
+    let authenticated = false;
+    const deferred: { resolve: () => void } = { resolve: () => undefined };
+    let markRemoteStarted: () => void = () => undefined;
+    const remoteStarted = new Promise<void>((resolve) => {
+      markRemoteStarted = resolve;
+    });
+    const local = new LocalProgressRepository(storage, undefined, () => currentScope);
+    const remoteFind = jest.fn(async () => {
+      markRemoteStarted();
+      await new Promise<void>((resolve) => {
+        deferred.resolve = resolve;
+      });
+      return GameProgress.initial('lines').withHighScore(8888);
+    });
+    const remoteSave = jest.fn(async () => undefined);
+    const hybrid = new HybridProgressRepository(
+      local,
+      { findByVariant: remoteFind, save: remoteSave },
+      {
+        canSyncRemote: () => authenticated,
+        getScope: () => currentScope,
+      },
+    );
+
+    // When (Act): Guest saves and reads without touching remote
+    await hybrid.save(GameProgress.initial('lines').withHighScore(400));
+    const guestLoaded = await hybrid.findByVariant('lines');
+
+    // Then (Assert): Remote was never invoked for guest
+    expect(guestLoaded?.bestScore).toBe(400);
+    expect(remoteFind).not.toHaveBeenCalled();
+    expect(remoteSave).not.toHaveBeenCalled();
+
+    // When (Act): Alice starts remote read, but signs out to Bob before response arrives
+    currentScope = 'user:alice';
+    authenticated = true;
+    const pendingAliceRead = hybrid.findByVariant('lines');
+    await remoteStarted;
+    currentScope = 'user:bob';
+    deferred.resolve();
+    const staleResult = await pendingAliceRead;
+
+    // Then (Assert): Late remote response is discarded and never written to Bob's local storage
+    expect(staleResult).toBeUndefined();
+    expect(await local.findByVariant('lines')).toBeUndefined();
+  });
+
+  it('should_keep_guest_progress_ephemeral_and_persist_only_authenticated_sessions', async () => {
+    // Given (Arrange)
+    const persistent = new InMemoryKeyValueStorage();
+    let authenticated = false;
+    const storage1 = new SessionScopedKeyValueStorage(persistent, () => authenticated);
+
+    // When (Act): Guest saves progress during session
+    await storage1.setItem('hexablock:progress:guest:sort', '{"bestScore":500}');
+
+    // Then (Assert): Available during active guest session, never written to persistent storage
+    expect(await storage1.getItem('hexablock:progress:guest:sort')).toBe('{"bestScore":500}');
+    expect(await persistent.getItem('hexablock:progress:guest:sort')).toBeNull();
+
+    // When (Act): App restarts (new SessionScopedKeyValueStorage wrapping same persistent store)
+    const storage2 = new SessionScopedKeyValueStorage(persistent, () => authenticated);
+
+    // Then (Assert): Guest progress is gone after restart
+    expect(await storage2.getItem('hexablock:progress:guest:sort')).toBeNull();
+
+    // When (Act): Authenticated user saves, then signs out and removes account key
+    authenticated = true;
+    await storage2.setItem('hexablock:progress:user:alice:sort', '{"bestScore":900}');
+    expect(await persistent.getItem('hexablock:progress:user:alice:sort')).toBe('{"bestScore":900}');
+
+    authenticated = false;
+    await storage2.removeItem('hexablock:progress:user:alice:sort');
+
+    // Then (Assert): Account key is cleaned from persistent storage even after switching to guest
+    expect(await persistent.getItem('hexablock:progress:user:alice:sort')).toBeNull();
   });
 });

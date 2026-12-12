@@ -14,6 +14,7 @@ export class LauncherTestAPI {
   started = [];
   reads = [];
   probes = [];
+  remoteProbes = [];
   directories = [];
   args = [];
   output = [];
@@ -22,22 +23,30 @@ export class LauncherTestAPI {
   source = undefined;
   backendRunning = false;
   localBackend = true;
+  remoteReachable = true;
   lan = '192.168.1.20';
 
   givenLauncherSource(source) { this.source = source; return this; }
   givenEnvironment(env) { this.env = env; return this; }
   givenClientEnv(contents, file = '.env') { this.files.set(path.join(root, file), contents); return this; }
   givenPlatformArgument(arg) { this.args = [arg]; return this; }
+  givenArgs(...args) { this.args = args; return this; }
   givenRunningBackend() { this.backendRunning = true; return this; }
+  givenMissingLocalBackend() { this.localBackend = false; return this; }
+  givenRemoteUnreachable() { this.remoteReachable = false; return this; }
   givenNoLan() { this.lan = null; return this; }
 
   async whenStarted() {
     const api = this;
-    let expoStarted;
-    const ready = new Promise((resolve) => { expoStarted = resolve; });
+    const isBackMode =
+      this.args.includes('--back') ||
+      this.env.npm_config_back === 'true' ||
+      this.env.npm_config_back === '1';
+    let finished;
+    const ready = new Promise((resolve) => { finished = resolve; });
     const fakeProcess = {
       env: { ...this.env }, platform: 'darwin', argv: ['node', 'launcher', ...this.args],
-      stdout: {}, stderr: {}, on() {}, exit(code) { api.exitCode = code; }, kill() {},
+      stdout: {}, stderr: {}, on() {}, exit(code) { api.exitCode = code; finished(); }, kill() {},
     };
     const child = () => Object.assign(new EventEmitter(), { exitCode: null, killed: false });
     const fs = {
@@ -52,7 +61,8 @@ export class LauncherTestAPI {
       'node:child_process': {
         spawn: (command, args, options) => {
           api.started.push({ command, args, env: options.env });
-          if (args[0] === 'start') expoStarted();
+          if (args[0] === 'start') finished();
+          if (isBackMode && args.join(' ') === 'run start:dev') finished();
           return child();
         },
         spawnSync: () => { throw new Error('Unexpected synchronous process'); },
@@ -93,6 +103,14 @@ export class LauncherTestAPI {
         warn: (line) => api.errors.push(line),
         error: (line) => api.errors.push(line),
       },
+      fetch: async (targetUrl) => {
+        api.remoteProbes.push(targetUrl);
+        if (!api.remoteReachable) {
+          throw new Error('Network unreachable');
+        }
+        return { ok: true, status: 200 };
+      },
+      AbortController,
       URL, setTimeout, clearTimeout,
     });
     const entry = new vm.SourceTextModule(this.source ?? readFileSync(path.join(root, 'scripts/start-with-backend.mjs'), 'utf8'), {

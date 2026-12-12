@@ -74,11 +74,14 @@ function deserializeProgress(variantId: VariantId, raw: string): GameProgress | 
  *
  * Persists per-variant GameProgress (high scores, completed levels, stars)
  * into any IKeyValueStoragePort using monotonic domain merges.
+ * When a scopeResolver is supplied, keys are isolated per session/account so
+ * different players on the same device never share local progress.
  */
 export class LocalProgressRepository implements IProgressRepository {
   public constructor(
     private readonly storage: IKeyValueStoragePort,
     private readonly keyPrefix: string = PROGRESS_KEY_PREFIX,
+    private readonly scopeResolver?: () => string,
   ) {}
 
   public async findByVariant(variantId: VariantId): Promise<GameProgress | undefined> {
@@ -90,16 +93,33 @@ export class LocalProgressRepository implements IProgressRepository {
   }
 
   public async save(progress: GameProgress): Promise<void> {
-    const existing = await this.findByVariant(progress.variantId);
+    const key = this.keyFor(progress.variantId);
+    const existingRaw = await this.storage.getItem(key);
+    const existing = existingRaw ? deserializeProgress(progress.variantId, existingRaw) : undefined;
     const merged = mergeMonotonicProgress(progress.variantId, existing, progress);
     const serialized = JSON.stringify({
       bestScore: merged.bestScore,
       starsByLevel: merged.toStarsRecord(),
     });
-    await this.storage.setItem(this.keyFor(progress.variantId), serialized);
+    await this.storage.setItem(key, serialized);
+  }
+
+  public async clearScope(scope: string, variantIds: readonly VariantId[]): Promise<void> {
+    await Promise.all(
+      variantIds.map((variantId) => this.storage.removeItem(`${this.keyPrefix}${scope}:${variantId}`)),
+    );
+  }
+
+  public async clearLegacyUnscoped(variantIds: readonly VariantId[]): Promise<void> {
+    await Promise.all(
+      variantIds.map((variantId) => this.storage.removeItem(`${this.keyPrefix}${variantId}`)),
+    );
   }
 
   private keyFor(variantId: VariantId): string {
-    return `${this.keyPrefix}${variantId}`;
+    if (!this.scopeResolver) {
+      return `${this.keyPrefix}${variantId}`;
+    }
+    return `${this.keyPrefix}${this.scopeResolver()}:${variantId}`;
   }
 }

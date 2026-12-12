@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { BORDER_WIDTH, RADIUS, SPACING, TYPOGRAPHY, type Theme } from '../theme';
-import { AppButton } from '../ui';
+import { AppButton, Skeleton } from '../ui';
 import { AlertCircleIcon } from '../ui-icons/LevelSelectionIcons';
 
 export interface LevelSelectionStateCardProps {
@@ -29,11 +29,21 @@ export function LevelSelectionStateCard({
       style={styles.card}
     >
       {kind === 'LOADING' ? (
-        <ActivityIndicator
+        <View
           testID="level-selection-loading-indicator"
-          size="large"
-          color={theme.primary}
-        />
+          style={styles.skeletonGrid}
+        >
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+            <Skeleton
+              key={idx}
+              width={56}
+              height={56}
+              radius={RADIUS.lg}
+              theme={theme}
+              isDark={isDark}
+            />
+          ))}
+        </View>
       ) : null}
 
       {kind === 'ERROR' ? (
@@ -69,6 +79,13 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.s4,
+    },
+    skeletonGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      maxWidth: 268,
+      gap: SPACING.s3,
     },
     message: {
       fontSize: TYPOGRAPHY.bodyLg.fontSize,

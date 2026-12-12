@@ -2,7 +2,7 @@
   "expo": {
     "name": "HexaBlock Suite",
     "slug": "hexablock-suite",
-    "version": "0.5.2",
+    "version": "0.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
@@ -24,7 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.hexablock.suite",
-      "versionCode": 502
+      "versionCode": 600
     },
     "web": {
       "favicon": "./assets/favicon.png"

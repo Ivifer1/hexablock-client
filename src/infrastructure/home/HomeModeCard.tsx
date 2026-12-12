@@ -6,6 +6,7 @@ import type { HomeLayoutMetrics } from '../homeLayout';
 import type { ModeIconComponent } from '../mode-icons';
 import { AnimatedFade } from '../motion';
 import { RADIUS, SPACING, TYPOGRAPHY, resolveAccentColor, type Theme } from '../theme';
+import { Skeleton } from '../ui';
 import { TrophyIcon } from '../ui-icons/OutcomeIcons';
 import {
   formatHomeNumber,
@@ -71,6 +72,7 @@ export function HomeModeCard({
     mode.progress.kind === 'BEST' &&
     typeof mode.progress.value === 'number';
   const isEmptyProgress = !hasCustomFormatter && mode.progress.kind === 'NONE';
+  const isLoadingProgress = !hasCustomFormatter && mode.progress.kind === 'LOADING';
 
   const progressAccessibilityLabel = progressLabel
     ? `${entryKindLabel}, ${progressLabel}`
@@ -153,6 +155,25 @@ export function HomeModeCard({
           >
             {formattedBest}
           </Text>
+        </View>
+      );
+    }
+
+    if (isLoadingProgress) {
+      return (
+        <View
+          testID="home-progress-indicator"
+          accessible
+          accessibilityLabel={progressAccessibilityLabel}
+          style={styles.bestRow}
+        >
+          <Skeleton
+            testID="home-progress-skeleton"
+            width={92}
+            height={Math.round(14 * layout.fontScale)}
+            radius={RADIUS.full}
+            theme={theme}
+          />
         </View>
       );
     }

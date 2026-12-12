@@ -12,6 +12,7 @@ import {
   type IGamePieceActionsController,
   type IGamePlayController,
   type IProgressRepository,
+  type ISessionResettable,
   type ISoundEffectPlayer,
   type IUseCase,
 } from '../../application/ports';
@@ -74,7 +75,7 @@ interface PreviewSnapshot {
  * with drag-and-drop preview, 60-degree piece rotation, and live progress sync.
  */
 export class HexaLinesGameController
-  implements IGamePlayController, IGamePieceActionsController
+  implements IGamePlayController, IGamePieceActionsController, ISessionResettable
 {
   private readonly factory = new HexaLinesVariantFactory();
   private readonly geometry = new HexLinesGeometryStrategy();
@@ -108,6 +109,7 @@ export class HexaLinesGameController
   private titleKey = 'game.lines.name';
   private accentColor = 'cyan';
   private bestScore = 0;
+  private bestScoreEpoch = 0;
   private isPaused = false;
   private isNewBest = false;
   private selectedTrayIndex: number | null = null;
@@ -340,12 +342,21 @@ export class HexaLinesGameController
     this.presentCurrentState();
   }
 
+  public resetSessionProgress(): void {
+    this.bestScoreEpoch += 1;
+    this.bestScore = 0;
+    this.isNewBest = false;
+  }
+
   private async loadStoredBestScore(gameId: GameId): Promise<void> {
     if (!this.progressRepository) return;
+    const epoch = this.bestScoreEpoch;
     try {
       const stored = await this.progressRepository.findByVariant(gameId);
-      if (stored && stored.bestScore > this.bestScore) {
-        this.bestScore = stored.bestScore;
+      if (epoch !== this.bestScoreEpoch) return;
+      const nextBest = stored?.bestScore ?? 0;
+      if (nextBest > this.bestScore) {
+        this.bestScore = nextBest;
         this.presentCurrentState();
       }
     } catch {

@@ -34,29 +34,42 @@ import {
   HttpAuthGateway,
   HttpBackendStatusAdapter,
   HttpClient,
-  HttpLevelCatalogProvider,
+  HttpFriendsGateway,
+  HttpLeaderboardGateway,
   HttpProgressRepository,
-  HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
   LocalFitLevelSource,
   LocalSortLevelSource,
-  mapRemoteFitLevel,
   PersistentTokenStore,
-  mapRemoteSortLevel,
   type HttpFetch,
   type ITokenStore,
 } from '../adapters/http';
+import { LoadLeaderboardUseCase } from '../application/use-cases/load-leaderboard.use-case';
+import { ManageFriendsUseCase } from '../application/use-cases/manage-friends.use-case';
+import { SubmitGameScoreUseCase } from '../application/use-cases/submit-game-score.use-case';
+import type {
+  LeaderboardQueryInput,
+  LeaderboardViewDTO,
+  ScoreSubmissionInput,
+} from '../application/dtos';
+import type {
+  IFriendsGateway,
+  ILeaderboardGateway,
+  IUseCase,
+} from '../application/ports';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   HybridProgressRepository,
   InMemoryKeyValueStorage,
   LocalProgressRepository,
+  SessionScopedKeyValueStorage,
   PersistentAudioSettingsPreference,
   PersistentHomeSelectionPreference,
   PersistentLocalePreference,
   PersistentMatchHistoryStore,
   PersistentThemePreference,
+  resolveSessionScope,
 } from '../adapters/persistence';
 import {
   LoggerErrorReporterAdapter,
@@ -172,6 +185,7 @@ import {
   type IHomeNavigationPort,
   type IHomeProgressProvider,
   type IHomeSelectionPreference,
+  type HomeSessionSnapshot,
   type IHomeSessionReader,
   type IKeyValueStoragePort,
   type ILevelCatalogProvider,
@@ -193,6 +207,7 @@ import {
   type IRoguelikePackController,
   type IRoguelikeShopController,
   type ISessionActionsPort,
+  type ISessionResettable,
   type ISettingsAccountController,
   type ISettingsNavigationPort,
   type ISettingsPreferencesController,
@@ -309,6 +324,8 @@ export interface CompositionRootOptions {
   readonly clock?: IClockPort;
   readonly errorReporter?: IErrorReporterPort;
   readonly aspectPipeline?: IUseCaseAspectPipeline;
+  readonly leaderboardGateway?: ILeaderboardGateway;
+  readonly friendsGateway?: IFriendsGateway;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -416,6 +433,9 @@ export class CompositionRoot {
   public readonly clock: IClockPort;
   public readonly errorReporter: IErrorReporterPort;
   public readonly aspectPipeline: IUseCaseAspectPipeline;
+  public readonly loadLeaderboardUseCase: IUseCase<LeaderboardQueryInput, LeaderboardViewDTO>;
+  public readonly submitGameScoreUseCase: IUseCase<ScoreSubmissionInput, void>;
+  public readonly manageFriendsUseCase: ManageFriendsUseCase;
 
   private readonly settingsState: SettingsStateHolder;
   private readonly authState: AuthStateHolder;
@@ -423,7 +443,9 @@ export class CompositionRoot {
   private readonly sessionBestScores = new Map<GameId, number>();
   private readonly sessionCompletedLevels = new Map<GameId, number>();
   private readonly matchHistoryStore: PersistentMatchHistoryStore;
+  private readonly localProgressRepository: LocalProgressRepository;
   private readonly progressRepository: IProgressRepository;
+  private readonly sessionProgressStorage: SessionScopedKeyValueStorage;
   private readonly keyValueStorage: IKeyValueStoragePort;
   private readonly persistentAudioPreference?: PersistentAudioSettingsPreference;
   private readonly persistentLocalePreference?: PersistentLocalePreference;
@@ -431,6 +453,8 @@ export class CompositionRoot {
   private readonly persistentHomeSelectionPreference?: PersistentHomeSelectionPreference;
   private readonly liveAuthGateway?: HttpAuthGateway;
   private readonly pauseState: PauseStateHolder;
+  private readonly sessionResettables: readonly ISessionResettable[];
+  private sessionEpoch = 0;
 
   public constructor(
     modes: readonly (GameModeDescriptor | GameModeRegistration)[] = [],
@@ -493,10 +517,22 @@ export class CompositionRoot {
     this.victoryOutput = new VictoryOutputStore();
     this.defeatOutput = new DefeatOutputStore();
     this.pauseOutput = new PauseOutputStore();
+    const defaultSessionReader = new InMemoryHomeSessionReader();
+    this.sessionReader = options.sessionReader ?? defaultSessionReader;
+    const resolveCurrentSessionScope = () =>
+      resolveSessionScope(this.sessionReader.getSnapshot());
     this.keyValueStorage =
       options.keyValueStorage ??
       (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
-    this.matchHistoryStore = new PersistentMatchHistoryStore(this.keyValueStorage);
+    this.sessionProgressStorage = new SessionScopedKeyValueStorage(
+      this.keyValueStorage,
+      () => this.sessionReader.getSnapshot().isAuthenticated,
+    );
+    this.matchHistoryStore = new PersistentMatchHistoryStore(
+      this.sessionProgressStorage,
+      undefined,
+      resolveCurrentSessionScope,
+    );
     this.persistentHomeSelectionPreference = new PersistentHomeSelectionPreference(
       this.keyValueStorage,
     );
@@ -514,7 +550,6 @@ export class CompositionRoot {
           total: descriptor.totalLevels ?? 0,
         }),
       });
-    const defaultSessionReader = new InMemoryHomeSessionReader();
     const tokenStorage = options.tokenStorage ?? (isTestRuntime() ? undefined : new ExpoTokenStorage());
     const tokenStore: ITokenStore = tokenStorage
       ? new PersistentTokenStore(tokenStorage)
@@ -539,7 +574,6 @@ export class CompositionRoot {
         baseUrl: allowLiveStatusCheck ? resolvedApiBaseUrl : '',
         httpClient: allowLiveStatusCheck ? httpClient : undefined,
       });
-    this.sessionReader = options.sessionReader ?? defaultSessionReader;
     const mutableSession = isMutableSessionReader(this.sessionReader)
       ? this.sessionReader
       : undefined;
@@ -783,7 +817,12 @@ export class CompositionRoot {
         maxStarsByVariant[desc.id] = desc.showsStars === false ? 0 : 3;
       }
     }
-    const localProgressRepository = new LocalProgressRepository(this.keyValueStorage);
+    const localProgressRepository = new LocalProgressRepository(
+      this.sessionProgressStorage,
+      undefined,
+      resolveCurrentSessionScope,
+    );
+    this.localProgressRepository = localProgressRepository;
     const remoteProgressRepository = httpClient
       ? new HttpProgressRepository({
           httpClient,
@@ -796,19 +835,78 @@ export class CompositionRoot {
     const progressRepository: IProgressRepository = new HybridProgressRepository(
       localProgressRepository,
       remoteProgressRepository,
+      {
+        canSyncRemote: () => this.sessionReader.getSnapshot().isAuthenticated,
+        getScope: resolveCurrentSessionScope,
+      },
     );
     this.progressRepository = progressRepository;
-    const fallbackLevelCatalog = new DefaultLevelCatalogProvider(options.levelSelectionFixtures);
+    const leaderboardGateway: ILeaderboardGateway =
+      options.leaderboardGateway ??
+      (httpClient
+        ? new HttpLeaderboardGateway(httpClient)
+        : {
+            fetchLeaderboard: async () => [],
+            submitScore: async () => undefined,
+          });
+    const friendsGateway: IFriendsGateway =
+      options.friendsGateway ??
+      (httpClient
+        ? new HttpFriendsGateway(httpClient)
+        : {
+            listFriends: async () => ({
+              ok: true,
+              data: { friends: [], incomingRequests: [], outgoingRequests: [] },
+            }),
+            sendInvitation: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+            acceptInvitation: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+            declineInvitation: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+            removeFriend: async () => ({
+              ok: false,
+              code: 'NETWORK_ERROR',
+              message: 'Offline mode',
+            }),
+          });
+    this.loadLeaderboardUseCase = this.aspectPipeline.decorate(
+      new LoadLeaderboardUseCase(this.modeRegistry, leaderboardGateway),
+      'LoadLeaderboard',
+    );
+    this.submitGameScoreUseCase = this.aspectPipeline.decorate(
+      new SubmitGameScoreUseCase(this.modeRegistry, leaderboardGateway),
+      'SubmitGameScore',
+    );
+    this.manageFriendsUseCase = new ManageFriendsUseCase(friendsGateway);
+    const submitScoreIfSignedIn = (
+      gameId: GameId,
+      score: number,
+      levelId?: string,
+    ) => {
+      if (!this.sessionReader.getSnapshot().isAuthenticated || score <= 0) {
+        return;
+      }
+      void this.submitGameScoreUseCase
+        .execute({ gameId, score, ...(levelId ? { levelId } : {}) })
+        .catch(() => undefined);
+    };
     this.levelCatalogProvider =
       options.levelCatalogProvider ??
-      (httpClient
-        ? new HttpLevelCatalogProvider({
-            httpClient,
-            fallback: fallbackLevelCatalog,
-            levelIdRegistry,
-            progressRepository,
-          })
-        : fallbackLevelCatalog);
+      new DefaultLevelCatalogProvider(
+        options.levelSelectionFixtures,
+        false,
+        progressRepository,
+      );
     this.levelSelectionNavigator =
       options.levelSelectionNavigator ?? NOOP_LEVEL_SELECTION_NAVIGATOR;
     this.levelSelectionPresenter = new LevelSelectionPresenter(
@@ -864,9 +962,11 @@ export class CompositionRoot {
         if (bestScore > prev) {
           this.sessionBestScores.set(gameId, bestScore);
         }
+        submitScoreIfSignedIn(gameId, bestScore);
       },
       onMatchCompleted: (summary) => {
         this.matchHistoryStore.record(summary);
+        submitScoreIfSignedIn(summary.gameId, summary.score);
       },
     });
     this.gamePlayController = linesController;
@@ -883,13 +983,14 @@ export class CompositionRoot {
         if (bestScore > prev) {
           this.sessionBestScores.set(gameId, bestScore);
         }
+        submitScoreIfSignedIn(gameId, bestScore);
       },
     });
     this.roguelikeController = relicController;
     this.roguelikeActionsController = relicController;
     this.roguelikeShopController = relicController;
     this.roguelikePackController = relicController;
-    this.mergeGamePlayController = new HexaMergeGameController({
+    const mergeController = new HexaMergeGameController({
       output: this.mergePlayOutput,
       catalog: this.modeRegistry,
       progressRepository,
@@ -902,23 +1003,15 @@ export class CompositionRoot {
         if (bestScore > prev) {
           this.sessionBestScores.set(gameId, bestScore);
         }
+        submitScoreIfSignedIn(gameId, bestScore);
       },
       onMatchCompleted: (summary) => {
         this.matchHistoryStore.record(summary);
+        submitScoreIfSignedIn(summary.gameId, summary.score);
       },
     });
-    const localSortLevelSource = new LocalSortLevelSource();
-    const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
-    const sortLevelSource = httpClient
-      ? new HttpVariantLevelSource({
-          httpClient,
-          variantId: 'sort',
-          remoteGameId: sortRemoteGameId,
-          mapRemoteLevel: mapRemoteSortLevel,
-          fallback: localSortLevelSource,
-          levelIdRegistry,
-        })
-      : localSortLevelSource;
+    this.mergeGamePlayController = mergeController;
+    const sortLevelSource = new LocalSortLevelSource();
     const sortController = new HexaSortGameController({
       output: this.sortPlayOutput,
       catalog: this.modeRegistry,
@@ -937,6 +1030,8 @@ export class CompositionRoot {
         if (summary.levelNumber > prevCompleted) {
           this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
         }
+        const remoteId = levelIdRegistry.resolveRemoteId(summary.gameId, summary.levelNumber);
+        submitScoreIfSignedIn(summary.gameId, summary.score, remoteId);
         this.matchHistoryStore.record({
           gameId: summary.gameId,
           score: summary.score,
@@ -949,18 +1044,7 @@ export class CompositionRoot {
     });
     this.sortSessionController = sortController;
     this.sortMoveActions = sortController;
-    const localFitLevelSource = new LocalFitLevelSource();
-    const fitRemoteGameId = remoteGameIdMap.fit ?? 'hexa-fit';
-    const fitLevelSource = httpClient
-      ? new HttpVariantLevelSource({
-          httpClient,
-          variantId: 'fit',
-          remoteGameId: fitRemoteGameId,
-          mapRemoteLevel: mapRemoteFitLevel,
-          fallback: localFitLevelSource,
-          levelIdRegistry,
-        })
-      : localFitLevelSource;
+    const fitLevelSource = new LocalFitLevelSource();
     const fitController = new HexaFitGameController({
       output: this.fitPlayOutput,
       catalog: this.modeRegistry,
@@ -979,6 +1063,8 @@ export class CompositionRoot {
         if (summary.levelNumber > prevCompleted) {
           this.sessionCompletedLevels.set(summary.gameId, summary.levelNumber);
         }
+        const remoteId = levelIdRegistry.resolveRemoteId(summary.gameId, summary.levelNumber);
+        submitScoreIfSignedIn(summary.gameId, summary.score, remoteId);
         this.matchHistoryStore.record({
           gameId: summary.gameId,
           score: summary.score,
@@ -1007,6 +1093,53 @@ export class CompositionRoot {
       this.pauseNavigator,
     );
     this.textCatalog = textCatalog;
+    this.sessionResettables = [
+      linesController,
+      relicController,
+      mergeController,
+      sortController,
+    ];
+    mutableSessionReader?.subscribe((next, previous) => {
+      this.handleSessionChanged(next, previous);
+    });
+  }
+
+  private handleSessionChanged(
+    next: HomeSessionSnapshot,
+    previous: HomeSessionSnapshot,
+  ): void {
+    this.sessionEpoch += 1;
+    this.sessionBestScores.clear();
+    this.sessionCompletedLevels.clear();
+    for (const resettable of this.sessionResettables) {
+      resettable.resetSessionProgress();
+    }
+    this.sessionProgressStorage.clearEphemeral();
+    this.matchHistoryStore.resetForActiveScope();
+
+    const variantIds = this.modeRegistry.findAll().map((mode) => mode.id);
+    if (previous.isAuthenticated) {
+      const previousScope = resolveSessionScope(previous);
+      void this.localProgressRepository.clearScope(previousScope, variantIds);
+      void this.matchHistoryStore.clearScope(previousScope);
+    }
+    if (previous.isAuthenticated || next.isAuthenticated) {
+      void this.localProgressRepository.clearLegacyUnscoped(variantIds);
+      void this.matchHistoryStore.clearLegacyUnscoped();
+    }
+
+    if (this.homeOutput.current) {
+      const { isPointsAvailable } = this.homeOutput.current;
+      this.homePresenter.present({
+        selectedModeId: this.homeSelectionPreference.load(),
+        state: 'NORMAL',
+        isPointsAvailable,
+      });
+      void this.hydrateHomeProgress(isPointsAvailable);
+    }
+    if (this.settingsOutput.current) {
+      this.settingsPresenter.present(this.settingsState.getSnapshot());
+    }
   }
 
   public async restorePreferences(): Promise<void> {
@@ -1015,7 +1148,6 @@ export class CompositionRoot {
       this.persistentLocalePreference?.hydrate(),
       this.persistentThemePreference?.hydrate(),
       this.persistentHomeSelectionPreference?.hydrate(),
-      this.matchHistoryStore.hydrate(),
     ]);
 
     if (audio) {
@@ -1029,26 +1161,27 @@ export class CompositionRoot {
       this.themeController.setMode(themeMode);
     }
 
+    const epoch = this.sessionEpoch;
     await this.matchHistoryStore.hydrate();
+    if (epoch !== this.sessionEpoch) {
+      return;
+    }
     const modes = this.modeRegistry.findAll();
     await Promise.all(
       modes.map(async (mode) => {
         try {
           const stored = await this.progressRepository.findByVariant(mode.id);
-          if (!stored) return;
-          const prevBest = this.sessionBestScores.get(mode.id) ?? 0;
-          if (stored.bestScore > prevBest) {
-            this.sessionBestScores.set(mode.id, stored.bestScore);
-          }
-          const prevCompleted = this.sessionCompletedLevels.get(mode.id) ?? 0;
-          if (stored.completedCount > prevCompleted) {
-            this.sessionCompletedLevels.set(mode.id, stored.completedCount);
-          }
+          if (epoch !== this.sessionEpoch) return;
+          this.sessionBestScores.set(mode.id, stored?.bestScore ?? 0);
+          this.sessionCompletedLevels.set(mode.id, stored?.completedCount ?? 0);
         } catch {
           // Ignore storage read failures during hydration.
         }
       }),
     );
+    if (epoch !== this.sessionEpoch) {
+      return;
+    }
 
     this.initializeHome();
     if (this.settingsOutput.current) {
@@ -1113,25 +1246,31 @@ export class CompositionRoot {
   }
 
   private async hydrateHomeProgress(isPointsAvailable: boolean): Promise<void> {
-    if (!this.progressRepository || !this.sessionReader.getSnapshot().isAuthenticated) {
+    if (!this.progressRepository) {
       return;
     }
+    const epoch = this.sessionEpoch;
     await this.matchHistoryStore.hydrate();
+    if (epoch !== this.sessionEpoch) {
+      return;
+    }
     const modes = this.modeRegistry.findAll();
     let changed = false;
     await Promise.all(
       modes.map(async (mode) => {
         try {
-          const remote = await this.progressRepository?.findByVariant(mode.id);
-          if (!remote) return;
+          const progress = await this.progressRepository.findByVariant(mode.id);
+          if (epoch !== this.sessionEpoch) return;
+          const nextBest = progress?.bestScore ?? 0;
           const prevBest = this.sessionBestScores.get(mode.id) ?? 0;
-          if (remote.bestScore > prevBest) {
-            this.sessionBestScores.set(mode.id, remote.bestScore);
+          if (nextBest !== prevBest) {
+            this.sessionBestScores.set(mode.id, nextBest);
             changed = true;
           }
+          const nextCompleted = progress?.completedCount ?? 0;
           const prevCompleted = this.sessionCompletedLevels.get(mode.id) ?? 0;
-          if (remote.completedCount !== prevCompleted) {
-            this.sessionCompletedLevels.set(mode.id, remote.completedCount);
+          if (nextCompleted !== prevCompleted) {
+            this.sessionCompletedLevels.set(mode.id, nextCompleted);
             changed = true;
           }
         } catch {
@@ -1139,7 +1278,7 @@ export class CompositionRoot {
         }
       }),
     );
-    if (changed) {
+    if (changed && epoch === this.sessionEpoch) {
       this.homePresenter.present({
         selectedModeId: this.homeSelectionPreference.load(),
         state: 'NORMAL',
@@ -1392,22 +1531,43 @@ export class CompositionRoot {
       readonly history: readonly MatchCompletedSummary[];
     }[]
   > {
+    const epoch = this.sessionEpoch;
+    const isAuthenticated = this.sessionReader.getSnapshot().isAuthenticated;
     await this.matchHistoryStore.hydrate();
+    if (epoch !== this.sessionEpoch) {
+      return [];
+    }
     const modes = this.modeRegistry.findAll();
     const results = await Promise.all(
       modes.map(async (mode) => {
         let bestScore = this.sessionBestScores.get(mode.id) ?? 0;
-        let completedLevels = 0;
-        if (this.progressRepository && this.sessionReader.getSnapshot().isAuthenticated) {
+        let completedLevels = this.sessionCompletedLevels.get(mode.id) ?? 0;
+        if (this.progressRepository) {
           try {
-            const remote = await this.progressRepository.findByVariant(mode.id);
-            if (remote) {
-              bestScore = Math.max(bestScore, remote.bestScore);
-              completedLevels = remote.completedCount;
+            const stored = await this.progressRepository.findByVariant(mode.id);
+            if (epoch !== this.sessionEpoch) {
+              return null;
+            }
+            if (stored) {
+              bestScore = stored.bestScore;
+              completedLevels = stored.completedCount;
             }
           } catch {
             // Keep local session best score on network error.
           }
+          if (
+            isAuthenticated &&
+            epoch === this.sessionEpoch &&
+            mode.progressDescriptor === 'best' &&
+            bestScore > 0
+          ) {
+            void this.submitGameScoreUseCase
+              .execute({ gameId: mode.id, score: bestScore })
+              .catch(() => undefined);
+          }
+        }
+        if (epoch !== this.sessionEpoch) {
+          return null;
         }
         const sessionHistory = this.matchHistoryStore.getByGame(mode.id);
         const history: readonly MatchCompletedSummary[] =
@@ -1437,6 +1597,9 @@ export class CompositionRoot {
         };
       }),
     );
-    return results;
+    if (epoch !== this.sessionEpoch) {
+      return [];
+    }
+    return results.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   }
 }

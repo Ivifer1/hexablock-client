@@ -24,9 +24,37 @@ const isWindows = process.platform === 'win32';
 const npmBin = isWindows ? 'npm.cmd' : 'npm';
 const localExpoBin = path.join(clientRoot, 'node_modules', '.bin', isWindows ? 'expo.cmd' : 'expo');
 const expoBin = existsSync(localExpoBin) ? localExpoBin : isWindows ? 'npx.cmd' : 'npx';
-const expoArgs = existsSync(localExpoBin)
-  ? ['start', ...process.argv.slice(2)]
-  : ['expo', 'start', ...process.argv.slice(2)];
+const REMOTE_HEALTH_TIMEOUT_MS = 5000;
+
+function isTruthyFlag(value) {
+  return value === 'true' || value === '1';
+}
+
+function parseStartupArgs(argv) {
+  let clientOnly = isTruthyFlag(process.env.npm_config_client);
+  let backOnly = isTruthyFlag(process.env.npm_config_back);
+  const forwardedArgs = [];
+  for (const arg of argv) {
+    if (arg === '--client') {
+      clientOnly = true;
+    } else if (arg === '--back') {
+      backOnly = true;
+    } else {
+      forwardedArgs.push(arg);
+    }
+  }
+  if (clientOnly && backOnly) {
+    throw new Error('Cannot combine --client and --back flags.');
+  }
+  const mode = clientOnly ? 'client' : backOnly ? 'back' : 'all';
+  return { mode, forwardedArgs };
+}
+
+function buildExpoArgs(forwardedArgs) {
+  return existsSync(localExpoBin)
+    ? ['start', ...forwardedArgs]
+    : ['expo', 'start', ...forwardedArgs];
+}
 
 function readEnvValue(envPath, key) {
   if (!existsSync(envPath)) return undefined;
@@ -90,8 +118,7 @@ function usesLocalBackend(apiUrl) {
   }
 }
 
-function resolveExpoApiEnv() {
-  const configuredUrl = resolveConfiguredApiUrl();
+function resolveExpoApiEnv(configuredUrl = resolveConfiguredApiUrl()) {
   const lanIp = getCurrentLanIpv4();
   let url = configuredUrl;
   if (lanIp && usesLocalBackend(configuredUrl)) {
@@ -105,11 +132,10 @@ function resolveExpoApiEnv() {
   return { ...process.env, EXPO_PUBLIC_API_URL: url };
 }
 
-function resolveBackendPort() {
-  const apiUrl = resolveConfiguredApiUrl();
-  if (apiUrl) {
+function resolveLocalBackendPort(configuredUrl = resolveConfiguredApiUrl()) {
+  if (configuredUrl && usesLocalBackend(configuredUrl)) {
     try {
-      const parsed = new URL(apiUrl);
+      const parsed = new URL(configuredUrl);
       if (parsed.port) {
         const port = Number(parsed.port);
         if (Number.isInteger(port) && port > 0 && port <= 65535) {
@@ -118,10 +144,34 @@ function resolveBackendPort() {
       }
       return parsed.protocol === 'https:' ? 443 : 80;
     } catch {
-      // Fall back to default port when URL is malformed.
+      // Fall back to backend .env or default port.
+    }
+  }
+  const envPort = readEnvValue(path.join(backendDir, '.env'), 'PORT');
+  if (envPort) {
+    const port = Number(envPort);
+    if (Number.isInteger(port) && port > 0 && port <= 65535) {
+      return port;
     }
   }
   return 3000;
+}
+
+async function isRemoteBackendReachable(apiUrl) {
+  const healthUrl = `${apiUrl.replace(/\/+$/, '')}/health`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REMOTE_HEALTH_TIMEOUT_MS);
+  try {
+    const response = await fetch(healthUrl, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function resolveLocalMongoPort() {
@@ -214,31 +264,11 @@ function stopProcessTree(child) {
   }
 }
 
-function seedSortLevelsIfAvailable() {
-  const seedScript = path.join(backendDir, 'dist', 'infrastructure', 'bootstrap', 'seed-sort-levels.js');
-  if (!existsSync(seedScript)) return;
-  const mongoUri = readEnvValue(path.join(backendDir, '.env'), 'MONGODB_URI');
-  const result = spawnSync(npmBin, ['run', 'seed:sort'], {
-    cwd: backendDir,
-    env: mongoUri ? { ...process.env, MONGODB_URI: mongoUri } : process.env,
-    encoding: 'utf8',
-  });
-  if (result.status === 0) {
-    const line = (result.stdout ?? '')
-      .split(/\r?\n/)
-      .find((entry) => entry.includes('Seeded Hexa Sort levels'));
-    if (line) console.log(`[dev] ${line.trim()}`);
-  } else if (result.stderr) {
-    console.warn(`[dev] seed:sort warning: ${result.stderr.trim()}`);
-  }
-}
-
 async function ensureLocalMongo() {
   const mongoPort = resolveLocalMongoPort();
   if (!mongoPort) return null;
   if (await isLocalServiceRunning(mongoPort)) {
     console.log(`[dev] MongoDB already running on port ${mongoPort}.`);
-    seedSortLevelsIfAvailable();
     return null;
   }
   const mongodBin = findMongodBinary();
@@ -268,48 +298,112 @@ async function ensureLocalMongo() {
   const ready = await waitForPort(mongoPort, 10000);
   if (!ready) {
     console.warn(`[dev] MongoDB did not become ready on port ${mongoPort} within 10s.`);
-  } else {
-    seedSortLevelsIfAvailable();
   }
   return mongoChild;
 }
 
+async function startLocalBackend(port) {
+  if (!existsSync(path.join(backendDir, 'package.json'))) {
+    return { status: 'missing', mongoChild: null, backendChild: null };
+  }
+  if (await isLocalServiceRunning(port)) {
+    return { status: 'already-running', mongoChild: null, backendChild: null };
+  }
+  const mongoChild = await ensureLocalMongo();
+  console.log(`[dev] Starting hexablock-backend (${backendDir}) on port ${port}...`);
+  const backendChild = spawn(npmBin, ['run', 'start:dev'], {
+    cwd: backendDir,
+    detached: !isWindows,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: process.env,
+  });
+  pipePrefixed(backendChild.stdout, process.stdout, '[backend] ');
+  pipePrefixed(backendChild.stderr, process.stderr, '[backend] ');
+  backendChild.on('exit', (code, signal) => {
+    if (code !== null && code !== 0 && !signal) {
+      console.error(`[backend] Exited with code ${code}.`);
+    }
+  });
+  return { status: 'started', mongoChild, backendChild };
+}
+
 async function main() {
-  const configuredUrl = resolveConfiguredApiUrl();
-  const port = resolveBackendPort();
+  const { mode, forwardedArgs } = parseStartupArgs(process.argv.slice(2));
+
+  if (mode === 'back') {
+    const port = resolveLocalBackendPort();
+    const { status, mongoChild, backendChild } = await startLocalBackend(port);
+    if (status === 'missing') {
+      console.error(`[dev] Backend not found at ${backendDir}.`);
+      process.exit(1);
+      return;
+    }
+    if (status === 'already-running') {
+      console.log(`[dev] Backend already running on port ${port}.`);
+      process.exit(0);
+      return;
+    }
+    let shuttingDown = false;
+    const shutdown = () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      stopProcessTree(backendChild);
+      stopProcessTree(mongoChild);
+    };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+    backendChild.on('exit', (code, signal) => {
+      stopProcessTree(mongoChild);
+      if (signal) {
+        process.kill(process.pid, signal);
+        return;
+      }
+      process.exit(code ?? 0);
+    });
+    return;
+  }
+
+  let effectiveApiUrl = resolveConfiguredApiUrl();
   let mongoChild = null;
   let backendChild = null;
 
-  if (process.env.SKIP_BACKEND === '1') {
+  if (mode === 'client') {
+    console.log('[dev] --client mode — starting Expo offline (EXPO_PUBLIC_API_URL="").');
+    effectiveApiUrl = '';
+  } else if (process.env.SKIP_BACKEND === '1') {
     console.log('[dev] SKIP_BACKEND=1 set — starting Expo only.');
-  } else if (!usesLocalBackend(configuredUrl)) {
-    console.log(configuredUrl
-      ? '[dev] Using configured API — starting Expo only.'
-      : '[dev] HTTP disabled — starting Expo only.');
-  } else if (!existsSync(path.join(backendDir, 'package.json'))) {
-    console.log(`[dev] Backend not found at ${backendDir} — starting Expo only.`);
-  } else if (await isLocalServiceRunning(port)) {
-    console.log(`[dev] Backend already running on port ${port} — starting Expo.`);
+  } else if (!effectiveApiUrl) {
+    console.log('[dev] HTTP disabled — starting Expo only.');
+  } else if (usesLocalBackend(effectiveApiUrl)) {
+    const port = resolveLocalBackendPort(effectiveApiUrl);
+    const result = await startLocalBackend(port);
+    mongoChild = result.mongoChild;
+    backendChild = result.backendChild;
+    if (result.status === 'missing') {
+      console.log(`[dev] Backend not found at ${backendDir} — starting Expo only.`);
+    } else if (result.status === 'already-running') {
+      console.log(`[dev] Backend already running on port ${port} — starting Expo.`);
+    }
+  } else if (await isRemoteBackendReachable(effectiveApiUrl)) {
+    console.log(`[dev] Remote backend reachable (${effectiveApiUrl}) — starting Expo only.`);
   } else {
-    mongoChild = await ensureLocalMongo();
-    console.log(`[dev] Starting hexablock-backend (${backendDir}) on port ${port}...`);
-    backendChild = spawn(npmBin, ['run', 'start:dev'], {
-      cwd: backendDir,
-      detached: !isWindows,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: process.env,
-    });
-    pipePrefixed(backendChild.stdout, process.stdout, '[backend] ');
-    pipePrefixed(backendChild.stderr, process.stderr, '[backend] ');
-    backendChild.on('exit', (code, signal) => {
-      if (code !== null && code !== 0 && !signal) {
-        console.error(`[backend] Exited with code ${code}.`);
+    const port = resolveLocalBackendPort();
+    console.log(`[dev] Remote backend unreachable (${effectiveApiUrl}) — falling back to local backend on port ${port}.`);
+    const result = await startLocalBackend(port);
+    mongoChild = result.mongoChild;
+    backendChild = result.backendChild;
+    if (result.status === 'missing') {
+      console.log(`[dev] Backend not found at ${backendDir} — starting Expo only.`);
+    } else {
+      if (result.status === 'already-running') {
+        console.log(`[dev] Local backend already running on port ${port} — starting Expo.`);
       }
-    });
+      effectiveApiUrl = `http://localhost:${port}`;
+    }
   }
 
-  const expoEnv = resolveExpoApiEnv();
-  const expoChild = spawn(expoBin, expoArgs, {
+  const expoEnv = resolveExpoApiEnv(effectiveApiUrl);
+  const expoChild = spawn(expoBin, buildExpoArgs(forwardedArgs), {
     cwd: clientRoot,
     stdio: 'inherit',
     env: expoEnv,
