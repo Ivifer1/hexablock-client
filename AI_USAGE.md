@@ -133,3 +133,10 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Added `ISessionResettable` port (`src/application/ports/ISessionResettable.ts`), `resolveSessionScope` helper (`src/adapters/persistence/session-scope.ts`), Observer subscription support in `InMemoryHomeSessionReader`, session-scoped storage and sign-out/legacy key cleanup in `LocalProgressRepository` and `PersistentMatchHistoryStore`, auth/scope race guards in `HybridProgressRepository`, `ISessionResettable` + `bestScoreEpoch` guards across `HexaLinesGameController`, `HexaMergeGameController`, `HexaSortGameController`, and `HexaRelicGameController`, token-first sign-out ordering in `InMemorySessionActions`, full session-change cleanup and `sessionEpoch` guards in `CompositionRoot`, stale `pointsEntries` clearing in `App.tsx`, removal of a duplicate `BoardBounds` export in `dragInteraction.ts` blocking `dev` lint, and regression/unit tests (`test/_support/session/session-isolation-test-api.ts`, `test/infrastructure/session-progress-isolation.test.ts`, plus unit tests in `local-persistence.test.ts` and `persistent-match-history.test.ts`).
 - **Verification & catches:** TDD RED reproduced the exact `1500` leaked score on a new account (`5 failed, 1 passed` before fix); a test microtask race in `local-persistence.test.ts` was caught by `--testTimeout=10000` and replaced with a deterministic `remoteStarted` promise. Final verification: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm run test:arch` (3/3 suites, 61/61 tests), `npm run test:startup` (19/19), and all session/persistence/integration suites passing with `--detectOpenHandles` clean.
 
+
+## Online delivery: account isolation regressions (2026-12-12)
+
+Prepared delayed progress-save, remote-response and history-hydration regression
+scenarios on current dev. Preserved ephemeral guest progress, local campaign
+levels and offline catalog tests; no production behavior changed. The obsolete
+guest-persistence expectation failed before being aligned with the current rule.
