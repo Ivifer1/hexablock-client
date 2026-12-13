@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "HexaBlock Suite",
+    "name": "HexaBlock",
     "slug": "hexablock-suite",
-    "version": "0.6.2",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
@@ -10,7 +10,7 @@
       "resizeMode": "contain",
       "backgroundColor": "#F6F4ED"
     },
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.hexablock.suite"
@@ -24,7 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.hexablock.suite",
-      "versionCode": 602
+      "versionCode": 700
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -32,7 +32,12 @@
     "plugins": [
       "expo-audio",
       "expo-secure-store",
-      "./plugins/withHexaBlockSplash"
+      [
+        "./plugins/withHexaBlockSplash",
+        {
+          "darkBackgroundColor": "#151821"
+        }
+      ]
     ]
   }
 }

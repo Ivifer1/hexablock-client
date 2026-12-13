@@ -2,7 +2,7 @@ import { TopologyStoryAPI } from '../../support/topology/topology-story-api';
 
 describe('Board arena scenarios', () => {
   describe('variant arenas', () => {
-    it('should_create_a_single_cell_arena_at_radius_zero', () => {
+    it('should_create_a_single_cell_arena_when_radius_is_zero', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
       api
@@ -17,7 +17,7 @@ describe('Board arena scenarios', () => {
         .thenArenaContainsOnlyOrigin();
     });
 
-    it('should_create_the_expected_sort_and_merge_arena', () => {
+    it('should_create_the_expected_sort_and_merge_arena_when_radius_is_two', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
       api
@@ -32,7 +32,7 @@ describe('Board arena scenarios', () => {
         .thenSortArenaHasCorrectBoundary();
     });
 
-    it('should_create_the_expected_lines_arena', () => {
+    it('should_create_the_expected_lines_arena_when_radius_is_four', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
       api
@@ -47,7 +47,7 @@ describe('Board arena scenarios', () => {
         .thenLinesArenaHasCorrectBoundary();
     });
 
-    it('should_reject_a_negative_arena_radius', () => {
+    it('should_reject_arena_creation_when_radius_is_negative', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
       api
@@ -64,7 +64,7 @@ describe('Board arena scenarios', () => {
   });
 
   describe('custom puzzle figures', () => {
-    it('should_create_the_exact_fit_figure', () => {
+    it('should_create_the_exact_fit_figure_when_building_from_custom_coordinates', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
       api
@@ -79,7 +79,7 @@ describe('Board arena scenarios', () => {
         .thenFitFigureContainsExactlyItsCells();
     });
 
-    it('should_deduplicate_repeated_positions_in_a_custom_figure', () => {
+    it('should_deduplicate_repeated_positions_when_building_a_custom_figure', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
 
@@ -96,7 +96,7 @@ describe('Board arena scenarios', () => {
         .thenRepeatedCoordinatesAreDeduplicated();
     });
 
-    it('should_reject_a_custom_figure_without_positions', () => {
+    it('should_reject_custom_figure_creation_when_positions_list_is_empty', () => {
       // Given (Arrange)
       const api = TopologyStoryAPI.create();
 

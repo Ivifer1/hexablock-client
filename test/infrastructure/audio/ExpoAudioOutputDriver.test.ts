@@ -24,7 +24,7 @@ function createFakePlayer() {
 }
 
 describe('ExpoAudioOutputDriver', () => {
-  it('caches players per effect source and seeks to 0 before replaying', async () => {
+  it('should_cache_players_and_seek_to_zero_when_replaying_same_effect', async () => {
     // Given
     let createdCount = 0;
     const fake = createFakePlayer();
@@ -46,7 +46,7 @@ describe('ExpoAudioOutputDriver', () => {
     expect(fake.calls).toEqual(['play', 'seek:0', 'play']);
   });
 
-  it('controls looping background music lifecycle (play, pause, resume, stop)', () => {
+  it('should_control_looping_music_lifecycle_when_playing_pausing_resuming_and_stopping', () => {
     // Given
     const fake = createFakePlayer();
     const driver = new ExpoAudioOutputDriver({
@@ -65,7 +65,7 @@ describe('ExpoAudioOutputDriver', () => {
     expect(fake.calls).toEqual(['play', 'pause', 'play', 'pause', 'remove']);
   });
 
-  it('degrades safely without throwing when native player factory returns null (LSP)', () => {
+  it('should_degrade_safely_without_throwing_when_native_player_factory_returns_null', () => {
     // Given
     const driver = new ExpoAudioOutputDriver({
       playerFactory: () => null,
@@ -81,7 +81,7 @@ describe('ExpoAudioOutputDriver', () => {
     }).not.toThrow();
   });
 
-  it('preloads SFX players once and configures audio mode on construction', () => {
+  it('should_preload_sfx_players_once_and_configure_audio_mode_when_constructed', () => {
     // Given
     let createdCount = 0;
     let configured = false;

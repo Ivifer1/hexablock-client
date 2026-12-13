@@ -5,7 +5,7 @@ import type {
   CellHighlightState,
   Point2D,
 } from '../../application/dtos/board-view.dto';
-import type { Board } from '../../domain/board/board';
+import type { IBoard } from '../../domain/board/iboard';
 import type { ICoord } from '../../domain/topology/icoord';
 import type { IBoardGridLayout } from './IBoardGridLayout';
 import type { ICellVisualMapper } from './ICellVisualMapper';
@@ -54,7 +54,7 @@ export class BoardPresenter<
   }
 
   public present(
-    board: Board<TCell, TCoord, TDirection>,
+    board: IBoard<TCell, TCoord, TDirection>,
     options: BoardPresentOptions = {},
   ): BoardViewDTO<TCellVisual> {
     const coords = board.shape.allCoords();
@@ -95,7 +95,7 @@ export class BoardPresenter<
   }
 
   public resolveCoordAtPoint(
-    board: Board<TCell, TCoord, TDirection>,
+    board: IBoard<TCell, TCoord, TDirection>,
     point: Point2D,
   ): TCoord | undefined {
     return this.layout.pointToCoord(point, this.cellSize, board.shape.allCoords());

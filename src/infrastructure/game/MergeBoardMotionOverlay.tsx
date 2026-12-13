@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Text as SvgText } from 'react-native-svg';
 import type {
   BoardCellViewDTO,
   BoardViewDTO,
@@ -8,11 +8,10 @@ import type {
   NumericTileVisualDTO,
 } from '../../application/dtos';
 import {
-  STANDARD_HEX_CORNER_RADIUS_RATIO,
   boardPointToScreenPoint,
-  buildRoundedPolygonPath,
   computeBoardViewport,
 } from '../board/BoardViewportMath';
+import { useCellShape } from '../board/CellShapeContext';
 import { AnimatedTilePop, AnimatedTileSlide, MOTION_SPRINGS } from '../motion';
 import type { Theme } from '../theme';
 
@@ -20,7 +19,6 @@ export const MERGE_SLIDE_DURATION_MS = 110;
 export const MERGE_POP_DELAY_MS = 85;
 export const MERGE_TURN_ANIMATION_TOTAL_MS = 220;
 
-const CORNER_RADIUS_RATIO = STANDARD_HEX_CORNER_RADIUS_RATIO;
 const HEX_STROKE_WIDTH = 1.5;
 
 function computeTileFontSize(radius: number, label: string): number {
@@ -93,12 +91,8 @@ interface HexTileGraphicProps {
 }
 
 function HexTileGraphic({ cell, scale, boxSize, visual, theme }: HexTileGraphicProps) {
+  const cellShape = useCellShape();
   const halfBox = boxSize / 2;
-  const localVertices = cell.vertices.map((vertex) => ({
-    x: halfBox + (vertex.x - cell.center.x) * scale,
-    y: halfBox + (vertex.y - cell.center.y) * scale,
-  }));
-  const path = buildRoundedPolygonPath(localVertices, CORNER_RADIUS_RATIO);
   const label = String(visual.value);
   const fontSize = computeTileFontSize(cell.radius, label) * scale;
   const strokeWidth = (visual.strokeWidth ?? HEX_STROKE_WIDTH) * scale;
@@ -106,13 +100,11 @@ function HexTileGraphic({ cell, scale, boxSize, visual, theme }: HexTileGraphicP
 
   return (
     <Svg width={boxSize} height={boxSize} viewBox={`0 0 ${boxSize} ${boxSize}`}>
-      <Path
-        d={path}
-        fill={visual.fill}
-        stroke={visual.stroke}
-        strokeWidth={strokeWidth}
-        strokeLinejoin="round"
-      />
+      {cellShape.renderPrimitive(halfBox, halfBox, cell.radius * scale, {
+        fill: visual.fill,
+        stroke: visual.stroke,
+        strokeWidth,
+      })}
       <SvgText
         x={halfBox}
         y={halfBox + fontSize * 0.35}

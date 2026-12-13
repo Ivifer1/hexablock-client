@@ -91,12 +91,14 @@ function createStubControllers(): {
 }
 
 describe('HexaSortPlayScreen', () => {
-  it('should_render_level_header_goal_hud_board_stacks_tray_and_trigger_undo', async () => {
+  it('should_render_level_header_goal_hud_board_stacks_tray_and_trigger_undo_when_rendered', async () => {
+    // Arrange
     const { session, actions } = createStubControllers();
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
     const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
-
     const onBack = jest.fn();
+
+    // Act
     const { getByLabelText, getByTestId } = await render(
       <HexaSortPlayScreen
         view={SAMPLE_SORT_VIEW}
@@ -108,26 +110,28 @@ describe('HexaSortPlayScreen', () => {
         onBack={onBack}
       />,
     );
+    await fireEvent.press(getByTestId('sort-undo-button'));
+    await fireEvent.press(getByTestId('sort-back-button'));
 
+    // Assert
     expect(getByTestId('sort-level-value').props.children).toBe('NIVEL 5 / 10');
     expect(getByLabelText('sort-goal-progress').props.children).toBe('2 / 6');
+    expect(getByTestId('sort-stack-threshold').props.children).toBe('Pila de 10');
     expect(getByLabelText('sort-score-value').props.children).toBe('320');
     expect(getByTestId('sort-combo-banner')).toBeTruthy();
     expect(getByLabelText('sort-game-board')).toBeTruthy();
     expect(getByLabelText('sort-next-stack-tray')).toBeTruthy();
-
-    await fireEvent.press(getByTestId('sort-undo-button'));
     expect(actions.undo).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(getByTestId('sort-back-button'));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('should_not_render_static_rule_hint_badge_when_turn_has_no_points', async () => {
+    // Arrange
     const { session, actions } = createStubControllers();
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
     const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
 
+    // Act
     const { queryByTestId } = await render(
       <HexaSortPlayScreen
         view={{ ...SAMPLE_SORT_VIEW, moveCount: 0, lastPointsEarned: null, lastCascadeDepth: 0 }}
@@ -139,11 +143,13 @@ describe('HexaSortPlayScreen', () => {
       />,
     );
 
+    // Assert
     expect(queryByTestId('game-feedback-badge')).toBeNull();
     expect(queryByTestId('sort-combo-banner')).toBeNull();
   });
 
-  it('should_display_top_color_count_in_tray_instead_of_total_stack_height', async () => {
+  it('should_display_top_color_count_instead_of_total_height_when_rendering_tray_stack', async () => {
+    // Arrange & Act
     const { toJSON } = await render(
       <MiniStackSvg
         stack={{
@@ -155,19 +161,22 @@ describe('HexaSortPlayScreen', () => {
         theme={DARK_THEME}
       />,
     );
-
     const tspans = collectNodes(
       toJSON() as JsonTreeNode,
       (n) => n.type === 'RNSVGTSpan',
     );
+
+    // Assert
     expect(tspans.map((n) => n.props?.content)).toEqual(['2']);
   });
 
-  it('should_not_flash_remaining_tiles_gold_on_cells_marked_justCleared', async () => {
+  it('should_not_flash_remaining_tiles_gold_when_cells_are_marked_justCleared', async () => {
+    // Arrange
     const { session, actions } = createStubControllers();
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
     const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
 
+    // Act
     const { toJSON } = await render(
       <HexaSortPlayScreen
         view={{
@@ -191,6 +200,8 @@ describe('HexaSortPlayScreen', () => {
         locale="es"
       />,
     );
+
+    // Assert
 
     const boardNode = collectNodes(
       toJSON() as JsonTreeNode,

@@ -2,6 +2,18 @@ import type { BoardViewDTO } from './board-view.dto';
 import type { GameId } from './game-hud.dto';
 
 /**
+ * Application-layer slide direction DTO decoupling IMergeGamePlayController
+ * from domain topology enum HexDirection (DIP).
+ */
+export type MergeSlideDirectionDTO =
+  | 'EAST'
+  | 'NORTHEAST'
+  | 'NORTHWEST'
+  | 'WEST'
+  | 'SOUTHWEST'
+  | 'SOUTHEAST';
+
+/**
  * Presentation-layer numeric tile visual payload.
  * Structurally compatible with infrastructure's NumericTileVisual without
  * coupling application or adapters to React/SVG infrastructure types.

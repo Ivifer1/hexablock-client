@@ -1,7 +1,7 @@
 import { PieceSourceTestAPI } from '../../support/pieces/piece-source.test-api';
 
 describe('C-001 Piece Sources and Tray Batch Extraction', () => {
-  it('should_draw_pieces_from_a_seeded_candidate_pool', () => {
+  it('should_draw_pieces_from_candidate_pool_when_using_seeded_random_source', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenASeededRandomPiecePool();
@@ -15,7 +15,7 @@ describe('C-001 Piece Sources and Tray Batch Extraction', () => {
       .thenEveryDrawComesFromTheCandidatePool();
   });
 
-  it('should_reject_an_empty_random_candidate_pool', () => {
+  it('should_reject_construction_when_random_candidate_pool_is_empty', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenAnEmptyRandomPiecePool();
@@ -29,7 +29,7 @@ describe('C-001 Piece Sources and Tray Batch Extraction', () => {
       .thenTheEmptyPoolIsRejected();
   });
 
-  it('should_deliver_level_pieces_in_order_and_track_exhaustion', () => {
+  it('should_deliver_level_pieces_in_order_and_track_exhaustion_when_drawing_predefined_sequence', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenAnOrderedLevelSequence();
@@ -43,7 +43,7 @@ describe('C-001 Piece Sources and Tray Batch Extraction', () => {
       .thenTheLevelPiecesAreDeliveredInOrderAndExhausted();
   });
 
-  it('should_report_a_domain_error_after_level_pieces_are_exhausted', () => {
+  it('should_report_domain_error_when_drawing_from_an_exhausted_level_source', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenAnExhaustedLevelSequence();
@@ -57,7 +57,7 @@ describe('C-001 Piece Sources and Tray Batch Extraction', () => {
       .thenTheExhaustedSourceReportsItsDomainError();
   });
 
-  it('should_extract_a_frozen_tray_batch_from_the_piece_pool', () => {
+  it('should_extract_a_frozen_tray_batch_when_refilling_from_piece_pool', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenANumericPoolForATray();
@@ -99,7 +99,7 @@ describe('C-001 Piece Sources and Tray Batch Extraction', () => {
       .thenTheEmptyTrayDoesNotConsumeLevelPieces();
   });
 
-  it('should_reject_negative_batch_sizes', () => {
+  it('should_reject_tray_refill_when_batch_size_is_negative', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenAShortLevelSequence();
@@ -113,7 +113,7 @@ describe('C-001 Piece Sources and Tray Batch Extraction', () => {
       .thenTheBatchSizeIsRejected();
   });
 
-  it('should_reject_fractional_batch_sizes', () => {
+  it('should_reject_tray_refill_when_batch_size_is_fractional', () => {
     // Given (Arrange)
     const api = PieceSourceTestAPI.create()
       .givenAShortLevelSequence();

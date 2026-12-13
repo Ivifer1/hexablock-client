@@ -4,6 +4,7 @@ import { GameStatus } from '../../../../src/domain/rules/game-status';
 import {
   createHexaRelicScoringPolicy,
   detectBestRelicPattern,
+  HEXA_RELIC_EVENT_TYPES,
   HexaRelicRules,
   HexaRelicVariantFactory,
   MAX_EQUIPPED_RELICS,
@@ -70,7 +71,9 @@ export class RelicTestAPI {
     this.arrange(RelicMother.doubleHand());
     this.placeTriangle();
     this.arrange(RelicMother.playHand());
-    expect(this.engine.getState().phase).toBe('SHOP');
+    if (this.engine.getState().phase !== 'SHOP') {
+      throw new Error('Expected SHOP phase after doubled triangle arrangement');
+    }
     this.before = this.engine.getState();
     return this;
   }
@@ -78,9 +81,13 @@ export class RelicTestAPI {
     this.givenShopAfterDoubledTriangle();
     this.arrange({ type: 'OPEN_PACK', packIndex: 0 });
     const option = this.engine.getState().shop?.openedPack?.options[0];
-    expect(option?.kind).toBe('PATTERN_UPGRADE');
-    this.selectedPattern = option!.targetKey as RelicPatternKey;
-    expect(this.engine.getState().patternLevels[this.selectedPattern]).toBe(1);
+    if (option?.kind !== 'PATTERN_UPGRADE') {
+      throw new Error('Expected PATTERN_UPGRADE option in opened pattern pack');
+    }
+    this.selectedPattern = option.targetKey as RelicPatternKey;
+    if (this.engine.getState().patternLevels[this.selectedPattern] !== 1) {
+      throw new Error('Expected pattern level 1 before upgrade');
+    }
     this.before = this.engine.getState();
     return this;
   }
@@ -174,6 +181,9 @@ export class RelicTestAPI {
     expect(this.outcome?.success).toBe(true);
     const state = this.engine.getState();
     expect(state.roundScore).toBe(550);
+    expect(state.score).toBe(279);
+    expect(this.outcome?.events.some((e) => e.type === HEXA_RELIC_EVENT_TYPES.HAND_PLAYED)).toBe(true);
+    expect(this.outcome?.events.some((e) => e.type === HEXA_RELIC_EVENT_TYPES.ROUND_CLEARED)).toBe(true);
     expect(state.handsRemaining).toBe(1);
     expect(state.phase).toBe('SHOP');
     expect(state.status).toBe(GameStatus.PLAYING);
@@ -229,6 +239,10 @@ export class RelicTestAPI {
     for (const move of RelicMother.trianglePlacements()) this.arrange(move);
     this.before = this.engine.getState();
   }
-  private arrange(move: HexaRelicMove): void { expect(this.engine.applyMove(move).success).toBe(true); }
+  private arrange(move: HexaRelicMove): void {
+    if (!this.engine.applyMove(move).success) {
+      throw new Error(`Failed to arrange Relic move: ${move.type}`);
+    }
+  }
   private act(move: HexaRelicMove): this { this.outcome = this.engine.applyMove(move); return this; }
 }

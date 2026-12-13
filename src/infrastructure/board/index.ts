@@ -32,6 +32,19 @@ export type {
   CellContentRenderContext,
   ICellContentRenderer,
 } from './ICellContentRenderer';
+export { CellShapeProvider, useCellShape } from './CellShapeContext';
+export type { CellShapeProviderProps } from './CellShapeContext';
+export {
+  CircleCellShapeRenderer,
+  DEFAULT_CIRCLE_RADIUS_SCALE,
+} from './CircleCellShapeRenderer';
+export type { CircleCellShapeRendererOptions } from './CircleCellShapeRenderer';
+export { CircleCellShapeStrategy } from './CircleCellShapeStrategy';
+export { HexCellShapeStrategy } from './HexCellShapeStrategy';
+export type {
+  CellPrimitiveStyleProps,
+  ICellGeometryShapeStrategy,
+} from './ICellGeometryShapeStrategy';
 export type { CellShapeRenderContext, ICellShapeRenderer } from './ICellShapeRenderer';
 export { PolygonCellShapeRenderer } from './PolygonCellShapeRenderer';
 export type {

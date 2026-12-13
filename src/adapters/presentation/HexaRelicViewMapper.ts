@@ -50,7 +50,7 @@ const FALLBACK_RELIC = {
   name: 'Reliquia',
   description: '',
   iconKey: 'prism',
-  accentColor: '#E11D48',
+  accentColor: 'rose',
   rarity: 'common' as const,
   sellPrice: 1,
 };

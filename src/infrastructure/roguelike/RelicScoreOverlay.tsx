@@ -17,7 +17,7 @@ import {
   TYPOGRAPHY,
   type Theme,
 } from '../theme';
-import { MiniPatternDiagram, RelicEmblem } from './RelicSvgIcons';
+import { MiniPatternDiagram, RelicEmblem, resolveRelicAccentColor } from './RelicSvgIcons';
 
 type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
@@ -147,7 +147,7 @@ export function RelicScoreOverlay({
           setActiveRelic({
             name: r?.name ?? 'Relic',
             iconKey: r?.iconKey ?? 'prism',
-            accentColor: r?.accentColor ?? accentColor,
+            accentColor: r ? resolveRelicAccentColor(r.accentColor) : accentColor,
             label: step.label,
           });
           setStepCaption(t('relic.score_relic_triggered', { name: r?.name ?? 'Relic' }));

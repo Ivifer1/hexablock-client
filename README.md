@@ -1,134 +1,170 @@
 # HexaBlock Suite — Client
 
-<!-- Badges: CI, coverage, license, release -->
+[![CI](https://github.com/Ivifer1/hexablock-client/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ivifer1/hexablock-client/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-unit%20%7C%20architecture%20%7C%20integration%20%7C%20ui-blue)](#tests)
+[![Release](https://img.shields.io/github/v/release/Ivifer1/hexablock-client?label=APK%20release)](https://github.com/Ivifer1/hexablock-client/releases)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Mobile app with four hex-grid puzzle variants (Hexa Lines, Hexa Fit, Hexa Sort, Hexa Merge) built on a single generic engine.
+Cross-platform mobile application implementing the four required HexaBlock puzzle variants (**Hexa Lines**, **Hexa Fit**, **Hexa Sort**, **Hexa Merge**) — plus a fifth bonus roguelike variant (**Hexa Relic**) proving live extensibility — all running on a single generic, framework-independent game engine.
 
-> Work in progress. Sections below are placeholders to be completed as the project evolves.
+**Stack:** TypeScript · React Native · Expo · React Native SVG · Reanimated · Jest · ESLint
+
+## Demo / Screenshots
+
+| Home Selector | Hexa Lines | Hexa Merge | Hexa Sort | Hexa Fit |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Home](docs/screenshots/home.png) | ![Hexa Lines](docs/screenshots/hexa-lines.png) | ![Hexa Merge](docs/screenshots/hexa-merge.png) | ![Hexa Sort](docs/screenshots/hexa-sort.png) | ![Hexa Fit](docs/screenshots/hexa-fit.png) |
 
 ## Architecture
 
-Clean Architecture with four layers. Source code dependencies only point inwards:
+The client follows Clean Architecture with four concentric layers. Dependencies point strictly inward: `infrastructure → adapters → application → domain`.
 
-```
-src/infrastructure  →  src/adapters  →  src/application  →  src/domain
-```
+![Clean Architecture Layers](docs/diagrams/clean-architecture-layers.png)
 
 | Folder | Layer | Contains |
-|---|---|---|
-| `src/domain` | Entities | Generic engine, board, topology, rule abstractions |
-| `src/application` | Use Cases | Generic use cases and the ports they depend on |
-| `src/adapters` | Interface Adapters | Presenters, view models, mappers, port implementations |
-| `src/infrastructure` | Frameworks | React Native screens, Expo, storage, network, composition root |
+| --- | --- | --- |
+| `src/domain` | Entities | Generic engine, board, topology, piece sources, rules, scoring, and all variant instantiations |
+| `src/application` | Use Cases | Variant-agnostic use cases, AOP decorators, and input/output ports |
+| `src/adapters` | Interface Adapters | Presenters, controllers, output stores, mappers, audio, i18n, and HTTP/storage adapters |
+| `src/infrastructure` | Frameworks | React Native / Expo screens, SVG board views, AsyncStorage/SecureStore, and `CompositionRoot` |
 
-The dependency rule is enforced by ESLint (`no-restricted-imports` in `eslint.config.js`): an inner layer that imports an outer layer, or React / React Native / Expo, fails `npm run lint` and CI. `test/architecture/layer-boundaries.test.ts` pins that configuration.
+The dependency rule is enforced automatically by ESLint (`no-restricted-imports` and `no-restricted-globals` in [eslint.config.js](eslint.config.js)) and pinned by [layer-boundaries.test.ts](test/architecture/layer-boundaries.test.ts) and [solid-architecture.test.ts](test/architecture/solid-architecture.test.ts) (including an acyclic import graph check).
 
-Inner layers also avoid structural coupling in their names: ports and methods state intent (`IProgressRepository.save`), never the mechanism (`postToApi`, `sendEmail`). Each layer folder has a README with its rules.
-
-- [UI-decoupled architecture strategy](docs/plan_de_estrategia_de_arquitectura.md)
 - [Extensibility guide & live defense proof](docs/EXTENSIBILITY.md)
-- [Screen specifications](docs/ui-context/00-indice.md)
-- [Team work plan and ownership](docs/team-work-plan.md)
+- [UI-decoupled architecture strategy](docs/plan_de_estrategia_de_arquitectura.md)
+- [Screen specifications](docs/specs/screens/README.md)
 
 ## Generic Engine
 
-All game variants run on a single, framework-independent generic domain engine under `src/domain/`:
+All variants instantiate one shared, framework-independent domain engine under `src/domain/`:
 
-- **`Board<TCell, TCoord, TDirection>` & `HexBoard<TCell>`** (`src/domain/board/`): immutable, geometry-agnostic board specialized for axial hexagonal coordinates `(q, r)` with configurable shapes (`IBoardShape`, `IBoardShapeModifier`), neighbor queries, 3-axis line extraction (`Q`, `R`, `S`), and 60° rotations (`HexTopology`). Reused across every variant without duplication.
-- **`IGameRules<TCell, TMove, TState>`** (`src/domain/rules/igame-rules.ts`): GoF Strategy defining move validation (`isValidMove`), application (`applyMove`), cascade/line/merge resolution (`resolve`), status evaluation (`evaluateStatus`), and move discovery (`hasValidMoves`).
-- **`GameEngine<TCell, TMove, TState>`** (`src/domain/engine/game-engine.ts`) & **`TurnExecutionService`** (`src/domain/services/turn-execution.service.ts`): variant-agnostic orchestrator executing the 5-phase turn pipeline (validate → apply → resolve → score → evaluate), emitting immutable `MoveOutcome` events and managing deterministic Undo/Redo with PRNG `RandomSnapshot` restoration.
-- **`IPieceSource<TPiece>`** (`src/domain/pieces/ipiece-source.ts`): interchangeable piece/tile supply (`RandomPieceSource` backed by `IRandom`/`SeededRandom`, `PredefinedPieceSource` for fixed level palettes, and variant-specific sources).
-- **`IScoringPolicy<TState>` & `IProgressModel<TState>`** (`src/domain/rules/`): interchangeable scoring strategies (composable via `CompositeScoringPolicy`) and progress evaluators (high score vs. levels/stars).
-- **`IGameVariantFactory<TCell, TMove, TState, TPiece, TCoord, TDirection>`** (`src/domain/rules/igame-variant-factory.ts`): GoF Abstract Factory assembling a variant's coherent family of strategies and geometry.
+- **[`Board<TCell, TCoord, TDirection>`](src/domain/board/board.ts) & [`HexBoard<TCell>`](src/domain/board/hex-board.ts):** immutable, geometry-agnostic board specialized for axial hexagonal coordinates `(q, r)` with configurable shapes (`IBoardShape`, `IBoardShapeModifier`), neighbor lookup, 3-axis line extraction (`Q`, `R`, `S`), and 60° rotations (`HexTopology`). Reused across every variant (`HexaLinesColor`, `FitCell`, `ColorStack`, `MergeTile`, `HexaRelicCell`).
+- **[`IGameRules<TCell, TMove, TState>`](src/domain/rules/igame-rules.ts):** Strategy contract defining `isValidMove`, `applyMove`, `resolve`, `evaluateStatus`, and `hasValidMoves`.
+- **[`GameEngine<TCell, TMove, TState>`](src/domain/engine/game-engine.ts) & [`TurnExecutionService`](src/domain/services/turn-execution.service.ts):** variant-agnostic turn orchestrator (`validate → apply → resolve → score → evaluate`) emitting immutable `MoveOutcome` events and supporting deterministic Undo/Redo with PRNG `RandomSnapshot` restoration.
+- **[`IPieceSource<TPiece>`](src/domain/pieces/ipiece-source.ts):** interchangeable piece/tile supply (`RandomPieceSource` backed by `IRandom`/`SeededRandom`, `PredefinedPieceSource` for fixed level palettes, and variant-specific sources).
+- **[`IScoringPolicy<TState>`](src/domain/rules/iscoring-policy.ts) & [`IProgressModel<TState>`](src/domain/rules/iprogress-model.ts):** interchangeable scoring policies (composable via `CompositeScoringPolicy`) and progress models (high score vs. levels/stars).
+- **[`IGameVariantFactory`](src/domain/rules/igame-variant-factory.ts):** Abstract Factory assembling a variant's coherent family of board shape, rules, scoring policy, piece source, undo policy, and progress model.
 
 ### Bounded Generics Rationale
 
-Type constraints (`extends`) are applied only where generic domain algorithms require specific capabilities from the type parameter, preserving compile-time safety without coupling the engine to concrete variants:
+Type constraints (`extends`) are applied only where generic algorithms require specific capabilities from the type parameter:
 
 | Constraint | Where Used | Why It Was Chosen |
-|---|---|---|
-| `T extends IMergeable<T>` | `tryMerge` (`src/domain/rules/imergeable.ts`), `LineSlideResolverService.resolveLine` (`src/domain/variants/hexa-merge/line-slide-resolver.service.ts`) | Allows generic slide-and-merge algorithms to invoke `canMergeWith(other)` and `mergeWith(other)` polymorphically without knowing whether `T` is a `MergeTile` (integer power-of-two) or any future mergeable payload. |
-| `TState extends BaseGameState<TCell>` | `GameEngine`, `TurnExecutionService`, `IGameRules`, `IGameVariantFactory`, `IProgressModel`, `IScoringPolicy` | Guarantees that every variant's immutable state exposes `board`, `score`, `moveCount`, and `status`, enabling generic turn orchestration, scoring, and history tracking while letting each variant add its own strongly typed fields (tray, goals, relics, etc.). |
-| `TCoord extends ICoord` | `Board`, `BoardBuilder`, `IBoardShapeModifier`, `IGridGeometryFactory`, `IGameVariantFactory`, variant geometry strategies | Guarantees every coordinate exposes a canonical `.key` string and structural `equals()` so `Board`, `FilteredBoardShape`, and `Map`-based cell storage work identically on hexagonal, triangular, or square grids. |
+| --- | --- | --- |
+| `T extends IMergeable<T>` | [`tryMerge`](src/domain/rules/imergeable.ts), [`LineSlideResolverService`](src/domain/variants/hexa-merge/line-slide-resolver.service.ts) | Lets generic slide-and-merge algorithms invoke `canMergeWith(other)` and `mergeWith(other)` polymorphically without knowing whether `T` is `MergeTile` or any future mergeable payload. |
+| `TState extends BaseGameState<TCell>` | [`GameEngine`](src/domain/engine/game-engine.ts), [`TurnExecutionService`](src/domain/services/turn-execution.service.ts), [`IGameRules`](src/domain/rules/igame-rules.ts), [`IGameVariantFactory`](src/domain/rules/igame-variant-factory.ts) | Guarantees every variant's immutable state exposes `board`, `score`, `moveCount`, and `status`, enabling generic turn execution, history, and scoring while keeping variant-specific fields strongly typed. |
+| `TCoord extends ICoord` | [`Board`](src/domain/board/board.ts), [`BoardBuilder`](src/domain/board/board-builder.ts), [`IBoardShapeModifier`](src/domain/topology/board-shape-modifier.ts), [`IGridGeometryFactory`](src/domain/topology/igrid-geometry-factory.ts) | Guarantees canonical `.key` serialization and structural `equals()` so board storage and modifiers work identically on hexagonal, triangular, or square grids. |
 
-For the step-by-step guide to adding a new variant or rule variation without modifying the engine, see [docs/EXTENSIBILITY.md](docs/EXTENSIBILITY.md).
+See [docs/EXTENSIBILITY.md](docs/EXTENSIBILITY.md) for the step-by-step guide to adding a new variant or rule variation without modifying the engine.
 
 ## Design Patterns
 
-TBD
+| Category | Pattern | Example | Purpose |
+| --- | --- | --- | --- |
+| Creational | **Abstract Factory** | [`IGameVariantFactory`](src/domain/rules/igame-variant-factory.ts) (`HexaLinesVariantFactory`, `HexaFitVariantFactory`, `HexaSortVariantFactory`, `HexaMergeVariantFactory`) | Produces the coherent family of board shape, rules, piece source, scoring policy, undo limit, and progress model per variant. |
+| Creational | **Builder** | [`BoardBuilder`](src/domain/board/board-builder.ts), [`LevelBuilder`](src/domain/level/level-builder.ts), [`LinesPieceBuilder`](src/domain/variants/hexa-lines/lines-piece-builder.ts) | Assembles immutable boards, level definitions, and poly-hex pieces step by step. |
+| Structural | **Decorator** | [`StandardUseCaseAspectPipeline`](src/application/aspects/use-case-aspect-pipeline.ts), [`FilteredBoardShape`](src/domain/topology/board-shape-modifier.ts) | Composes cross-cutting concerns (logging, timing, error handling, audio) around any `IUseCase` and carves board shapes dynamically. |
+| Structural | **Composite** | [`CompositeScoringPolicy`](src/domain/powerups/composite-scoring-policy.ts), [`CompositeBoardShapeModifier`](src/domain/topology/board-shape-modifier.ts) | Chains multiple scoring modifiers and board shape transformations transparently. |
+| Structural | **Adapter** | [`AsyncStorageKeyValueStore`](src/infrastructure/storage/AsyncStorageKeyValueStore.ts), [`ExpoAudioOutputDriver`](src/infrastructure/audio/ExpoAudioOutputDriver.ts), [`HttpProgressRepository`](src/adapters/http/HttpProgressRepository.ts) | Wraps Expo, AsyncStorage, Audio, and HTTP libraries behind application ports. |
+| Structural | **Facade** | [`GameEngine`](src/domain/engine/game-engine.ts), [`AudioManager`](src/adapters/audio/AudioManager.ts) | Exposes a unified entrypoint over turn execution/history and SFX/music playback. |
+| Structural | **Proxy** | [`SessionScopedKeyValueStorage`](src/adapters/persistence/SessionScopedKeyValueStorage.ts), [`HttpVariantLevelSource`](src/adapters/http/HttpVariantLevelSource.ts) | Persists account and `guest:` scopes cleanly without cross-account leakage, and loads remote levels with transparent local JSON fallback. |
+| Behavioral | **Strategy** | [`IGameRules`](src/domain/rules/igame-rules.ts), [`IScoringPolicy`](src/domain/rules/iscoring-policy.ts), [`IProgressModel`](src/domain/rules/iprogress-model.ts), [`IOutcomeMetricsPolicy`](src/application/ports/IOutcomeMetricsPolicy.ts), [`ICellGeometryShapeStrategy`](src/infrastructure/board/ICellGeometryShapeStrategy.ts) | Swaps variant resolution rules, scoring, progress evaluation, UI metrics, and board cell geometry (Hex ↔ Circle in 1 line) without conditionals. |
+| Behavioral | **Memento** | [`MoveHistory`](src/domain/engine/move-history.ts) & [`MoveRecord`](src/domain/engine/move-record.ts) | Snapshots immutable game state and `RandomSnapshot` for deterministic Undo/Redo (`UndoLimit.unlimited()` in Fit, `singleMove()` in Merge, `disabled()` in Lines). |
+| Behavioral | **State** | [`ICellState<TCell>`](src/domain/board/cell-state.ts) (`EmptyCellState`, `OccupiedCellState`) | Encapsulates cell occupancy transitions without null-flag branching. |
+| Behavioral | **Observer** | [`GamePlayOutputStore`](src/adapters/state/GamePlayOutputStore.ts), [`HomeOutputStore`](src/adapters/state/HomeOutputStore.ts) | Notifies subscribed UI screens whenever controller/presenter DTOs update. |
 
-## SOLID
+Abstract Factory and Strategy anchor the generic engine: [`GameEngine`](src/domain/engine/game-engine.ts) executes turns strictly through `IGameRules.isValidMove / applyMove / resolve / evaluateStatus`, while each variant factory supplies its matching strategies at composition time.
 
-TBD
+## SOLID Principles
+
+| Principle | Example from the code | Why it applies |
+| --- | --- | --- |
+| **Single Responsibility (SRP)** | [`HexTopology`](src/domain/topology/hex-topology.ts), [`CompletedLinesDetectorService`](src/domain/variants/hexa-lines/completed-lines-detector.service.ts), [`GameBoardView`](src/infrastructure/board/GameBoardView.tsx), [`LocalProgressRepository`](src/adapters/persistence/LocalProgressRepository.ts) | Geometry, line-clear rules, SVG rendering, and persistence each have one reason to change (enforced by ESLint complexity/depth/lines gates and max-1-output-port AST checks). |
+| **Open/Closed (OCP)** | [`ModeNavigationRegistry`](src/infrastructure/modeNavigationRegistry.ts) & [`DEFAULT_HOME_MODE_REGISTRATIONS`](src/infrastructure/homeModeRegistrations.ts) | Adding a 5th variant (`Hexa Relic`) or a new scoring/shape modifier requires creating new classes and registering them—zero edits to `GameEngine` or `App.tsx`. |
+| **Liskov Substitution (LSP)** | [`lsp-contracts.test.ts`](test/architecture/lsp-contracts.test.ts) & [`IGameRules`](src/domain/rules/igame-rules.ts) | Every variant rule set, piece source, and repository implementation honors its contract interchangeably with zero `not implemented` stubs. |
+| **Interface Segregation (ISP)** | [`IFitSessionController`](src/application/ports/IFitSessionController.ts), [`IFitMoveActionsController`](src/application/ports/IFitMoveActionsController.ts), [`IFitHistoryController`](src/application/ports/IFitHistoryController.ts) | Narrow ports (enforced `<= 6` members per interface in `solid-architecture.test.ts`); Hexa Lines never depends on undo/redo ports. |
+| **Dependency Inversion (DIP)** | [`StartGameUseCase`](src/application/use-cases/start-game.use-case.ts) & [`RecordProgressUseCase`](src/application/use-cases/record-progress.use-case.ts) | Use cases depend exclusively on abstractions (`IProgressRepository`, `IRandom`, `ILoggerPort`, `IClockPort`); concrete adapters are wired only in [`CompositionRoot.ts`](src/infrastructure/CompositionRoot.ts). |
+
+## Scoring & Progress Models
+
+| Variant | Progress Model | Scoring Rule | Undo / Redo Policy |
+| --- | --- | --- | --- |
+| **Hexa Lines** | Endless High Score (`HighScoreProgressModel`) | Cell placement + multi-axis line clear + streak/combo bonus | Disabled (`UndoLimit.disabled()`) |
+| **Hexa Fit** | 15 Campaign Levels + 1–3 Stars (`LevelStarsProgressModel`) | Completion bonus + move & time efficiency star thresholds | Unlimited (`UndoLimit.unlimited()`) |
+| **Hexa Sort** | 10 Campaign Levels (`LevelCompletionProgressModel`) | Cascade transfers + full-stack clear threshold bonus | Unlimited (`UndoLimit.unlimited()`) |
+| **Hexa Merge** | Endless High Score (`HighScoreProgressModel`) | Merged tile values (powers of 2) + chain bonus | Single move (`UndoLimit.singleMove()`) |
+| **Hexa Relic** *(bonus)* | Endless Run / Boss Progression | Pattern base score × relic multipliers (`CompositeScoringPolicy`) | Round-based hand/discard economy |
+
+## Diagrams
+
+Editable `.drawio` sources live in `docs/diagrams/`:
+
+### UML Class Diagram ([class-diagram.drawio](docs/diagrams/class-diagram.drawio))
+![UML Class Diagram](docs/diagrams/class-diagram.png)
+
+### Clean Architecture Layers ([clean-architecture-layers.drawio](docs/diagrams/clean-architecture-layers.drawio))
+![Clean Architecture Layers](docs/diagrams/clean-architecture-layers.png)
+
+### Extensibility Flow — Open/Closed Principle ([extensibility-flow.drawio](docs/diagrams/extensibility-flow.drawio))
+![Extensibility Flow](docs/diagrams/extensibility-flow.png)
 
 ## AOP
 
-TBD
+Cross-cutting concerns are implemented **without external AOP libraries** using SOLID **GoF Decorators** over the generic [`IUseCase<TRequest, TResponse>`](src/application/ports/IUseCase.ts) contract under `src/application/aspects/`:
+
+- **[`LoggingUseCaseDecorator`](src/application/aspects/logging-use-case.decorator.ts):** logs structured start/success/error traces via `ILoggerPort`.
+- **[`TimingUseCaseDecorator`](src/application/aspects/timing-use-case.decorator.ts):** measures execution duration using an injected `IClockPort`.
+- **[`ErrorHandlingUseCaseDecorator`](src/application/aspects/error-handling-use-case.decorator.ts):** centralizes exception reporting via `IErrorReporterPort`.
+- **[`AudioFeedbackUseCaseDecorator`](src/application/aspects/audio-feedback-use-case.decorator.ts):** translates domain events (`MoveOutcome`) into SFX triggers without coupling domain or use cases to audio.
+- **[`AutoSaveUseCaseDecorator`](src/application/aspects/auto-save-use-case.decorator.ts):** hooks post-execution persistence cleanly outside business logic.
+
+[`StandardUseCaseAspectPipeline`](src/application/aspects/use-case-aspect-pipeline.ts) composes `Timing → Logging → ErrorHandling` once and wraps generic use cases (`StartGameUseCase`, `ApplyMoveUseCase`, `LoadVariantLevelsUseCase`, `LoadLeaderboardUseCase`, `SubmitGameScoreUseCase`) uniformly across all four required variants in [`CompositionRoot.ts`](src/infrastructure/CompositionRoot.ts).
 
 ## Getting Started
 
-Prerequisites: Node.js 24 and npm. Expo Go on a device, or an Android emulator / iOS simulator.
+**Requirements:** Node.js 24, npm, and Expo Go (device), an Android emulator, iOS simulator, or browser.
 
 ```bash
-npm install
-npm start        # Expo dev server; press a for Android, i for iOS
+npm ci
+npm start          # Probes Render backend (falls back to local backend) and starts Expo
+npm start -- --client  # 100% offline client-only mode
+npm run web        # Launch directly on Web
+npm run android    # Launch on Android emulator/device
 ```
 
-## Backend connection
+### Backend Connection
 
-The client uses `https://hexablock-backend.onrender.com` by default. No `.env` file,
-local MongoDB or local backend is required for this mode. The standard `start`,
-`android`, `ios` and `web` commands launch only Expo when the API origin is remote.
-The public default is stored in `src/infrastructure/config/backend.json` and is
-also used when starting Expo directly or building the app.
+The client defaults to `https://hexablock-backend.onrender.com` (`src/infrastructure/config/backend.json`). Override priority:
 
-Optional overrides, from highest priority:
+1. Injected `CompositionRootOptions.apiBaseUrl` (tests/composition).
+2. `EXPO_PUBLIC_API_URL` (e.g. `http://localhost:3000` in `.env` for local backend; empty string disables network).
+3. Shared Render default.
 
-1. Injected `CompositionRootOptions.apiBaseUrl` (application composition/tests).
-2. `EXPO_PUBLIC_API_URL` (Expo environment; the launcher uses Expo CLI dotenv precedence, including `.env.local`).
-3. The shared Render default.
+Never commit credentials or secrets to `.env` or `EXPO_PUBLIC_*` variables.
 
-Use only the origin, without `/api/v1`; HTTP adapters append their own paths.
-To use a local backend, copy `.env.example` to `.env` and set
-`EXPO_PUBLIC_API_URL=http://localhost:3000`. The launcher retains local backend
-startup and translates local addresses to the current LAN address for devices.
-An explicitly empty `EXPO_PUBLIC_API_URL=` disables HTTP and local service startup.
-`SKIP_BACKEND=1` skips local process startup without disabling HTTP.
+### Release APK
 
-Do not add Atlas credentials, MongoDB connection strings or JWT secrets to the
-client. Every `EXPO_PUBLIC_` value is public application configuration.
-The Free Render service may take about a minute to wake after inactivity.
-Remote authentication and progress reads were smoke-tested separately; levels,
-progress writes and Expo Go device operation are not certified by this change.
-Expo Web additionally requires the server/proxy to allow its origin through CORS;
-this change does not merge backend PR #92 or enable server CORS.
-
-## Expo Go storage compatibility
-
-AsyncStorage is pinned to the installed SDK recommendation, 2.2.0. Validate this scoped alignment
-without accepting automatic fixes with `CI=1 npx --no-install expo install @react-native-async-storage/async-storage --check`.
-This does not certify all SDK packages or physical-device persistence; the global Jest storage
-mock cannot prove native bridge availability. See the [compatibility record](docs/ai/change-records/fix__expo-go-storage.md).
+Signed Android APKs are built, verified (v1+v2+v3), and published automatically via [.github/workflows/release-apk.yml](.github/workflows/release-apk.yml) under [GitHub Releases](https://github.com/Ivifer1/hexablock-client/releases).
 
 ## Tests
 
 ```bash
-npm test         # Isolated startup checks, then Jest (jest-expo preset)
-npm run lint     # ESLint, including the layer dependency rule
-npm run typecheck
+npm test           # Startup checks + full Jest suite (unit, integration, architecture, UI)
+npm run test:arch  # Clean Architecture, SOLID & LSP contract gates
+npm run lint       # ESLint including layer dependency boundaries
+npm run typecheck  # TypeScript strict check
 ```
 
-Tests follow the AAA pattern and are named `should_[expected_result]_when_[condition]`. CI (`.github/workflows/ci.yml`) runs lint, typecheck and tests on every pull request.
+Tests follow the AAA pattern and include generic engine tests backed by a fake cell type ([`FakeCell`](test/_support/fake-cell.ts)) proving complete variant independence. GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck, architecture checks, and all tests on every pull request.
 
 ## AI Usage
 
-See [AI_USAGE.md](AI_USAGE.md).
+See [AI_USAGE.md](AI_USAGE.md) for the complete record of AI tools, task logs, anomalies caught, and critical evaluation.
 
 ## Contributing
 
-- Branch from `main` and open a pull request; direct pushes to `main` are blocked.
-- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) in English.
+Work on a feature branch and open a pull request to `main`. Commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/) in English (e.g., `feat(hexa-sort): implement cascade transfer rule`). Direct pushes to `main` are blocked until CI passes.
 
 ## License
 
-TBD
+Licensed under the [MIT License](LICENSE).

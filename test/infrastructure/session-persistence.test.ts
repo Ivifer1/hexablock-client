@@ -31,7 +31,8 @@ class FakeTokenStorage implements ITokenStoragePort {
 }
 
 describe('Session persistence across app restarts', () => {
-  it('should_persist_session_across_composition_root_restarts_and_clear_on_sign_out', async () => {
+  it('should_persist_session_across_restarts_and_clear_when_signing_out', async () => {
+    // Arrange
     const storage = new FakeTokenStorage();
     const firstFetch: jest.MockedFunction<HttpFetch> = jest.fn().mockResolvedValue(
       mockJsonResponse(200, {
@@ -46,6 +47,7 @@ describe('Session persistence across app restarts', () => {
       fetchFn: firstFetch,
       tokenStorage: storage,
     });
+    // Act
     const loginResult = await firstRoot.authGateway.login({
       identifier: 'leo',
       password: 'secret123',
@@ -92,6 +94,7 @@ describe('Session persistence across app restarts', () => {
       fetchFn: thirdFetch,
       tokenStorage: storage,
     });
+    // Assert
     expect(await thirdRoot.restoreSession()).toBe(false);
     expect(thirdFetch).not.toHaveBeenCalled();
   });
@@ -105,21 +108,25 @@ describe('ExpoTokenStorage', () => {
     jest.clearAllMocks();
   });
 
-  it('should_delegate_to_expo_secure_store_on_native_platforms', async () => {
+  it('should_delegate_to_expo_secure_store_when_running_on_native_platforms', async () => {
+    // Arrange
     Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce('native-jwt');
     const storage = new ExpoTokenStorage('test_token_key');
 
+    // Act
     await storage.saveToken('native-jwt');
     const loaded = await storage.loadToken();
     await storage.clearToken();
 
+    // Assert
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith('test_token_key', 'native-jwt');
     expect(loaded).toBe('native-jwt');
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('test_token_key');
   });
 
-  it('should_delegate_to_localStorage_on_web', async () => {
+  it('should_delegate_to_localStorage_when_running_on_web', async () => {
+    // Arrange
     Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
     const map = new Map<string, string>();
     const fakeLocalStorage = {
@@ -139,11 +146,16 @@ describe('ExpoTokenStorage', () => {
     });
 
     try {
+      // Act
       const storage = new ExpoTokenStorage('web_token_key');
       await storage.saveToken('web-jwt');
-      expect(await storage.loadToken()).toBe('web-jwt');
+      const loaded = await storage.loadToken();
       await storage.clearToken();
-      expect(await storage.loadToken()).toBeNull();
+      const afterClear = await storage.loadToken();
+
+      // Assert
+      expect(loaded).toBe('web-jwt');
+      expect(afterClear).toBeNull();
     } finally {
       Object.defineProperty(globalThis, 'localStorage', {
         value: previousLocalStorage,

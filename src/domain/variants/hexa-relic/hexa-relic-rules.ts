@@ -260,13 +260,28 @@ export class HexaRelicRules
 
   public resolve(state: HexaRelicState): ResolutionResult<HexaRelicState> {
     const events: GameEvent[] = [];
+    let nextState = state;
     if (state.lastHand && state.phase === 'PLAYING') {
       events.push({
         type: HEXA_RELIC_EVENT_TYPES.HAND_PLAYED,
         payload: { patternKey: state.lastHand.patternKey },
       });
+      if (state.roundScore >= state.blind.targetScore) {
+        const rewardCoins = 3 + state.handsRemaining;
+        const nextShop = generateShopState(state.equippedRelicIds, this.random, rewardCoins);
+        events.push({
+          type: HEXA_RELIC_EVENT_TYPES.ROUND_CLEARED,
+          payload: { stageIndex: state.stageIndex, rewardCoins },
+        });
+        nextState = Object.freeze({
+          ...state,
+          coins: state.coins + rewardCoins,
+          phase: 'SHOP' as const,
+          shop: nextShop,
+        });
+      }
     }
-    return Object.freeze({ nextState: state, events: Object.freeze(events) });
+    return Object.freeze({ nextState, events: Object.freeze(events) });
   }
 
   public evaluateStatus(state: HexaRelicState): GameStatus {
@@ -409,23 +424,17 @@ export class HexaRelicRules
       steps: cascade.steps,
     });
 
-    const cleared = nextRoundScore >= state.blind.targetScore;
-    const rewardCoins = cleared ? 3 + handsRemaining : 0;
-    const nextShop = cleared
-      ? generateShopState(state.equippedRelicIds, this.random, rewardCoins)
-      : null;
-
     return Object.freeze({
       ...state,
       board: nextBoard,
       moveCount: state.moveCount + 1,
       roundScore: nextRoundScore,
       handsRemaining,
-      coins: nextCoins + rewardCoins,
+      coins: nextCoins,
       hand: nextHand,
       doubleNextHand: false,
-      phase: cleared ? 'SHOP' : 'PLAYING',
-      shop: nextShop,
+      phase: 'PLAYING',
+      shop: null,
       lastHand: summary,
       tileSequence: state.tileSequence,
     });

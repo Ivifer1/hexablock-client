@@ -1,7 +1,7 @@
 import { LevelTestAPI } from '../../support/level/level.test-api';
 
 describe('Level construction and initial board behavior', () => {
-  it('should_build_a_hex_level_and_initialize_its_board', () => {
+  it('should_build_a_hex_level_and_initialize_its_board_when_definition_is_valid', () => {
     // Given (Arrange)
     const api = LevelTestAPI.create()
       .givenAValidHexLevelWithInitialTiles();
@@ -15,7 +15,7 @@ describe('Level construction and initial board behavior', () => {
       .thenTheHexLevelAndInitialBoardContainExpectedTiles();
   });
 
-  it('should_initialize_a_triangular_level_without_hex_specific_assumptions', () => {
+  it('should_initialize_a_triangular_level_when_using_triangle_geometry', () => {
     // Given (Arrange)
     const api = LevelTestAPI.create()
       .givenATriangularLevelWithInitialTiles();
@@ -29,7 +29,7 @@ describe('Level construction and initial board behavior', () => {
       .thenTheTriangularBoardContainsItsInitialTile();
   });
 
-  it('should_reject_a_level_without_pieces_or_goals', () => {
+  it('should_reject_level_construction_when_pieces_and_goals_are_missing', () => {
     // Given (Arrange)
     const api = LevelTestAPI.create()
       .givenAnEmptyLevel();
@@ -43,7 +43,7 @@ describe('Level construction and initial board behavior', () => {
       .thenLevelConstructionIsRejectedForTheGivenReason();
   });
 
-  it('should_reject_an_initial_tile_outside_the_board_shape', () => {
+  it('should_reject_level_construction_when_an_initial_tile_is_outside_board_shape', () => {
     // Given (Arrange)
     const api = LevelTestAPI.create()
       .givenAnOutOfBoundsInitialTile();
@@ -57,7 +57,7 @@ describe('Level construction and initial board behavior', () => {
       .thenLevelConstructionIsRejectedForTheGivenReason();
   });
 
-  it('should_reject_two_initial_tiles_assigned_to_the_same_cell', () => {
+  it('should_reject_level_construction_when_duplicate_initial_tiles_share_a_cell', () => {
     // Given (Arrange)
     const api = LevelTestAPI.create()
       .givenDuplicateInitialTiles();

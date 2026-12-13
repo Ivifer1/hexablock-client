@@ -17,13 +17,19 @@ const LABELS = {
 };
 
 describe('EndlessFeedbackBanner', () => {
-  it('scales combo labels cleanly from x1 up through x5 and x6+ while keeping tier-4 MEGA styling', () => {
-    const tier1 = resolveEndlessComboTier(1, '#0891B2', LIGHT_THEME, LABELS);
-    const tier2 = resolveEndlessComboTier(2, '#0891B2', LIGHT_THEME, LABELS);
-    const tier3 = resolveEndlessComboTier(3, '#0891B2', LIGHT_THEME, LABELS);
-    const tier4 = resolveEndlessComboTier(4, '#0891B2', LIGHT_THEME, LABELS);
-    const tier5 = resolveEndlessComboTier(5, '#0891B2', LIGHT_THEME, LABELS);
-    const tier6 = resolveEndlessComboTier(6, '#0891B2', LIGHT_THEME, LABELS);
+  it('should_scale_combo_labels_and_retain_mega_styling_when_multiplier_grows', () => {
+    // Arrange
+    const accent = '#0891B2';
+
+    // Act
+    const tier1 = resolveEndlessComboTier(1, accent, LIGHT_THEME, LABELS);
+    const tier2 = resolveEndlessComboTier(2, accent, LIGHT_THEME, LABELS);
+    const tier3 = resolveEndlessComboTier(3, accent, LIGHT_THEME, LABELS);
+    const tier4 = resolveEndlessComboTier(4, accent, LIGHT_THEME, LABELS);
+    const tier5 = resolveEndlessComboTier(5, accent, LIGHT_THEME, LABELS);
+    const tier6 = resolveEndlessComboTier(6, accent, LIGHT_THEME, LABELS);
+
+    // Assert
 
     expect(tier1.headline).toBe('FUSIÓN');
     expect(tier2.headline).toBe('×2 COMBO');
@@ -36,7 +42,8 @@ describe('EndlessFeedbackBanner', () => {
     expect(tier6.color).toBe(tier4.color);
   });
 
-  it('renders the kinetic combo headline and points for x6 chains', async () => {
+  it('should_render_kinetic_combo_headline_and_points_when_x6_chain_triggers', async () => {
+    // Arrange & Act
     const screen = await render(
       <EndlessFeedbackBanner
         triggerKey={8}
@@ -49,12 +56,15 @@ describe('EndlessFeedbackBanner', () => {
       />,
     );
 
+    // Assert
+
     expect(screen.getByTestId('merge-points-badge')).toBeTruthy();
     expect(screen.getByText('×6 MEGA')).toBeTruthy();
     expect(screen.getByText('+1120')).toBeTruthy();
   });
 
-  it('prioritizes the New Best badge over regular combos on the record-breaking turn', async () => {
+  it('should_prioritize_new_best_badge_over_combo_when_record_is_broken', async () => {
+    // Arrange & Act
     const screen = await render(
       <EndlessFeedbackBanner
         triggerKey={5}
@@ -68,11 +78,14 @@ describe('EndlessFeedbackBanner', () => {
       />,
     );
 
+    // Assert
+
     expect(screen.getByTestId('new-best-badge')).toBeTruthy();
     expect(screen.getByText('★ ¡Nuevo récord!')).toBeTruthy();
   });
 
-  it('prioritizes the 2048 milestone banner and renders the persistent header medal', async () => {
+  it('should_prioritize_milestone_banner_and_render_header_medal_when_2048_is_reached', async () => {
+    // Arrange & Act
     const screen = await render(
       <>
         <MilestoneMedalBadge value={2048} theme={LIGHT_THEME} />
@@ -90,6 +103,8 @@ describe('EndlessFeedbackBanner', () => {
         />
       </>,
     );
+
+    // Assert
 
     expect(screen.getByTestId('merge-milestone-banner')).toBeTruthy();
     expect(screen.getByText('¡Meta 2048 alcanzada!')).toBeTruthy();

@@ -1,11 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { RoguelikeStageNodeDTO } from '../../application/dtos';
-import {
-  AnimatedFade,
-  MOTION_SPRINGS,
-  MOTION_TIMINGS,
-  useReducedMotion,
-} from '../motion';
 import {
   blendHex,
   BORDER_WIDTH,
@@ -16,7 +10,7 @@ import {
   TYPOGRAPHY,
   type Theme,
 } from '../theme';
-import { AppButton } from '../ui';
+import { AppButton, BottomSheetModal } from '../ui';
 import { RelicVectorIcon } from './RelicSvgIcons';
 
 type TranslateFn = (key: string, params?: Readonly<Record<string, string | number>>) => string;
@@ -46,38 +40,17 @@ export function RelicRoadmapSheet({
   t,
   onClose,
 }: RelicRoadmapSheetProps) {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <AnimatedFade
-      triggerKey={`relic-roadmap-backdrop-${ante}`}
-      animateOnMount
-      fromOpacity={0}
-      durationMs={MOTION_TIMINGS.modalBackdrop.durationMs}
-      reduceMotion={reduceMotion}
-      style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
+    <BottomSheetModal
+      theme={theme}
+      isDark={isDark}
+      onClose={onClose}
+      zIndex={55}
+      testID="relic-roadmap-sheet"
     >
-      <Pressable style={styles.backdropHit} onPress={onClose}>
-        <AnimatedFade
-          triggerKey={`relic-roadmap-sheet-${ante}`}
-          animateOnMount
-          fromOpacity={0}
-          fromTranslateY={36}
-          spring={MOTION_SPRINGS.modal}
-          durationMs={MOTION_TIMINGS.modalFade.durationMs}
-          reduceMotion={reduceMotion}
-          style={styles.sheetAnimWrap}
-        >
-          <Pressable
-            style={[
-              styles.sheet,
-              { backgroundColor: theme.bg, borderColor: theme.borderStrong },
-            ]}
-            onPress={(e) => e.stopPropagation()}
-          >
-        <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
-
-        <View style={styles.header}>
+      {({ close }) => (
+        <>
+          <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
               {t('relic.roadmap_title', { n: ante })}
@@ -187,48 +160,22 @@ export function RelicRoadmapSheet({
           })}
         </View>
 
-        <AppButton
-          label={t('relic.continue')}
-          size="m"
-          variant="primary"
-          fullWidth
-          theme={theme}
-          isDark={isDark}
-          onPress={onClose}
-        />
-          </Pressable>
-        </AnimatedFade>
-      </Pressable>
-    </AnimatedFade>
+          <AppButton
+            label={t('relic.continue')}
+            size="m"
+            variant="primary"
+            fullWidth
+            theme={theme}
+            isDark={isDark}
+            onPress={close}
+          />
+        </>
+      )}
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    position: 'absolute',
-    inset: 0,
-    zIndex: 55,
-  },
-  backdropHit: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheetAnimWrap: {
-    width: '100%',
-  },
-  sheet: {
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    borderTopWidth: BORDER_WIDTH.thin,
-    padding: SPACING.s4,
-    gap: SPACING.s4,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: RADIUS.full,
-    alignSelf: 'center',
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

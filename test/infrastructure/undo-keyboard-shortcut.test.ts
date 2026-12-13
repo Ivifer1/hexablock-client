@@ -20,34 +20,40 @@ function createKeyEvent(
 }
 
 describe('isUndoKeyboardShortcut (UC-003)', () => {
-  it('should_match_cmd_z_and_ctrl_z_case_insensitively', () => {
-    expect(isUndoKeyboardShortcut(createKeyEvent({ metaKey: true, key: 'z' }))).toBe(true);
-    expect(isUndoKeyboardShortcut(createKeyEvent({ metaKey: true, key: 'Z' }))).toBe(true);
-    expect(isUndoKeyboardShortcut(createKeyEvent({ ctrlKey: true, key: 'z' }))).toBe(true);
-    expect(isUndoKeyboardShortcut(createKeyEvent({ ctrlKey: true, key: 'Z' }))).toBe(true);
+  it('should_match_cmd_z_and_ctrl_z_case_insensitively_when_pressed', () => {
+    // Arrange
+    const events = [
+      createKeyEvent({ metaKey: true, key: 'z' }),
+      createKeyEvent({ metaKey: true, key: 'Z' }),
+      createKeyEvent({ ctrlKey: true, key: 'z' }),
+      createKeyEvent({ ctrlKey: true, key: 'Z' }),
+    ];
+
+    // Act
+    const matches = events.map((event) => isUndoKeyboardShortcut(event));
+
+    // Assert
+    expect(matches).toEqual([true, true, true, true]);
   });
 
-  it('should_ignore_redo_plain_keys_alt_repeats_and_editable_targets', () => {
-    // Plain key without Cmd/Ctrl
-    expect(isUndoKeyboardShortcut(createKeyEvent({ key: 'z' }))).toBe(false);
-    // Redo shortcuts (Shift+Cmd+Z / Shift+Ctrl+Z)
-    expect(isUndoKeyboardShortcut(createKeyEvent({ metaKey: true, shiftKey: true }))).toBe(false);
-    expect(isUndoKeyboardShortcut(createKeyEvent({ ctrlKey: true, shiftKey: true }))).toBe(false);
-    // Alt modifier or wrong key or key repeat
-    expect(isUndoKeyboardShortcut(createKeyEvent({ ctrlKey: true, altKey: true }))).toBe(false);
-    expect(isUndoKeyboardShortcut(createKeyEvent({ metaKey: true, key: 'y' }))).toBe(false);
-    expect(isUndoKeyboardShortcut(createKeyEvent({ metaKey: true, repeat: true }))).toBe(false);
-    // Editable form targets
-    expect(
-      isUndoKeyboardShortcut(createKeyEvent({ metaKey: true, target: { tagName: 'INPUT' } })),
-    ).toBe(false);
-    expect(
-      isUndoKeyboardShortcut(createKeyEvent({ ctrlKey: true, target: { tagName: 'TEXTAREA' } })),
-    ).toBe(false);
-    expect(
-      isUndoKeyboardShortcut(
-        createKeyEvent({ metaKey: true, target: { isContentEditable: true } }),
-      ),
-    ).toBe(false);
+  it('should_ignore_shortcut_when_redo_plain_alt_repeat_or_editable_target', () => {
+    // Arrange
+    const ignoredEvents = [
+      createKeyEvent({ key: 'z' }),
+      createKeyEvent({ metaKey: true, shiftKey: true }),
+      createKeyEvent({ ctrlKey: true, shiftKey: true }),
+      createKeyEvent({ ctrlKey: true, altKey: true }),
+      createKeyEvent({ metaKey: true, key: 'y' }),
+      createKeyEvent({ metaKey: true, repeat: true }),
+      createKeyEvent({ metaKey: true, target: { tagName: 'INPUT' } }),
+      createKeyEvent({ ctrlKey: true, target: { tagName: 'TEXTAREA' } }),
+      createKeyEvent({ metaKey: true, target: { isContentEditable: true } }),
+    ];
+
+    // Act
+    const matches = ignoredEvents.map((event) => isUndoKeyboardShortcut(event));
+
+    // Assert
+    expect(matches.every((matched) => matched === false)).toBe(true);
   });
 });
