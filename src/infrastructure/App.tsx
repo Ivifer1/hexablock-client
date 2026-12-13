@@ -29,6 +29,7 @@ import type {
 } from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
 import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
+import { CellShapeProvider } from './board';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
@@ -255,6 +256,7 @@ export default function App() {
   const [isBooting, setIsBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('HOME');
   const linesElapsedSecondsRef = useRef(0);
+  const fitElapsedSecondsRef = useRef(0);
   const pointsLoadRequestRef = useRef(0);
   const [homeView, setHomeView] = useState<HomeViewDTO | null>(
     () => compositionRoot.homeOutput.current ?? null,
@@ -553,7 +555,7 @@ export default function App() {
     const unsubscribeFitGame = compositionRoot.fitPlayOutput.subscribe((nextView) => {
       setFitPlayView(nextView);
       if (nextView.isWon) {
-        compositionRoot.presentFitVictory(nextView);
+        compositionRoot.presentFitVictory(nextView, fitElapsedSecondsRef.current);
         setActiveScreen('VICTORY');
       }
     });
@@ -718,6 +720,9 @@ export default function App() {
                   fitPlayView.gameId,
                   fitPlayView.levelNumber,
                 );
+              }}
+              onElapsedSecondsChange={(seconds) => {
+                fitElapsedSecondsRef.current = seconds;
               }}
             />,
           )
@@ -983,11 +988,13 @@ export default function App() {
   };
 
   return (
-    <SoundProvider player={compositionRoot.soundEffectPlayer}>
-      <MotionRoot style={{ backgroundColor: theme.bg }}>
-        {renderActiveScreen()}
-      </MotionRoot>
-    </SoundProvider>
+    <CellShapeProvider strategy={compositionRoot.cellShapeStrategy}>
+      <SoundProvider player={compositionRoot.soundEffectPlayer}>
+        <MotionRoot style={{ backgroundColor: theme.bg }}>
+          {renderActiveScreen()}
+        </MotionRoot>
+      </SoundProvider>
+    </CellShapeProvider>
   );
 }
 

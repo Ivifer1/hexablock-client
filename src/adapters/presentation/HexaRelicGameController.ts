@@ -22,6 +22,8 @@ import {
   RecordProgressUseCase,
   StartGameUseCase,
   type ApplyMoveRequest,
+  type RecordProgressRequest,
+  type RecordProgressResponse,
 } from '../../application/use-cases';
 import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { SeededRandom } from '../../domain/random/seeded-random';
@@ -60,7 +62,10 @@ export class HexaRelicGameController
   private readonly output: IRoguelikeOutputPort;
   private readonly catalog: IGameModeCatalog;
   private readonly progressRepository?: IProgressRepository;
-  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly recordProgressUseCase?: IUseCase<
+    RecordProgressRequest,
+    RecordProgressResponse
+  >;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
   private readonly aspectPipeline?: IUseCaseAspectPipeline;
@@ -86,9 +91,12 @@ export class HexaRelicGameController
     this.output = config.output;
     this.catalog = config.catalog;
     this.progressRepository = config.progressRepository;
-    this.recordProgressUseCase = config.progressRepository
-      ? new RecordProgressUseCase(config.progressRepository)
-      : undefined;
+    if (config.progressRepository) {
+      const baseRecordProgress = new RecordProgressUseCase(config.progressRepository);
+      this.recordProgressUseCase = config.aspectPipeline
+        ? config.aspectPipeline.decorate(baseRecordProgress, 'relic.record_progress')
+        : baseRecordProgress;
+    }
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
     this.aspectPipeline = config.aspectPipeline;
@@ -337,8 +345,9 @@ export class HexaRelicGameController
     try {
       await this.recordProgressUseCase.execute({
         variantId: this.activeGameId,
-        status: GameStatus.LOST,
+        status: this.engine?.getState().status ?? GameStatus.PLAYING,
         score,
+        isCheckpoint: true,
       });
     } catch {
       // Offline or guest persistence failures never interrupt gameplay.

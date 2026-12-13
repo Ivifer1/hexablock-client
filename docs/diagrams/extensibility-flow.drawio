@@ -1,0 +1,37 @@
+<mxfile host="app.diagrams.net" pages="1">
+  <diagram name="Extensibility Flow (OCP)" id="extensibility-flow">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="820" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="HexaBlock Suite — Open/Closed Extensibility (Adding a 5th Variant or Swapping Board Geometry)" style="text;html=0;fontSize=22;fontStyle=1;align=left;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1320" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="core" value="UNMODIFIED GENERIC CORE (0 Edits Required)&#10;GameEngine&lt;TCell, TMove, TState&gt;&#10;TurnExecutionService · MoveHistory · Board / HexBoard&#10;StartGameUseCase · ApplyMoveUseCase · UndoRedoUseCase · RecordProgressUseCase&#10;StandardUseCaseAspectPipeline (Timing + Logging + ErrorHandling)" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="620" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ports" value="EXTENSION POINTS (Contracts &amp; Strategies)&#10;1. IGameVariantFactory (Abstract Factory per game)&#10;2. IGameRules / IScoringPolicy / IProgressModel / IPieceSource&#10;3. IBoardShapeModifier &amp; IGridGeometryFactory&#10;4. ICellGeometryShapeStrategy (Hex &lt;-&gt; Circle in 1 line)&#10;5. ModeNavigationRegistry &amp; DEFAULT_HOME_MODE_REGISTRATIONS" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FEE2E2;strokeColor=#B91C1C;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#7F1D1D;" vertex="1" parent="1">
+          <mxGeometry x="720" y="90" width="640" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ext1" value="Extension A: New Game Variant (Proven with Hexa Relic)&#10;+ src/domain/variants/&lt;new-variant&gt;/ (Rules, Scoring, Factory)&#10;+ Register GameModeRegistration in homeModeRegistrations.ts&#10;+ Register screen route in ModeNavigationRegistry&#10;= 0 edits to GameEngine, TurnExecutionService, Use Cases, or App.tsx" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#DCFCE7;strokeColor=#15803D;strokeWidth=2;fontSize=13;fontColor=#14532D;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="620" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="ext2" value="Extension B: Board Cell Visual Geometry (Hex -&gt; Circle)&#10;+ Implement ICellGeometryShapeStrategy (CircleCellShapeStrategy)&#10;+ Swap 1 line in CompositionRoot (cellShapeStrategy)&#10;+ CellShapeProvider propagates to GameBoardView, HexTileSvg,&#10;  MergeBoardMotionOverlay, RoguelikeGameScreen &amp; OnlineLevelMiniMap&#10;= 0 edits to domain/, application/, or adapters/" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#E0E7FF;strokeColor=#4338CA;strokeWidth=2;fontSize=13;fontColor=#1E1B4B;" vertex="1" parent="1">
+          <mxGeometry x="720" y="310" width="640" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="ext3" value="Extension C: New Scoring Rule / Map Modifier / Infrastructure Adapter&#10;+ Implement IScoringModifier / IBoardShapeModifier / IProgressRepository&#10;+ Compose via CompositeScoringPolicy / CompositeBoardShapeModifier / CompositionRoot&#10;= Verified automatically by npm run check:solid (ESLint + tsc + LSP/Layer/SOLID tests)" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=2;fontSize=13;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="530" width="1320" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#334155;strokeWidth=2;" edge="1" source="core" target="ports" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#15803D;strokeWidth=2;" edge="1" source="ports" target="ext1" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#4338CA;strokeWidth=2;" edge="1" source="ports" target="ext2" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
