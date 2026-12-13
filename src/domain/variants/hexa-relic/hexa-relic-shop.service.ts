@@ -94,7 +94,7 @@ function buildOpenedPack(
         name: def.name,
         description: `+${def.upgradeChips} Base y +${def.upgradeMult} Mult`,
         iconKey: patKey,
-        accentColor: '#7C3AED',
+        accentColor: 'violet',
       });
     });
     return Object.freeze({ packKind: kind, packName, options: Object.freeze(options) });

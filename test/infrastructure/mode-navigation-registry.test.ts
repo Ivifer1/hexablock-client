@@ -22,11 +22,11 @@ describe('ModeNavigationRegistry', () => {
     expect(calls).toEqual(['open:merge', 'restart:hexa-merge']);
   });
 
-  it('should_support_adding_a_fifth_variant_without_modifying_existing_handlers', () => {
+  it('should_support_adding_a_fifth_variant_with_a_custom_screen_key_when_registered', () => {
     // Arrange
     const calls: string[] = [];
     const registry = new ModeNavigationRegistry().register('custom-5th', {
-      screen: 'FIT_GAME',
+      screen: 'FILL_GAME',
       openLevel: (level) => calls.push(`level:${level}`),
       restart: () => calls.push('restart'),
       nextLevel: () => calls.push('next'),
@@ -39,7 +39,7 @@ describe('ModeNavigationRegistry', () => {
     handler?.nextLevel?.();
 
     // Assert
-    expect(handler?.screen).toBe('FIT_GAME');
+    expect(handler?.screen).toBe('FILL_GAME');
     expect(calls).toEqual(['level:3', 'restart', 'next']);
     expect(registry.resolve('unknown')).toBeNull();
   });

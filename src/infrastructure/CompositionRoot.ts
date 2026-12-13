@@ -983,6 +983,7 @@ export class CompositionRoot {
       progressRepository,
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
+      aspectPipeline: this.aspectPipeline,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;

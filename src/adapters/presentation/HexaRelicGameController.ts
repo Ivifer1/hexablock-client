@@ -1,3 +1,7 @@
+import {
+  AudioFeedbackUseCaseDecorator,
+  type IUseCaseAspectPipeline,
+} from '../../application/aspects';
 import type { GameId } from '../../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
@@ -10,10 +14,17 @@ import {
   type IRoguelikeShopController,
   type ISessionResettable,
   type ISoundEffectPlayer,
+  type IUseCase,
 } from '../../application/ports';
 import type { IRoguelikeOutputPort } from '../../application/ports/output';
-import { RecordProgressUseCase } from '../../application/use-cases';
-import { GameEngine } from '../../domain/engine';
+import {
+  ApplyMoveUseCase,
+  RecordProgressUseCase,
+  StartGameUseCase,
+  type ApplyMoveRequest,
+} from '../../application/use-cases';
+import { GameEngine, type MoveOutcome } from '../../domain/engine';
+import { SeededRandom } from '../../domain/random/seeded-random';
 import { GameStatus } from '../../domain/rules/game-status';
 import { HexCoord } from '../../domain/topology/hex-coord';
 import {
@@ -31,6 +42,7 @@ export interface HexaRelicGameControllerConfig {
   readonly progressRepository?: IProgressRepository;
   readonly audioListener?: IGameAudioEventListener;
   readonly sfxPlayer?: ISoundEffectPlayer;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
   readonly onExitHome: () => void;
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly seedProvider?: () => number;
@@ -51,14 +63,19 @@ export class HexaRelicGameController
   private readonly recordProgressUseCase?: RecordProgressUseCase;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
+  private readonly aspectPipeline?: IUseCaseAspectPipeline;
   private readonly onExitHome: () => void;
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly seedProvider: () => number;
 
   private engine?: GameEngine<HexaRelicCell, HexaRelicMove, HexaRelicState>;
+  private applyMoveUseCase?: IUseCase<
+    ApplyMoveRequest<HexaRelicMove>,
+    MoveOutcome<HexaRelicState>
+  >;
   private activeGameId: GameId = '';
   private titleKey = 'game.relic.name';
-  private accentColor = '#E11D48';
+  private accentColor = 'rose';
   private bestScore = 0;
   private bestScoreEpoch = 0;
   private selectedHandIndex = 0;
@@ -74,6 +91,7 @@ export class HexaRelicGameController
       : undefined;
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
+    this.aspectPipeline = config.aspectPipeline;
     this.onExitHome = config.onExitHome;
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
@@ -83,12 +101,11 @@ export class HexaRelicGameController
     const descriptor = this.catalog.findById(gameId);
     this.activeGameId = gameId;
     this.titleKey = descriptor?.nameKey ?? 'game.relic.name';
-    this.accentColor = descriptor?.accentColor ?? '#E11D48';
+    this.accentColor = descriptor?.accentColor ?? 'rose';
     this.selectedHandIndex = 0;
     this.activePowerUpId = null;
 
-    const { engine } = this.factory.createSession(this.seedProvider());
-    this.engine = engine;
+    this.bootFreshEngine();
     this.publish();
     void this.loadStoredBestScore(gameId);
   }
@@ -110,9 +127,10 @@ export class HexaRelicGameController
     const state = this.engine.getState();
 
     if (this.activePowerUpId === RELIC_POWERUP_IDS.FROST_BREAKER) {
-      this.apply({ type: 'USE_POWERUP', powerUpId: this.activePowerUpId, coord });
+      const powerUpId = this.activePowerUpId;
       this.activePowerUpId = null;
       this.publish();
+      this.apply({ type: 'USE_POWERUP', powerUpId, coord });
       return;
     }
 
@@ -125,27 +143,24 @@ export class HexaRelicGameController
       return;
     }
 
-    const ok = this.apply({
-      type: 'PLACE_TILE',
-      handIndex: this.selectedHandIndex,
-      coord,
-    });
-    if (ok) {
-      this.advanceHandSelection();
-      this.publish();
-    }
+    this.apply(
+      {
+        type: 'PLACE_TILE',
+        handIndex: this.selectedHandIndex,
+        coord,
+      },
+      () => {
+        this.advanceHandSelection();
+      },
+    );
   }
 
   public playHand(): void {
     this.activePowerUpId = null;
-    if (!this.engine) return;
-    const outcome = this.engine.applyMove({ type: 'PLAY_HAND' });
-    this.audioListener?.onMoveOutcome(outcome);
-    if (outcome.success) {
+    this.apply({ type: 'PLAY_HAND' }, () => {
       this.selectedHandIndex = 0;
       this.syncBestScore();
-      this.publish();
-    }
+    });
   }
 
   public exitToHome(): void {
@@ -157,13 +172,14 @@ export class HexaRelicGameController
       }
     }
     this.engine = undefined;
+    this.applyMoveUseCase = undefined;
     this.onExitHome();
   }
 
   public recallAll(): void {
     this.activePowerUpId = null;
-    this.apply({ type: 'RECALL_ALL' });
     this.selectedHandIndex = 0;
+    this.apply({ type: 'RECALL_ALL' });
     this.publish();
   }
 
@@ -225,11 +241,46 @@ export class HexaRelicGameController
     this.apply({ type: 'NEXT_ROUND' });
   }
 
-  private apply(move: HexaRelicMove): boolean {
-    if (!this.engine) return false;
-    const outcome = this.engine.applyMove(move);
-    this.audioListener?.onMoveOutcome(outcome);
+  private bootFreshEngine(): void {
+    const random = new SeededRandom(this.seedProvider());
+    this.engine = new GameEngine<HexaRelicCell, HexaRelicMove, HexaRelicState>({
+      rules: this.factory.createRules(random),
+      scoring: this.factory.createScoringPolicy(),
+      random,
+      undoLimit: this.factory.createUndoLimit(),
+    });
+
+    const baseStart = new StartGameUseCase(this.engine);
+    const startUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseStart, 'relic.start_game')
+      : baseStart;
+    const initialState = this.factory.createInitialState(random);
+    void startUseCase.execute({ initialState });
+
+    const baseApply = new ApplyMoveUseCase(this.engine);
+    const withAudio = this.audioListener
+      ? new AudioFeedbackUseCaseDecorator({
+          inner: baseApply,
+          audioListener: this.audioListener,
+        })
+      : baseApply;
+    this.applyMoveUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(withAudio, 'relic.apply_move')
+      : withAudio;
+  }
+
+  private apply(move: HexaRelicMove, onSuccess?: () => void): void {
+    void this.executeMove(move, onSuccess);
+  }
+
+  private async executeMove(
+    move: HexaRelicMove,
+    onSuccess?: () => void,
+  ): Promise<boolean> {
+    if (!this.applyMoveUseCase) return false;
+    const outcome = await this.applyMoveUseCase.execute({ move });
     if (outcome.success) {
+      onSuccess?.();
       this.publish();
     }
     return outcome.success;

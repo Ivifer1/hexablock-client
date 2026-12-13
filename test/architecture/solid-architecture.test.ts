@@ -50,14 +50,17 @@ const FORBIDDEN_VARIANT_LITERALS = new Set([
   'fit',
   'sort',
   'merge',
+  'relic',
   'hexa-lines',
   'hexa-fit',
   'hexa-sort',
   'hexa-merge',
+  'hexa-relic',
   'LINES',
   'FIT',
   'SORT',
   'MERGE',
+  'RELIC',
 ]);
 
 function listSourceFiles(dir: string): string[] {
