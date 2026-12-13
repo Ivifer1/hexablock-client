@@ -238,8 +238,8 @@ export class SessionIsolationTestAPI {
     expect(bobProgress ?? '').not.toContain('9999');
   }
 
-  public thenGuestStartsCleanWithoutRemoteWrites(): void {
-    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'NONE' });
+  public thenGuestRestoresLocalProgressWithoutRemoteWrites(expectedScore = 900): void {
+    expect(this.getHomeModeProgress('lines')).toEqual({ kind: 'BEST', value: expectedScore });
     expect(this.progressGets).toEqual([]);
     expect(this.progressWrites).toEqual([]);
     expect(this.scoreSubmissions).toEqual([]);

@@ -226,20 +226,18 @@ export function PointsScreen({
             [
               {
                 key: 'POINTS',
-                label: locale === 'es' ? 'Mis puntos' : 'My Points',
+                label: t('points.tab_points'),
               },
               {
                 key: 'RANKING',
-                label: locale === 'es' ? 'Ranking' : 'Leaderboard',
+                label: t('points.tab_ranking'),
               },
               {
                 key: 'FRIENDS',
                 label:
                   visiblePendingCount > 0
-                    ? `${locale === 'es' ? 'Amigos' : 'Friends'} (${visiblePendingCount})`
-                    : locale === 'es'
-                      ? 'Amigos'
-                      : 'Friends',
+                    ? `${t('points.tab_friends')} (${visiblePendingCount})`
+                    : t('points.tab_friends'),
               },
             ] as const
           ).map((tab) => {
