@@ -43,14 +43,18 @@ function createSquareShape(size: number): IBoardShape<SquareCoord> {
 }
 
 describe('Generic IBoardShapeModifier<TCoord> (OCP & geometry-agnostic extensibility)', () => {
-  it('should_carve_holes_immutably_from_hex_shape_without_mutating_base_shape', () => {
+  it('should_carve_holes_immutably_without_mutating_base_when_applied_to_hex_shape', () => {
+    // Arrange
     const base = BoardShape.hexagonal(2);
     const modifier = new CarveHolesShapeModifier<HexCoord>([
       new HexCoord(0, 0),
       new HexCoord(1, -1),
     ]);
 
+    // Act
     const modified = modifier.apply(base);
+
+    // Assert
 
     expect(base.cellCount).toBe(19);
     expect(modified.cellCount).toBe(17);
@@ -59,25 +63,33 @@ describe('Generic IBoardShapeModifier<TCoord> (OCP & geometry-agnostic extensibi
     expect(modified.contains(new HexCoord(1, 0))).toBe(true);
   });
 
-  it('should_apply_identical_carve_holes_modifier_to_non_hexagonal_grid_geometry', () => {
+  it('should_apply_identical_carve_holes_modifier_when_targeting_non_hexagonal_grid_geometry', () => {
+    // Arrange
     const square3x3 = createSquareShape(3);
     const modifier = new CarveHolesShapeModifier<SquareCoord>([new SquareCoord(1, 1)]);
 
+    // Act
     const modified = modifier.apply(square3x3);
+
+    // Assert
 
     expect(modified.cellCount).toBe(8);
     expect(modified.contains(new SquareCoord(1, 1))).toBe(false);
     expect(modified.contains(new SquareCoord(0, 0))).toBe(true);
   });
 
-  it('should_compose_multiple_shape_modifiers_in_order_via_composite_modifier', () => {
+  it('should_compose_multiple_shape_modifiers_in_order_when_using_composite_modifier', () => {
+    // Arrange
     const base = BoardShape.hexagonal(2);
     const composite = new CompositeBoardShapeModifier<HexCoord>([
       new CarveHolesShapeModifier<HexCoord>([new HexCoord(0, 0)]),
       new CarveHolesShapeModifier<HexCoord>([new HexCoord(-1, 0), new HexCoord(1, 0)]),
     ]);
 
+    // Act
     const modified = composite.apply(base);
+
+    // Assert
 
     expect(modified.cellCount).toBe(16);
     expect(modified.contains(new HexCoord(0, 0))).toBe(false);
@@ -86,8 +98,11 @@ describe('Generic IBoardShapeModifier<TCoord> (OCP & geometry-agnostic extensibi
   });
 
   it('should_throw_when_modifier_removes_all_cells_from_board_shape', () => {
+    // Arrange
     const singleCell = BoardShape.fromCoords([new HexCoord(0, 0)]);
     const modifier = new CarveHolesShapeModifier<HexCoord>([new HexCoord(0, 0)]);
+
+    // Act & Assert
 
     expect(() => modifier.apply(singleCell)).toThrow(/cannot remove every cell/i);
     expect(() => new FilteredBoardShape(singleCell, () => false)).toThrow(
@@ -95,26 +110,36 @@ describe('Generic IBoardShapeModifier<TCoord> (OCP & geometry-agnostic extensibi
     );
   });
 
-  it('should_apply_shape_modifiers_fluently_through_generic_board_builder', () => {
+  it('should_apply_shape_modifiers_fluently_when_building_board_with_generic_builder', () => {
+    // Arrange
+    const modifier = new CarveHolesShapeModifier<HexCoord>([new HexCoord(0, 0)]);
+
+    // Act
     const board = BoardBuilder.fromFactory<string, HexCoord, HexDirection>(
       new HexGeometryFactory(),
     )
       .withRegularShape(2)
-      .withShapeModifier(new CarveHolesShapeModifier<HexCoord>([new HexCoord(0, 0)]))
+      .withShapeModifier(modifier)
       .build();
+
+    // Assert
 
     expect(board.shape.cellCount).toBe(18);
     expect(board.hasCell(new HexCoord(0, 0))).toBe(false);
     expect(board.hasCell(new HexCoord(1, 0))).toBe(true);
   });
 
-  it('should_apply_injected_shape_modifier_in_hexa_sort_variant_factory', () => {
+  it('should_apply_injected_shape_modifier_when_creating_hexa_sort_variant_state', () => {
+    // Arrange
     const centerHole = new CarveHolesShapeModifier<HexCoord>([new HexCoord(0, 0)]);
 
+    // Act
     const sortFactory = new HexaSortVariantFactory({ shapeModifiers: [centerHole] });
     const sortState = sortFactory.createInitialState(
       sortFactory.createPieceSource(new SeededRandom(1)),
     );
+
+    // Assert
 
     expect(sortState.board.shape.cellCount).toBe(18);
     expect(sortState.board.hasCell(new HexCoord(0, 0))).toBe(false);

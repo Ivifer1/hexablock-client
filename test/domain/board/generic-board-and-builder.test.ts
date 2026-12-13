@@ -1,7 +1,7 @@
 import { BoardBuilderStoryAPI } from '../../support/board/board-builder-story-api';
 
 describe('Generic board-building stories', () => {
-  it('should_build_and_query_a_triangular_board', () => {
+  it('should_build_and_query_a_triangular_board_when_configured_with_triangle_geometry', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -16,7 +16,7 @@ describe('Generic board-building stories', () => {
       .thenTriangleBoardHasItsPreloadedCells();
   });
 
-  it('should_reject_a_board_without_its_required_shape', () => {
+  it('should_reject_board_construction_when_required_shape_is_missing', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -31,7 +31,7 @@ describe('Generic board-building stories', () => {
       .thenRequiredBoardDetailsAreReported();
   });
 
-  it('should_reject_a_board_without_its_required_topology', () => {
+  it('should_reject_board_construction_when_required_topology_is_missing', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -46,7 +46,7 @@ describe('Generic board-building stories', () => {
       .thenRequiredBoardDetailsAreReported();
   });
 
-  it('should_build_a_hex_board_with_its_cells', () => {
+  it('should_build_a_hex_board_with_its_cells_when_configured_with_hex_geometry', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -61,7 +61,7 @@ describe('Generic board-building stories', () => {
       .thenHexBoardHasItsCells();
   });
 
-  it('should_reject_a_cell_outside_the_hex_board', () => {
+  it('should_reject_cell_placement_when_coordinate_is_outside_the_hex_board', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -76,7 +76,7 @@ describe('Generic board-building stories', () => {
       .thenOutOfBoundsCellIsRejected();
   });
 
-  it('should_build_a_regular_triangle_from_its_geometry', () => {
+  it('should_build_a_regular_triangle_when_using_triangle_geometry_factory', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -91,7 +91,7 @@ describe('Generic board-building stories', () => {
       .thenRegularTriangleHasTheRequestedShape();
   });
 
-  it('should_build_a_regular_hexagon_from_its_geometry', () => {
+  it('should_build_a_regular_hexagon_when_using_hex_geometry_factory', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api
@@ -107,7 +107,7 @@ describe('Generic board-building stories', () => {
   });
 
 
-  it('should_transition_a_cell_from_empty_to_occupied_and_back', () => {
+  it('should_transition_a_cell_between_empty_and_occupied_when_placed_and_cleared', () => {
     // Given (Arrange)
     const api = BoardBuilderStoryAPI.create();
     api

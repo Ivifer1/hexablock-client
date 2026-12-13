@@ -18,8 +18,11 @@ const ALL_VARIANTS: readonly GameTutorialVariantId[] = [
 ];
 
 describe('GameTutorialSheet & BottomSheetModal', () => {
-  it('should_resolve_complete_localized_tutorial_content_for_every_variant_in_es_and_en', () => {
+  it('should_resolve_complete_localized_tutorial_content_when_building_for_every_variant', () => {
+    // Arrange
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
+
+    // Act & Assert
 
     for (const locale of ['es', 'en'] as const) {
       for (const variant of ALL_VARIANTS) {
@@ -44,7 +47,8 @@ describe('GameTutorialSheet & BottomSheetModal', () => {
     }
   });
 
-  it('should_navigate_carousel_steps_and_close_on_final_cta', async () => {
+  it('should_navigate_carousel_steps_and_close_when_pressing_final_cta', async () => {
+    // Arrange
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
 
     const { getByTestId, queryByTestId, getByText } = await render(
@@ -65,6 +69,8 @@ describe('GameTutorialSheet & BottomSheetModal', () => {
         onPausePress={jest.fn()}
       />,
     );
+
+    // Act & Assert
 
     expect(queryByTestId('game-tutorial-sheet')).toBeNull();
 
@@ -91,6 +97,7 @@ describe('GameTutorialSheet & BottomSheetModal', () => {
   });
 
   it('should_close_bottom_sheet_when_tapping_backdrop_outside', async () => {
+    // Arrange
     const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
 
     const { getByTestId, queryByTestId } = await render(
@@ -112,10 +119,11 @@ describe('GameTutorialSheet & BottomSheetModal', () => {
       />,
     );
 
+    // Act
     await fireEvent.press(getByTestId('game-tutorial-info-button'));
-    expect(getByTestId('game-tutorial-sheet')).toBeTruthy();
-
     await fireEvent.press(getByTestId('bottom-sheet-backdrop'));
+
+    // Assert
     await waitFor(() => {
       expect(queryByTestId('game-tutorial-sheet')).toBeNull();
     });

@@ -1,7 +1,7 @@
 import { GameRulesTestAPI } from '../../support/rules/game-rules.test-api';
 
 describe('Turn lifecycle behavior', () => {
-  it('should_allow_a_move_on_an_empty_interior_cell', () => {
+  it('should_allow_move_when_target_is_an_empty_interior_cell', () => {
     // Given (Arrange)
     const api = GameRulesTestAPI.create()
       .givenAnArenaWithAnOccupiedCenterCell();
@@ -15,7 +15,7 @@ describe('Turn lifecycle behavior', () => {
       .thenTheMoveIsLegal();
   });
 
-  it('should_reject_moves_on_occupied_or_outside_cells', () => {
+  it('should_reject_moves_when_target_cell_is_occupied_or_outside_arena', () => {
     // Given (Arrange)
     const occupiedCell = GameRulesTestAPI.create()
       .givenAnArenaWithAnOccupiedCenterCell();
@@ -31,7 +31,7 @@ describe('Turn lifecycle behavior', () => {
     outsideCell.thenTheMoveIsRejected();
   });
 
-  it('should_create_a_new_game_snapshot_without_mutating_the_previous_snapshot', () => {
+  it('should_create_new_snapshot_without_mutating_previous_when_applying_legal_move', () => {
     // Given (Arrange)
     const api = GameRulesTestAPI.create()
       .givenAFreshPlayingArena();
@@ -45,7 +45,7 @@ describe('Turn lifecycle behavior', () => {
       .thenThePreviousSnapshotIsUnchangedAndTheMoveCreatesANewSnapshot();
   });
 
-  it('should_reject_a_move_outside_the_arena', () => {
+  it('should_reject_move_when_target_is_outside_the_arena', () => {
     // Given (Arrange)
     const api = GameRulesTestAPI.create()
       .givenAFreshPlayingArena();
@@ -115,7 +115,7 @@ describe('Turn lifecycle behavior', () => {
       .thenTheGameRemainsInProgress();
   });
 
-  it('should_award_combo_points_multiplier_and_victory_stars', () => {
+  it('should_award_combo_points_multiplier_and_stars_when_scoring_winning_combo', () => {
     // Given (Arrange)
     const api = GameRulesTestAPI.create()
       .givenAWinningComboTransition();

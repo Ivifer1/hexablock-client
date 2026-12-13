@@ -19,30 +19,34 @@ function TestHost({
 }
 
 describe('resolveArrowChordDirection & useHexArrowKeyboardControls (FR-019)', () => {
-  it('should_map_all_six_arrow_and_diagonal_chord_combinations_to_hex_directions', () => {
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowRight']))).toBe(HexDirection.EAST);
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowLeft']))).toBe(HexDirection.WEST);
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowRight', 'ArrowDown']))).toBe(
-      HexDirection.SOUTHEAST,
-    );
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowLeft', 'ArrowUp']))).toBe(
-      HexDirection.NORTHWEST,
-    );
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowRight', 'ArrowUp']))).toBe(
-      HexDirection.NORTHEAST,
-    );
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowLeft', 'ArrowDown']))).toBe(
-      HexDirection.SOUTHWEST,
-    );
+  it('should_map_all_six_arrow_and_diagonal_chord_combinations_when_resolving_directions', () => {
+    // Arrange
+    const validChords: [ArrowKey[], HexDirection][] = [
+      [['ArrowRight'], HexDirection.EAST],
+      [['ArrowLeft'], HexDirection.WEST],
+      [['ArrowRight', 'ArrowDown'], HexDirection.SOUTHEAST],
+      [['ArrowLeft', 'ArrowUp'], HexDirection.NORTHWEST],
+      [['ArrowRight', 'ArrowUp'], HexDirection.NORTHEAST],
+      [['ArrowLeft', 'ArrowDown'], HexDirection.SOUTHWEST],
+    ];
+    const invalidChords: ArrowKey[][] = [
+      ['ArrowUp'],
+      ['ArrowDown'],
+      ['ArrowLeft', 'ArrowRight'],
+      ['ArrowUp', 'ArrowDown'],
+    ];
 
-    // Pure vertical or opposite chords resolve to null
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowUp']))).toBeNull();
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowDown']))).toBeNull();
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowLeft', 'ArrowRight']))).toBeNull();
-    expect(resolveArrowChordDirection(new Set<ArrowKey>(['ArrowUp', 'ArrowDown']))).toBeNull();
+    // Act
+    const validResults = validChords.map(([keys]) => resolveArrowChordDirection(new Set(keys)));
+    const invalidResults = invalidChords.map((keys) => resolveArrowChordDirection(new Set(keys)));
+
+    // Assert
+    expect(validResults).toEqual(validChords.map(([, expected]) => expected));
+    expect(invalidResults).toEqual([null, null, null, null]);
   });
 
-  it('should_trigger_diagonal_chords_without_accidental_horizontal_moves_and_support_single_taps', async () => {
+  it('should_trigger_diagonal_chords_and_single_taps_when_using_keyboard_controls', async () => {
+    // Arrange
     jest.useFakeTimers();
     const keydownListeners = new Set<(event: unknown) => void>();
     const keyupListeners = new Set<(event: unknown) => void>();
@@ -75,7 +79,7 @@ describe('resolveArrowChordDirection & useHexArrowKeyboardControls (FR-019)', ()
       const slides: HexDirection[] = [];
       await render(<TestHost enabled onSlide={(dir) => slides.push(dir)} />);
 
-      // 1. Diagonal chord (→ then ↓ within grace window): fires ONLY SOUTHEAST
+      // Act: 1. Diagonal chord (→ then ↓ within grace window): fires ONLY SOUTHEAST
       await act(async () => {
         fireKey('keydown', 'ArrowRight');
         jest.advanceTimersByTime(20);
@@ -127,6 +131,7 @@ describe('resolveArrowChordDirection & useHexArrowKeyboardControls (FR-019)', ()
         jest.advanceTimersByTime(DEFAULT_ARROW_CHORD_WINDOW_MS);
         fireKey('keyup', 'ArrowRight');
       });
+      // Assert
       expect(slides[5]).toBe(HexDirection.EAST);
       expect(slides).toHaveLength(6);
     } finally {

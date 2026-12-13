@@ -16,20 +16,23 @@ function createThemeController(): IThemeController {
 }
 
 describe('Skeleton loading states', () => {
-  it('should_render_skeleton_placeholder_with_requested_dimensions_and_theme', async () => {
-    // Given & When
+  it('should_render_skeleton_placeholder_when_configured_with_dimensions_and_theme', async () => {
+    // Arrange
+    const props = { width: 120, height: 16, radius: 8 };
+
+    // Act
     const { getByTestId } = await render(
       <Skeleton
         testID="sample-skeleton"
-        width={120}
-        height={16}
-        radius={8}
+        width={props.width}
+        height={props.height}
+        radius={props.radius}
         theme={DARK_THEME}
         isDark
       />,
     );
 
-    // Then
+    // Assert
     const node = getByTestId('sample-skeleton');
     expect(node.props.style).toEqual(
       expect.objectContaining({
@@ -41,7 +44,7 @@ describe('Skeleton loading states', () => {
   });
 
   it('should_render_points_skeleton_when_points_screen_is_loading', async () => {
-    // Given & When
+    // Arrange & Act
     const { getByTestId } = await render(
       <PointsScreen
         displayName="Alice"
@@ -57,12 +60,12 @@ describe('Skeleton loading states', () => {
       />,
     );
 
-    // Then
+    // Assert
     expect(getByTestId('points-loading-skeleton')).toBeTruthy();
   });
 
   it('should_render_level_selection_skeleton_grid_when_kind_is_loading', async () => {
-    // Given & When
+    // Arrange & Act
     const { getByTestId } = await render(
       <LevelSelectionStateCard
         kind="LOADING"
@@ -72,7 +75,7 @@ describe('Skeleton loading states', () => {
       />,
     );
 
-    // Then
+    // Assert
     expect(getByTestId('level-selection-loading-indicator')).toBeTruthy();
   });
 });

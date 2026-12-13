@@ -91,7 +91,7 @@ function createFakeAudioContext(initialState: 'suspended' | 'running' = 'suspend
 }
 
 describe('WebAudioSynthDriver', () => {
-  it('synthesizes oscillator steps and resumes a suspended AudioContext when playing a registered cue', () => {
+  it('should_synthesize_oscillator_steps_and_resume_context_when_playing_registered_cue', () => {
     // Given
     const fake = createFakeAudioContext();
     const driver = new WebAudioSynthDriver({ contextFactory: () => fake.ctx });
@@ -106,7 +106,7 @@ describe('WebAudioSynthDriver', () => {
     expect(fake.oscillators[1]?.frequencies[0]).toBeCloseTo(659.25);
   });
 
-  it('degrades silently without throwing when AudioContext is unavailable (LSP)', () => {
+  it('should_degrade_silently_without_throwing_when_audio_context_is_unavailable', () => {
     // Given
     const driver = new WebAudioSynthDriver({ contextFactory: () => null });
 
@@ -120,7 +120,7 @@ describe('WebAudioSynthDriver', () => {
     }).not.toThrow();
   });
 
-  it('allows registering custom cues without modifying the driver (OCP)', () => {
+  it('should_play_custom_cue_without_modifying_driver_when_registered', () => {
     // Given
     const fake = createFakeAudioContext();
     const driver = new WebAudioSynthDriver({ contextFactory: () => fake.ctx });
@@ -136,7 +136,7 @@ describe('WebAudioSynthDriver', () => {
     expect(fake.oscillators[0]?.frequencies[0]).toBe(880);
   });
 
-  it('plays, pauses, resumes, and stops looping synth music tracks via injected scheduler', () => {
+  it('should_control_looping_synth_music_tracks_when_scheduler_is_injected', () => {
     // Given
     const fake = createFakeAudioContext('running');
     const ticks: (() => void)[] = [];
@@ -181,7 +181,7 @@ describe('WebAudioSynthDriver', () => {
 });
 
 describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
-  it('resolves every standard sound effect and UI extension cue through AudioCatalog', () => {
+  it('should_resolve_every_standard_and_ui_cue_when_using_default_synth_catalog', () => {
     // Given
     const catalog = new AudioCatalog({ sfx: DEFAULT_SYNTH_SFX_CATALOG });
 
@@ -194,14 +194,18 @@ describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
     }
   });
 
-  it('keeps UI toggle and tap as crisp microsounds and distinguishes icon taps from piece selection/placement', () => {
+  it('should_keep_ui_microsounds_crisp_and_distinct_when_comparing_default_synth_cues', () => {
+    // Arrange
     const toggleCue = DEFAULT_SYNTH_CUES['synth:ui.toggle'];
     const tapCue = DEFAULT_SYNTH_CUES['synth:ui.tap'];
     const pieceSelectCue = DEFAULT_SYNTH_CUES['synth:game.piece.select'];
     const piecePlaceCue = DEFAULT_SYNTH_CUES['synth:game.piece.place'];
 
+    // Act
     const cueTotalDuration = (steps: readonly { durationSec: number; delaySec?: number }[]) =>
       Math.max(...steps.map((s) => (s.delaySec ?? 0) + s.durationSec));
+
+    // Assert
 
     expect(toggleCue).toBeDefined();
     expect(tapCue).toBeDefined();
@@ -220,8 +224,11 @@ describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
     expect(tapCue!.steps[0]?.frequencyHz).not.toBe(piecePlaceCue!.steps[0]?.frequencyHz);
   });
 
-  it('resolves every standard and UI extension cue in DEFAULT_NATIVE_SFX_CATALOG', () => {
+  it('should_resolve_every_standard_and_ui_cue_when_using_default_native_catalog', () => {
+    // Arrange
     const catalog = new AudioCatalog({ sfx: DEFAULT_NATIVE_SFX_CATALOG });
+
+    // Act & Assert
 
     for (const id of Object.values(STANDARD_SOUND_EFFECTS)) {
       expect(catalog.resolveSfx(id)).toBeDefined();
@@ -231,7 +238,8 @@ describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
     }
   });
 
-  it('resolves menu, gameplay, and relic tracks in both synth and native music catalogs', () => {
+  it('should_resolve_menu_gameplay_and_relic_tracks_when_querying_music_catalogs', () => {
+    // Arrange
     const synthCatalog = new AudioCatalog({ music: DEFAULT_SYNTH_MUSIC_CATALOG });
     const nativeCatalog = new AudioCatalog({ music: DEFAULT_NATIVE_MUSIC_CATALOG });
     const expectedTracks = [
@@ -239,6 +247,8 @@ describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
       STANDARD_MUSIC_TRACKS.GAMEPLAY,
       EXTENDED_MUSIC_TRACKS.RELIC,
     ];
+
+    // Act & Assert
 
     for (const trackId of expectedTracks) {
       const synthKey = synthCatalog.resolveMusic(trackId);
@@ -250,7 +260,7 @@ describe('DEFAULT_SYNTH_SFX_CATALOG', () => {
 });
 
 describe('SoundProvider UI microsound integration', () => {
-  it('plays UI_TAP via the injected ISoundEffectPlayer when AppButton is pressed', async () => {
+  it('should_play_ui_tap_via_injected_player_when_app_button_is_pressed', async () => {
     // Given
     const played: SoundEffectId[] = [];
     const player: ISoundEffectPlayer = {
