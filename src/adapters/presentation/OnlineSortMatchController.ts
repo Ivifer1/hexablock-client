@@ -455,6 +455,7 @@ export class OnlineSortMatchController implements IOnlineMatchController {
       countingDown,
       waiting: match.status === 'waiting',
       ready: mine.ready,
+      opponentReady: other.ready,
       finished: mine.finished,
       opponentFinished: other.finished,
       abandoned: mine.abandoned,

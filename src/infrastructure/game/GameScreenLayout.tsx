@@ -53,6 +53,8 @@ export interface GamePrimaryMetric {
   readonly accented?: boolean;
   readonly labelAccentColor?: string;
   readonly valueAccentColor?: string;
+  readonly topAccessory?: ReactNode;
+  readonly reserveTopAccessorySpace?: boolean;
   readonly testID?: string;
   readonly accessibilityLabel?: string;
 }
@@ -268,48 +270,81 @@ export function GameScreenLayout({
               />
             </View>
           ) : null}
-          <View style={styles.scores}>
-            {primaryMetrics.map((metric, idx) => (
-              <View key={metric.key} style={styles.metricGroup}>
-                {idx > 0 ? <View style={styles.scoreDivider} /> : null}
-                <View style={styles.scoreColumn}>
-                  <Text
+          <View
+            style={[
+              styles.scores,
+              primaryMetrics.length >= 3 && styles.scoresCompact,
+            ]}
+          >
+            {primaryMetrics.map((metric, idx) => {
+              const hasTopSlot = primaryMetrics.some(
+                (item) => Boolean(item.topAccessory) || Boolean(item.reserveTopAccessorySpace),
+              );
+              const isCompact = primaryMetrics.length >= 3;
+              return (
+                <View
+                  key={metric.key}
+                  style={[styles.metricGroup, isCompact && styles.metricGroupCompact]}
+                >
+                  {idx > 0 ? (
+                    <View
+                      style={[
+                        styles.scoreDivider,
+                        isCompact && styles.scoreDividerCompact,
+                        hasTopSlot && styles.scoreDividerWithTopSlot,
+                      ]}
+                    />
+                  ) : null}
+                  <View
                     style={[
-                      styles.scoreLabel,
-                      metric.labelAccentColor ? { color: metric.labelAccentColor } : null,
+                      styles.scoreColumn,
+                      isCompact && styles.scoreColumnCompact,
                     ]}
                   >
-                    {metric.label}
-                  </Text>
-                  <AnimatedPulse
-                    triggerKey={String(metric.value)}
-                    fromScale={1.14}
-                    spring={MOTION_SPRINGS.snappy}
-                    reduceMotion={reduceMotion}
-                  >
+                    {hasTopSlot ? (
+                      <View style={styles.topAccessorySlot}>
+                        {metric.topAccessory ?? null}
+                      </View>
+                    ) : null}
                     <Text
-                      testID={metric.testID}
-                      accessibilityLabel={metric.accessibilityLabel}
                       style={[
-                        metric.accented ? styles.accentValue : styles.primaryValue,
-                        metric.valueAccentColor ? { color: metric.valueAccentColor } : null,
+                        styles.scoreLabel,
+                        metric.labelAccentColor ? { color: metric.labelAccentColor } : null,
                       ]}
                     >
-                      {metric.value}
+                      {metric.label}
                     </Text>
-                  </AnimatedPulse>
-                  {metric.subtitle ? (
-                    <Text
-                      testID={metric.subtitleTestID}
-                      style={styles.metricSubtitle}
-                      numberOfLines={1}
+                    <AnimatedPulse
+                      triggerKey={String(metric.value)}
+                      fromScale={1.14}
+                      spring={MOTION_SPRINGS.snappy}
+                      reduceMotion={reduceMotion}
                     >
-                      {metric.subtitle}
-                    </Text>
-                  ) : null}
+                      <Text
+                        testID={metric.testID}
+                        accessibilityLabel={metric.accessibilityLabel}
+                        style={[
+                          metric.accented ? styles.accentValue : styles.primaryValue,
+                          isCompact && styles.compactValue,
+                          metric.valueAccentColor ? { color: metric.valueAccentColor } : null,
+                        ]}
+                      >
+                        {metric.value}
+                      </Text>
+                    </AnimatedPulse>
+                    {metric.subtitle ? (
+                      <Text
+                        testID={metric.subtitleTestID}
+                        style={styles.metricSubtitle}
+                        numberOfLines={1}
+                      >
+                        {metric.subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
           {metricsFooter ? (
             <View style={styles.metricsFooter}>{metricsFooter}</View>
@@ -443,10 +478,16 @@ function createStyles(theme: Theme, accentColor: string) {
       justifyContent: 'center',
       gap: SPACING.s6,
     },
+    scoresCompact: {
+      gap: SPACING.s3,
+    },
     metricGroup: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: SPACING.s6,
+    },
+    metricGroupCompact: {
+      gap: SPACING.s3,
     },
     scoreDivider: {
       width: BORDER_WIDTH.thin,
@@ -454,9 +495,24 @@ function createStyles(theme: Theme, accentColor: string) {
       alignSelf: 'center',
       backgroundColor: theme.borderDefault,
     },
+    scoreDividerCompact: {
+      height: 30,
+    },
+    scoreDividerWithTopSlot: {
+      marginTop: 14,
+    },
     scoreColumn: {
       alignItems: 'center',
       minWidth: 84,
+    },
+    scoreColumnCompact: {
+      minWidth: 68,
+    },
+    topAccessorySlot: {
+      height: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
     },
     scoreLabel: {
       fontSize: TYPOGRAPHY.overline.fontSize,
@@ -480,6 +536,10 @@ function createStyles(theme: Theme, accentColor: string) {
       fontWeight: '800',
       color: accentColor,
       fontVariant: ['tabular-nums'],
+    },
+    compactValue: {
+      fontSize: 28,
+      lineHeight: 34,
     },
     metricSubtitle: {
       marginTop: 2,
