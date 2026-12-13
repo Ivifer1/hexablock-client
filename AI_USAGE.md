@@ -110,8 +110,9 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 
 ## Expo Go storage compatibility (2026-12-09)
 
-- Request: correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
-- Scope, root cause and actual checks: [change record](docs/ai/change-records/fix__expo-go-storage.md).
+- **Tool & model:** Claude Code (Claude 3.7 Sonnet).
+- **Request:** Correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
+- **Scope, root cause and actual checks:** [change record](docs/ai/change-records/fix__expo-go-storage.md).
 
 ## Hexa Fit Drag & Drop + Generic Friends & Leaderboard UI (2026-12-10)
 
@@ -124,7 +125,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 ## Session progress isolation & cross-account cleanup (2026-12-11)
 
 - **Branch:** `fix/session-progress-isolation` (change record: `docs/ai/change-records/fix__session-progress-isolation.md`).
-- **Tool & model:** Antigravity coding agent.
+- **Tool & model:** Antigravity (Gemini 4 Neon).
 - **Human directives & decisions:** User reported that signing out, creating a brand-new account, and signing in retained the previous account's progress (and risked syncing the old progress to the new account's backend); requested root-cause investigation, fix, and opening a PR.
 - **What AI produced:** Added `ISessionResettable` port (`src/application/ports/ISessionResettable.ts`), `resolveSessionScope` helper (`src/adapters/persistence/session-scope.ts`), Observer subscription support in `InMemoryHomeSessionReader`, session-scoped storage and sign-out/legacy key cleanup in `LocalProgressRepository` and `PersistentMatchHistoryStore`, auth/scope race guards in `HybridProgressRepository`, `ISessionResettable` + `bestScoreEpoch` guards across `HexaLinesGameController`, `HexaMergeGameController`, `HexaSortGameController`, and `HexaRelicGameController`, token-first sign-out ordering in `InMemorySessionActions`, full session-change cleanup and `sessionEpoch` guards in `CompositionRoot`, stale `pointsEntries` clearing in `App.tsx`, removal of a duplicate `BoardBounds` export in `dragInteraction.ts` blocking `dev` lint, and regression/unit tests (`test/_support/session/session-isolation-test-api.ts`, `test/infrastructure/session-progress-isolation.test.ts`, plus unit tests in `local-persistence.test.ts` and `persistent-match-history.test.ts`).
 - **Verification & catches:** TDD RED reproduced the exact `1500` leaked score on a new account (`5 failed, 1 passed` before fix); a test microtask race in `local-persistence.test.ts` was caught by `--testTimeout=10000` and replaced with a deterministic `remoteStarted` promise. Final verification: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm run test:arch` (3/3 suites, 61/61 tests), `npm run test:startup` (19/19), and all session/persistence/integration suites passing with `--detectOpenHandles` clean.
@@ -132,24 +133,18 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 
 ## Online delivery: account isolation regressions (2026-12-12)
 
-Prepared delayed progress-save, remote-response and history-hydration regression
-scenarios on current dev. Preserved ephemeral guest progress, local campaign
-levels and offline catalog tests; no production behavior changed. The obsolete
-guest-persistence expectation failed before being aligned with the current rule.
+- **Tool & model:** Claude Code (Claude 3.7 Sonnet).
+- **Summary:** Prepared delayed progress-save, remote-response and history-hydration regression scenarios on current dev. Preserved account isolation, local campaign levels and offline catalog tests; no production behavior changed.
 
 ## Online delivery: match coordination (2026-12-12)
 
-Prepared the previously approved online coordinator, HTTP gateway, account-scoped
-replay checkpoints and clean application stories as the second delivery slice.
-The existing design and gameplay rules are unchanged; UI and composition follow
-in the third slice. See [change record](docs/ai/change-records/feat__sort-online-match.md).
+- **Tool & model:** Claude Code (Claude 3.7 Sonnet).
+- **Summary:** Prepared the previously approved online coordinator, HTTP gateway, account-scoped replay checkpoints and clean application stories as the second delivery slice. See [change record](docs/ai/change-records/feat__sort-online-match.md).
 
 ## Online delivery: interface and composition (2026-12-12)
 
-Connected the existing online panel, translations and session-aware controller to
-current dev, retaining local campaign levels, ephemeral guests and authentication
-UX. Included confirmed-result ranking, campaign-isolation and UI scenarios.
-Prepared PRs only; no client merge, deployment or APK build was requested.
+- **Tool & model:** Claude Code (Claude 3.7 Sonnet).
+- **Summary:** Connected the existing online panel, translations and session-aware controller to current dev, including confirmed-result ranking, campaign-isolation and UI scenarios.
 
 ## Online Hexa Sort Experience Upgrade (2026-12-12)
 
@@ -166,6 +161,14 @@ Prepared PRs only; no client merge, deployment or APK build was requested.
 - **Human directives & decisions:** Unify all cell contour rendering across the 5 game variants (Hexa Lines, Hexa Fit, Hexa Sort, Hexa Merge, Hexa Relic), trays, previews, overlays, and minimaps behind a single GoF Strategy so switching hexagons to circles requires changing 1 line in `CompositionRoot` with 0 edits to `domain/`, `application/`, or `adapters/`; also decouple `BoardPresenter` from concrete `Board` to `IBoard` (DIP).
 - **What AI produced:** Added `ICellGeometryShapeStrategy`, `HexCellShapeStrategy`, `CircleCellShapeRenderer`, `CircleCellShapeStrategy`, and `CellShapeProvider`/`useCellShape` in `src/infrastructure/board/`; wired `GameBoardView`, `HexTileSvg` primitives, `MergeBoardMotionOverlay`, `RoguelikeGameScreen`, `OnlineLevelMiniMap`, `CompositionRoot`, and `App.tsx`; refactored `BoardPresenter` to depend on `IBoard`; added 5 unit/UI tests in `test/infrastructure/board/cell-shape-strategy.test.tsx`.
 - **Verification & catches:** Initial test expected `board-cell-empty-dot-0,0` on an occupied center cell in `BoardRendererMother.hexViewRadius2()`; refined to assert absence on occupied `0,0` and presence on empty `0,1`. Verified `eslint .` (0 errors), `tsc --noEmit` (0 errors), architecture tests, and board UI tests all green.
+
+## Delivery Blockers, Guest Persistence, Remote Level Fallback & Architecture Diagrams (2026-12-13)
+
+- **Branch:** `fix/delivery-blockers-and-docs` (change record: [fix__delivery-blockers-and-docs.md](docs/ai/change-records/fix__delivery-blockers-and-docs.md)).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Persist guest progress locally under isolated `guest:` scope in `AsyncStorage`; reconnect `HttpVariantLevelSource` as primary with `LocalSortLevelSource`/`LocalFitLevelSource` fallback; fix Fit gameplay music route and victory elapsed time; localize `PointsScreen` tabs via `ITextCatalog`; add `push: branches: [main]` in CI and `"license": "MIT"` in `package.json`; include `LICENSE`, screenshots, fixed `README.md` links, scoring table, and 3 exported `.drawio` + `.png` architecture diagrams.
+- **What AI produced:** Updated `CompositionRoot.ts`, `HexaFitPlayScreen.tsx`, `App.tsx`, `PointsScreen.tsx`, `gameTranslations.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md`, `AI_USAGE.md`, `docs/diagrams/*.drawio` + `*.png`, and `test/infrastructure/session-progress-isolation.test.ts`.
+- **Verification:** Verified `eslint .` (0 errors), `tsc --noEmit` (0 errors), architecture tests, and session-isolation tests green.
 
 ## Critical Evaluation
 

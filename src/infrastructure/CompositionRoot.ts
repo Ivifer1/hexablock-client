@@ -41,11 +41,14 @@ import {
   HttpFriendsGateway,
   HttpLeaderboardGateway,
   HttpProgressRepository,
+  HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
   LocalFitLevelSource,
   LocalSortLevelSource,
   PersistentTokenStore,
+  mapRemoteFitLevel,
+  mapRemoteSortLevel,
   type HttpFetch,
   type ITokenStore,
 } from '../adapters/http';
@@ -539,7 +542,7 @@ export class CompositionRoot {
       (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
     this.sessionProgressStorage = new SessionScopedKeyValueStorage(
       this.keyValueStorage,
-      () => this.sessionReader.getSnapshot().isAuthenticated,
+      () => true,
     );
     this.matchHistoryStore = new PersistentMatchHistoryStore(
       this.sessionProgressStorage,
@@ -641,6 +644,7 @@ export class CompositionRoot {
           GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           MERGE_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           SORT_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          FIT_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           TEMP_MATCH: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           ROGUELIKE: EXTENDED_MUSIC_TRACKS.RELIC,
         },
@@ -1025,8 +1029,18 @@ export class CompositionRoot {
       },
     });
     this.mergeGamePlayController = mergeController;
-    const sortLevelSource = new LocalSortLevelSource();
+    const localSortLevelSource = new LocalSortLevelSource();
     const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
+    const sortLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'sort',
+          remoteGameId: sortRemoteGameId,
+          mapRemoteLevel: mapRemoteSortLevel,
+          fallback: localSortLevelSource,
+          levelIdRegistry,
+        })
+      : localSortLevelSource;
     if (httpClient) {
       // Reopening a result creates a new controller, but not a new player session.
       const rankedMatches = new WeakMap<HomeSessionSnapshot, Set<string>>();
@@ -1085,7 +1099,18 @@ export class CompositionRoot {
     });
     this.sortSessionController = sortController;
     this.sortMoveActions = sortController;
-    const fitLevelSource = new LocalFitLevelSource();
+    const localFitLevelSource = new LocalFitLevelSource();
+    const fitRemoteGameId = remoteGameIdMap.fit ?? 'hexa-fit';
+    const fitLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'fit',
+          remoteGameId: fitRemoteGameId,
+          mapRemoteLevel: mapRemoteFitLevel,
+          fallback: localFitLevelSource,
+          levelIdRegistry,
+        })
+      : localFitLevelSource;
     const fitController = new HexaFitGameController({
       output: this.fitPlayOutput,
       catalog: this.modeRegistry,

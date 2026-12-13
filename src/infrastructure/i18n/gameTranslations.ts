@@ -48,6 +48,9 @@ export const GAME_TEXT_CATALOG: Readonly<
   'merge.dir.southwest': { es: 'Deslizar al suroeste', en: 'Slide southwest' },
   'merge.dir.southeast': { es: 'Deslizar al sureste', en: 'Slide southeast' },
   'points.title': { es: 'Puntos', en: 'Points' },
+  'points.tab_points': { es: 'Mis puntos', en: 'My Points' },
+  'points.tab_ranking': { es: 'Ranking', en: 'Leaderboard' },
+  'points.tab_friends': { es: 'Amigos', en: 'Friends' },
   'points.guest_label': { es: 'Invitado', en: 'Guest' },
   'points.synced_hint': {
     es: 'Tu progreso se sincroniza con el servidor',
