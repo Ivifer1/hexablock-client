@@ -9,7 +9,11 @@ import { BoardPresenter, HexGridLayout, MergeTileVisualMapper } from '../../src/
 import { StaticTextCatalog } from '../../src/adapters/i18n';
 import { InMemoryThemePreference, ThemeController } from '../../src/adapters/presentation';
 import { BoardOutputStore } from '../../src/adapters/state';
-import type { MergePlayViewDTO, NumericTileVisualDTO } from '../../src/application/dtos';
+import type {
+  MergePlayViewDTO,
+  MergeSlideDirectionDTO,
+  NumericTileVisualDTO,
+} from '../../src/application/dtos';
 import type { IMergeGamePlayController } from '../../src/application/ports';
 import { BoardBuilder } from '../../src/domain/board/board-builder';
 import { HexCoord } from '../../src/domain/topology/hex-coord';
@@ -107,7 +111,7 @@ function buildSampleMergeView(overrides: Partial<MergePlayViewDTO> = {}): MergeP
 describe('HexaMergePlayScreen (FR-019..FR-024, P-14)', () => {
   it('should_render_numeric_board_score_best_six_direction_pad_and_single_undo_control', async () => {
     // Given (Arrange)
-    const slidDirections: HexDirection[] = [];
+    const slidDirections: MergeSlideDirectionDTO[] = [];
     let undoCalls = 0;
     let backCalls = 0;
     let pauseCalls = 0;

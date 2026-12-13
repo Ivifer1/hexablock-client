@@ -10,6 +10,7 @@ export interface RecordProgressRequest {
   readonly score: number;
   readonly level?: number;
   readonly stars?: number;
+  readonly isCheckpoint?: boolean;
 }
 
 export interface RecordProgressResponse {
@@ -47,7 +48,7 @@ export class RecordProgressUseCase
   }
 
   public async execute(request: RecordProgressRequest): Promise<RecordProgressResponse> {
-    if (request.status === GameStatus.PLAYING) {
+    if (request.status === GameStatus.PLAYING && (!request.isCheckpoint || request.level !== undefined)) {
       throw new Error('Cannot record progress while game is still in progress');
     }
 

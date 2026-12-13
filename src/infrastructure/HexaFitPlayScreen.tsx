@@ -52,6 +52,7 @@ interface HexaFitPlayScreenProps {
   readonly locale: LocaleCode;
   readonly onBack?: () => void;
   readonly onPause?: () => void;
+  readonly onElapsedSecondsChange?: (seconds: number) => void;
 }
 
 const FEEDBACK_KEY_BY_TEXT: Readonly<Record<string, string>> = {
@@ -176,6 +177,7 @@ export function HexaFitPlayScreen({
   locale,
   onBack,
   onPause,
+  onElapsedSecondsChange,
 }: HexaFitPlayScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const resolvedAccent = resolveAccentColor(view.accentColor, theme);
@@ -232,6 +234,10 @@ export function HexaFitPlayScreen({
     setTrackedLevel(view.levelNumber);
     setElapsedSeconds(0);
   }
+
+  useEffect(() => {
+    onElapsedSecondsChange?.(elapsedSeconds);
+  }, [elapsedSeconds, onElapsedSecondsChange]);
 
   useEffect(() => {
     if (view.isPaused || view.isWon) {
