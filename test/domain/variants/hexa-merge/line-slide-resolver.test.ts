@@ -1,89 +1,93 @@
-import {
-  LineSlideResolverService,
-  MergeTile,
-} from '../../../../src/domain/variants/hexa-merge';
-import { HexaMergeTestAPI } from '../../../_support/variants/hexa-merge/hexa-merge-test-api';
+import { MergeLineTestAPI } from '../../../support/variants/hexa-merge/merge-line.test-api';
 
-describe('LineSlideResolverService (FR-019, FR-020, C-003)', () => {
-  it('should_slide_all_tiles_to_leading_edge_and_merge_equal_neighbors_once_per_turn', () => {
+describe('Merge line compaction and single-turn fusions (FR-019, FR-020)', () => {
+  it('should_slide_and_merge_once_when_line_has_gaps', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeLineTestAPI.create();
+    api
+      .givenLine([undefined, 2, undefined, 2, 4]);
 
     // When (Act)
-    const result = api.slideNumericLine([undefined, 2, undefined, 2, 4]);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(result.cells).toEqual([4, 4, undefined, undefined, undefined]);
-    expect(result.mergedValues).toEqual([4]);
-    expect(result.moved).toBe(true);
+    api
+      .thenLineIs([4, 4, undefined, undefined, undefined], [4], true);
   });
 
-  it('should_not_chain_merge_newly_created_tile_when_line_is_2_2_4_or_2_2_2_2', () => {
+  it('should_avoid_merging_new_four_again_when_line_is_two_two_four', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeLineTestAPI.create();
+    api
+      .givenLine([2, 2, 4]);
 
     // When (Act)
-    const case224 = api.slideNumericLine([2, 2, 4]);
-    const case2222 = api.slideNumericLine([2, 2, 2, 2]);
-    const case422 = api.slideNumericLine([4, 2, 2]);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(case224.cells).toEqual([4, 4, undefined]);
-    expect(case224.mergedValues).toEqual([4]);
-
-    expect(case2222.cells).toEqual([4, 4, undefined, undefined]);
-    expect(case2222.mergedValues).toEqual([4, 4]);
-
-    expect(case422.cells).toEqual([4, 4, undefined]);
-    expect(case422.mergedValues).toEqual([4]);
+    api
+      .thenLineIs([4, 4, undefined], [4], true);
   });
 
-  it('should_report_moved_false_when_line_is_already_compacted_with_no_merges', () => {
+  it('should_merge_two_independent_pairs_when_line_has_four_twos', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeLineTestAPI.create();
+    api
+      .givenLine([2, 2, 2, 2]);
 
     // When (Act)
-    const result = api.slideNumericLine([8, 4, 2, undefined]);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(result.cells).toEqual([8, 4, 2, undefined]);
-    expect(result.mergedValues).toEqual([]);
-    expect(result.moved).toBe(false);
+    api
+      .thenLineIs([4, 4, undefined, undefined], [4, 4], true);
   });
 
-  it('should_work_with_any_custom_IMergeable_type_proving_bounded_generics', () => {
+  it('should_keep_leading_four_separate_when_trailing_twos_merge', () => {
     // Given (Arrange)
-    const api = HexaMergeTestAPI.create();
+    const api = MergeLineTestAPI.create();
+    api
+      .givenLine([4, 2, 2]);
 
     // When (Act)
-    const result = api.slideFakeMergeableLine([undefined, 'A', 'A', 'B']);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(result.cells).toEqual(['A+A', 'B', undefined, undefined]);
-    expect(result.mergedLabels).toEqual(['A+A']);
-    expect(result.moved).toBe(true);
+    api
+      .thenLineIs([4, 4, undefined], [4], true);
   });
 
-  it('should_record_exact_from_to_tile_movements_for_slides_and_merges', () => {
+  it('should_report_no_movement_when_distinct_tiles_are_compacted', () => {
     // Given (Arrange)
-    const resolver = new LineSlideResolverService();
-    const line = [undefined, new MergeTile(2), undefined, new MergeTile(2), new MergeTile(4)];
+    const api = MergeLineTestAPI.create();
+    api
+      .givenLine([8, 4, 2, undefined]);
 
     // When (Act)
-    const result = resolver.resolveLine(line);
+    api
+      .whenSliding();
 
     // Then (Assert)
-    expect(
-      result.movements.map((m) => ({
-        fromIndex: m.fromIndex,
-        toIndex: m.toIndex,
-        value: m.item.value,
-        merged: m.merged,
-      })),
-    ).toEqual([
-      { fromIndex: 1, toIndex: 0, value: 2, merged: true },
-      { fromIndex: 3, toIndex: 0, value: 2, merged: true },
-      { fromIndex: 4, toIndex: 1, value: 4, merged: false },
-    ]);
+    api
+      .thenLineIs([8, 4, 2, undefined], [], false);
+  });
+
+  it('should_report_original_sources_and_destinations_when_tiles_slide_and_merge', () => {
+    // Given (Arrange)
+    const api = MergeLineTestAPI.create();
+    api
+      .givenLine([undefined, 2, undefined, 2, 4]);
+
+    // When (Act)
+    api
+      .whenSliding();
+
+    // Then (Assert)
+    api
+      .thenSourceMovementsArePreserved();
   });
 });

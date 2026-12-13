@@ -88,6 +88,7 @@ export interface OnlineView {
   readonly opponentBoard?: readonly SortCellViewDTO[];
   readonly opponentUserId?: string;
   readonly ready?: boolean;
+  readonly opponentReady?: boolean;
   readonly waiting?: boolean;
   readonly countingDown?: boolean;
   readonly seconds?: number;

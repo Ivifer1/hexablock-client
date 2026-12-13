@@ -114,7 +114,7 @@ export const BoardPreviewGlideOverlay = memo(function BoardPreviewGlideOverlay({
   const top = anchorY * scale - boxH / 2;
 
   return (
-    <View pointerEvents="none" style={styles.root}>
+    <View testID="board-preview-overlay" pointerEvents="none" style={styles.root}>
       <AnimatedGlide
         x={left}
         y={top}

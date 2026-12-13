@@ -59,6 +59,8 @@
 | 2026-12-12 | Offline startup modes, ephemeral guest progress, local-only levels & skeleton loading (`feat/offline-and-connection` → `dev`, Antigravity / Gemini 4 Neon) | "me gustaria que fuera npm start --client / npm start --back / npm start (inicia todo)" + "intenta conectar con Render y si no entonces levanta el back local" + "el progreso no se deberia guardar si estoy offline. acabo de entrar y no tengo cuenta asociada, y me dice 0/10 niveles en Sort pero cuando entro dice que voy por el 3... al salirme de la app se deberia borrar" + "los niveles deben estar todos en client, sin seed en el back. y no se debe mostrar el mensaje Mostrando niveles incluidos en la app" + "agrega skeleton loading a los componentes que tardan en cargar. por ejemplo, la puntuacion" | Extended `scripts/start-with-backend.mjs` with `--client` (100% offline `EXPO_PUBLIC_API_URL=""`), `--back` (local Mongo + backend only), and default all-in-one mode (probes Render `/health` and falls back to starting local backend), removing auto `seed:sort`; added `SessionScopedKeyValueStorage` proxy (`src/adapters/persistence/SessionScopedKeyValueStorage.ts`) so unauthenticated/guest progress and match history stay ephemeral in memory while authenticated accounts still persist and sync; removed hardcoded `DEFAULT_LEVEL_SELECTION_FIXTURES` from `App.tsx`, updated `DefaultLevelCatalogProvider` to derive level unlock states from `progressRepository` with `isOffline: false` (eliminating the bundled-levels banner), and wired `CompositionRoot` to load Sort and Fit levels directly from local client sources without remote fetches; added reusable reduced-motion-aware `Skeleton` primitive (`src/infrastructure/ui/Skeleton.tsx`) and skeleton loading layouts across `PointsScreen` (+ `App.tsx` loading state), `LeaderboardPanel`, `FriendsPanel`, `HomeModeCard`, and `LevelSelectionStateCard`; updated and added tests in `start-with-backend.node.mjs`, `local-persistence.test.ts`, `session-progress-isolation.test.ts`, `home-screen.test.tsx`, and `skeleton-loading.test.tsx` (`test:startup` 26/26, `typecheck` 0 errors, `eslint` 0 errors, targeted + architecture Jest suites green) | **Human testing & tsc/ESLint catches:** (1) Human caught the Home (`0/10`) vs. Level Selection (`level 3`) mismatch caused by leftover `DEFAULT_LEVEL_SELECTION_FIXTURES` and mandated ephemeral guest sessions, local-only levels without the offline banner, and skeleton loaders for slow async views; (2) ESLint `expo/no-dynamic-env-var` caught dynamic `process.env[...]` access in `start-with-backend.mjs` and `complexity` (`13 > 10`) caught `DefaultLevelCatalogProvider.buildLevels` — both refactored into explicit property reads and `buildLevelItem`; (3) `tsc --noEmit` caught invalid `RADIUS.s/m/l` token names (`sm/md/lg`) and `home-screen.test.tsx` was updated from `'…'` to `home-progress-skeleton`. | Keep bundled level definitions as the fast primary client source while reserving the backend for auth, progress sync, and leaderboards; isolate guest progress behind an ephemeral in-memory storage proxy; use opacity-only zero-elevation `Skeleton` placeholders that mirror final card geometry to avoid layout shift and Android shadow-box artifacts. |
 | 2026-12-12 | Fix Hexa Sort spurious gold combo flash & align tray badge count with top color run (`sort_combo_hexagon_tray_count` → `dev`, Antigravity / Gemini 4 Neon) | "hay veces donde en Sort estoy haciendo un combo y por un momento se pone un hexagono de color dorado, no entiendo cuando ni por que; tambien pasa que en la bandeja por ejemplo dice 4 porque esta contando la cantidad de la pila, pero cuando lo pongo dice 2 porque hay 2 de ese color arriba. deberia decir siempre el color de arriba" + "bien abre pr" | Extracted shared `countTopRun` helper in `src/infrastructure/game/HexTileSvg.tsx`, updated `MiniStackSvg` in `src/infrastructure/game/SortStackTray.tsx` (tray + drag ghost) to render `countTopRun(stack.tiles)` instead of total `stack.height`, removed leftover `isFlashing`/`LINES_CLEAR_GOLD_FILL` 380ms gold flash logic from `src/infrastructure/game/HexStackBoardSvg.tsx` (which painted remaining tiles gold after `ClearPopOverlay` finished on cells with `justCleared`), and added 2 regression tests in `test/infrastructure/hexa-sort-play-screen.test.tsx` (`typecheck` 0 errors, `eslint` 0 errors, Sort & architecture tests green) | **Human gameplay catch + test/tsc catches:** (1) User caught two subtle Hexa Sort visual bugs during live play (spurious gold flash on remaining tiles after a combo clear and tray badge counting total stack height instead of top-color run); (2) First test run caught that `react-native-svg` `<SvgText>` renders `RNSVGTSpan` (not RN `<Text>`) and RNTL v14 lacks `board.UNSAFE_getAllByType` — refactored assertions to traverse `toJSON()` tree; (3) `tsc --noEmit` caught `readonly JsonTreeNode[]` narrowing in the test helper before commit. | Share pure UI calculation helpers (`countTopRun`) across tray, ghost, and board components so counters never drift, and remove inherited visual effects (`LINES_CLEAR_GOLD_FILL`) when a variant introduces its own clear animation (`ClearPopOverlay`) |
 | 2026-12-12 | Auth Login/Register UX redesign & backend-delegated username availability validation (`feat/ux-improvements` → `dev`, Antigravity / Gemini 4 Neon) | "pullea dev y crea una rama para mejor UX. en iniciar sesion/ crear cuenta organiza mejor la informacion y placeholders, los detalles de que debe tener los campos no deben ir dentro del input. proponme como hacerlo mejor" + "me gusta mas el 1 pero no quiero que se corte la frase. haz la letra un poquitito mas pequeña. el placeholder de usuario quitale ej. cuando hay error y no se puede crear cuenta avisa por que. ponle feedback de correcto al validar que ese usuario no existe y se puede crear, igual que al momento que las contraseñas hagan match" + "si, agrega validacion de que el usuario existe. esto deberia ser una responsabilidad delegada al back." | Built an interactive HTML comparison prototype (`auth-ux-proposals.html`) with 3 proposals + current baseline in HexaBlock Light/Dark themes; implemented Proposal A in `AuthScreen.tsx`, `AuthTextField.tsx`, `AuthIcons.tsx`, and `authTranslations.ts` (segmented Login/Register switch, contextual subtitles, clean placeholders `jugador_01` and `••••••••` with zero rules inside inputs, smaller `11px` non-clipping helper/error/success copy below fields, keyboard `next` focus chaining, green check feedback for backend-verified available username, valid password, and matching confirm password, plus explicit error banners explaining why account creation failed); extended `IAuthGatewayPort`, `AuthViewDTO`, `AuthStateHolder`, `AuthPresenter`, `AuthFormController`, `AuthActionController`, `HttpAuthGateway`, `MockAuthGateway`, and `ToggleableAuthGateway` to call `GET /api/v1/auth/availability?username=...` and map `400`→`INVALID_INPUT` / `409`→`ACCOUNT_EXISTS` + inline username error; updated tests in `auth-presentation.test.ts`, `auth-screen.test.tsx`, `http-adapters.test.ts`, and `lsp-contracts.test.ts` | **Human UX/architectural decisions & tsc catches:** (1) User chose Proposal A from the interactive prototype, refined helper font size to prevent line wrapping/clipping, removed `ej.` from the username placeholder, required explicit reasons whenever account creation fails, and mandated that username existence validation be delegated to the backend rather than faked locally; (2) `tsc --noEmit` caught missing barrel re-exports (`AuthUsernameAvailability`, `UsernameAvailabilityResult`), React Native 0.81 `ComponentRef<typeof TextInput>` ref typing, and the `AuthViewDTO` sample fixture in `lsp-contracts.test.ts` — all resolved before commit. | Never put validation rules inside input placeholders; keep positive availability feedback strictly backed by real server confirmation (`GET /api/v1/auth/availability`) while surfacing explicit failure reasons in both the banner and the offending field |
+| 2026-12-13 | In-game tutorials, reusable `BottomSheetModal`, Roguelike sheet unification, Fit/audio/navigation UX polish (`feat/game-tutorials-and-ux` → `dev`, Antigravity / Gemini 4 Neon) | "en origin/dev no estan los botones de tutorial? abre pr de esp" | Migrated uncommitted tutorial & UX work cleanly onto a fresh branch from `dev`: added reusable `BottomSheetModal` (`src/infrastructure/ui/BottomSheetModal.tsx`) with drag-to-dismiss and backdrop tap; added `GameTutorialSheet` (`src/infrastructure/game/GameTutorialSheet.tsx`) + tutorial trigger button in `GameScreenLayout` wired across all 5 game screens (`Lines`, `Sort`, `Fit`, `Merge`, `Relic`) with bilingual ES/EN copy in `gameTranslations.ts`; migrated `RelicPatternsSheet`, `RelicRoadmapSheet`, and `RelicShopSheet` onto `BottomSheetModal`; polished `HexaFitPlayScreen`, `HexFitBoardSvg`, `BoardPreviewGlideOverlay`, `HomeScreen`, `App.tsx` (visited-tab retention & lifecycle), and `MusicChannel.ts`; added/updated tests (`game-tutorial.test.tsx`, `audio-system.test.ts`, `hexa-fit-play-screen.test.tsx`, `hexa-sort-play-screen.test.tsx`); verified `tsc --noEmit` (0 errors), `eslint .` (0 errors), `test:startup` (26/26), and Jest (110/110 suites, 815/815 tests green) | **Branch hygiene & ESLint catches:** (1) Detected that `feat/ux-improvements` was already merged via PR #76 and cleanly migrated local uncommitted work onto `feat/game-tutorials-and-ux` off updated `dev`; (2) ESLint `react-hooks/refs` caught render-time ref mutation in `App.tsx` (`pointsEntriesLengthRef`) and ref-backed `PanResponder`/`controls` in `BottomSheetModal.tsx` — fixed by syncing the ref in `useEffect` and extracting a closure-based `createBottomSheetController` factory via `useState`. | Always verify branch merge status before committing new work, and encapsulate stateful `PanResponder` + animation controllers in `useState` factory closures to satisfy React 19 `react-hooks/refs` rules cleanly |
+| 2026-12-13 | Online Hexa Sort mobile fixes (`AsyncStorage` fallback, `<Modal>` hit-testing, `opponentReady`) & complete Design-System UI redesign (`feat/online-sort-ui-redesign` → `dev`, Antigravity / Gemini 4 Neon) | "en el online de sort no me deja colocar piezas en el tablero en el telefono... me dice que no se puede recuperar el tablero" + "proponme diseño completo de todas las pantallas involucradas en el online" + "revisa nuevamente el diseño propuesto y siguelo... utiliza el design system existente; en la pantalla 1 fija el online abajo" + "las puntuaciones estan muy en las esquinas. y al que vaya ganando ponle un diferenciador como una coronita o algo dorado, proponmelo" + "cuando le doy a listo no se refleja en el oponente" + "quitale el borde al contenedor de online en el selector de niveles" | Fixed mobile Online Sort failures: added in-memory fallback in `AsyncStorageKeyValueStore` so `OnlineReplayStore.write` never throws `'Replay not persisted'` in Expo Go, added `statusBarTranslucent` + post-mount `measureBoard()` to `<Modal>` in `OnlineSortPanel`, added `measureInWindow` fallback in `measureBoardNode`, and exposed `opponentReady` in `OnlineView` / `OnlineSortMatchController`. Built interactive HTML design prototypes (`online-sort-ui-redesign.html`, `online-hud-leader-proposals.html`) and rebuilt all 5 Online screens on the real Design System: docked borderless Online invite card to `LevelSelectionScreen` via `MenuScreenShell.bottomMenu` (`footerAction` OCP slot); rebuilt Lobby, Ready/Countdown (2-column `UserAvatar` readiness + 112px countdown halo), and centered Outcome (`MenuScreenShell centerBody` + 2-column comparison card with `blendHex`) on `MenuScreenShell`; rebuilt active Online gameplay directly on `GameScreenLayout` (with `(i)` tutorial, `⏸` pause, compact centered 3-column `TÚ \| TIEMPO \| RIVAL` metrics, fixed-height 16px `topAccessory` slot with floating golden `CrownIcon` for zero layout shift on lead changes/ties, and `OnlineOpponentBoardCard` `EN VIVO` without dot); extracted `OnlinePauseModal` and `OnlineAbandonModal` (`OnlineMatchDialogs.tsx`) matching `PauseOverlay`/`PauseConfirmDialog` with `EmblemMedal`. | **Human real-device & Design-System supervision caught 6 critical issues:** (1) Phone testing caught `AsyncStorageKeyValueStore` silently swallowing write failures and causing `OnlineReplayStore` to reject every turn with `online.restore`; (2) User caught AI initially hand-rolling custom headers/containers instead of reusing `MenuScreenShell`, `GameScreenLayout`, and `EmblemMedal`, and required docking the Online card at the bottom via `bottomMenu` with no border; (3) User rejected pill badges, `NIVEL 3`, the dot on `EN VIVO`, boxed scores, and `?` (requiring `(i)` `GameInfoIcon`); (4) User caught 3-column scores hugging screen corners (`GameScreenLayout` 2-metric `gap: 24px` + `minWidth: 84px`) and picked Proposal 2 (floating golden `CrownIcon` in a reserved `16px` slot for zero shift); (5) Live 2-device test caught `opponentReady` hardcoded to `"Esperando…"` instead of wired from `other.ready`; (6) `tsc --noEmit` caught `AppButton` `leftIcon` and `HeaderIconButton` props before commit. | Always reuse `MenuScreenShell` (including `bottomMenu` and `centerBody`) and `GameScreenLayout` instead of hand-rolling screen wrappers; protect `IKeyValueStoragePort` adapters with an in-memory session fallback when native storage fails in Expo Go; reserve fixed-height slots (`reserveTopAccessorySpace`) for dynamic indicators like leader crowns so HUD elements never shift |
 
 ## Testing harness policy update (2026-11-28)
 
@@ -114,7 +116,6 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **Request:** Correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
 - **Scope, root cause and actual checks:** [change record](docs/ai/change-records/fix__expo-go-storage.md).
 
-## Hexa Fit Drag & Drop + Generic Friends & Leaderboard UI (2026-12-10)
 
 - **Branch:** `feat/fit-drag-friends-leaderboard` (change record: `docs/ai/change-records/feat__fit-drag-friends-leaderboard.md`).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -154,6 +155,14 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Extended online DTOs/ports (`OnlineBoardSnapshot`, `OnlineLevelOption`, `IOnlineLobby.subscribe`), `HttpOnlineMatchGateway` (level map metadata + board snapshot transport), `online-sort-view-mapper.ts` (SRP), `OnlineSortMatchController` (cascade/undo animation playback via `playSortCascadeAnimation`/`playSortUndoAnimation`, injected `IGameAudioEventListener`/`ISoundEffectPlayer`, opponent board mapping, victory/defeat/draw audio), `OnlineLevelMiniMap.tsx`, `OnlineOpponentBoardCard.tsx`, `OnlineMatchOutcomeView.tsx`, upgraded `OnlineSortPanel.tsx`, OCP `headerAction` slot on `LevelSelectionScreen`/`LevelSelectionHeader` wired in `App.tsx`, bilingual translations, and updated unit/UI tests.
 - **Verification & catches:** ESLint SOLID/complexity rules caught high cyclomatic complexity in `OnlineSortMatchController` and synchronous `setState` in `useEffect` in `OnlineSortPanel`; refactored cleanly via view mapper extraction and derived state. CI (`test/infrastructure/motion.test.tsx`) caught a direct `react-native-reanimated` import in `OnlineMatchOutcomeView.tsx`; extracted `AnimatedOutcomeConfettiDot` and `AnimatedOutcomeEmblem` into `src/infrastructure/motion/ReanimatedMotionAdapter.tsx` to preserve motion facade isolation. All typecheck, eslint, architecture (`3/3`), motion isolation, online application, composition, and UI tests pass.
 
+## Online Sort Layout Stability & Skeleton Loading (2026-12-12)
+
+- **Branch:** `fix/online-sort-layout-and-skeletons` (follow-up to [feat__online-sort-experience.md](docs/ai/change-records/feat__online-sort-experience.md)).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Fix active-match layout jump where placing a stack shifted the viewport and pushed `SortStackTray` below the screen fold; add `Skeleton` loading states across the online lobby (levels/mini-map, friends) and match hydration so content does not pop in abruptly (requested by Leo).
+- **What AI produced:** Refactored active online gameplay in `OnlineSortPanel.tsx` into a fixed non-scrolling flex viewport (`ActivePlayViewport`) with dynamic board sizing, an absolute `EndlessFeedbackBanner` overlay (zero layout shift), and a pinned tray anchor; updated `OnlineOpponentBoardCard.tsx` to stay fixed-height (68px) in-flow and expand via a modal overlay; added `Skeleton` placeholders for lobby levels, friends, and match hydration; added UI regression tests in `test/infrastructure/online/online-sort.test.tsx`.
+- **Verification:** `npm run typecheck`, `eslint`, `test/infrastructure/online/online-sort.test.tsx`, `test/infrastructure/motion.test.tsx`, and `test/architecture/` green.
+
 ## Unified Cell Geometry Shape Strategy — Hex <-> Circle Single-Point Swap (2026-12-13)
 
 - **Branch:** `feat/cell-shape-strategy` (change record: [feat__cell-shape-strategy.md](docs/ai/change-records/feat__cell-shape-strategy.md)).
@@ -184,9 +193,122 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 We estimate that approximately **80%–85%** of the client implementation boilerplate, UI components, SVG rendering helpers, and test scaffolding was produced with AI assistance, while **100%** of the architectural decisions (Clean Architecture layer boundaries, generic engine contracts, bounded generics, SOLID/ISP port limits, GoF pattern selection, UX prototypes, and PR merge approvals) were owned, reviewed, and enforced by the human team.
 
 ### Cases Where AI Produced Incorrect or Suboptimal Outputs (and How They Were Caught & Fixed)
-- **Architectural & static-gate catches:** Our automated `eslint` and `solid-architecture.test.ts` gates repeatedly caught AI slips before merge, including a circular barrel import (`value-objects/index.ts` ↔ `game-mode-descriptor.ts`), an oversized 8-member `IPauseController` and 8-method Fit controller port (split to satisfy ISP `<= 6` members), an `infrastructure -> adapters` import leak during board unification (fixed via `BoardViewportMath.ts`), render-time ref access (`react-hooks/refs`), and over-complex async handlers (`complexity > 10`).
+- **Architectural & static-gate catches:** Our automated `eslint` and `solid-architecture.test.ts` gates repeatedly caught AI slips before merge, including a circular barrel import (`value-objects/index.ts` ↔ `game-mode-descriptor.ts`), an oversized 8-member `IPauseController` and 8-method Fit controller port (split to satisfy ISP `<= 6` members), an `infrastructure -> adapters` import leak during board unification (fixed via `BoardViewportMath.ts`), render-time ref access (`react-hooks/refs` in `App.tsx`, `GamePlayScreen.tsx`, and `BottomSheetModal.tsx`, resolved with `useEffect` sync and `useState` controller factories), and over-complex async handlers (`complexity > 10`).
 - **Domain & logic catches:** TDD connectivity tests caught a disconnected piece (`p6`) in Hexa Fit Level 9; live testing caught a modulo-3 diagonal stripe bug in Hexa Lines cell coloring, a leftover 380ms `LINES_CLEAR_GOLD_FILL` flash in Hexa Sort, a tray badge counting total stack height instead of top-color run (`countTopRun`), and cross-account score leakage (`1500` score persisting after sign-out, fixed with `ISessionResettable` + `SessionScopedKeyValueStorage`).
-- **Mobile & real-device UI/UX catches:** Live Android and Web testing caught issues unit tests alone could not detect: missing hex background overlays and header drift in Settings, Android `elevation` rectangular shadow boxes during modal/screen fades (resolved structurally with `elevation: 0` + permanent rule in `.agents/rules/infrastructure.md`), ~65px vertical drag-ghost drift on Android (`measureInWindow` replaced by `measure()` + `collapsable={false}`), drag-hover frame lag caused by top-level screen re-renders (isolated with `useSyncExternalStore`), and inaudible SFX on native devices lacking audio-session preloading.
+- **Mobile & real-device UI/UX catches:** Live Android and Web testing caught issues unit tests alone could not detect: missing hex background overlays and header drift in Settings, Android `elevation` rectangular shadow boxes during modal/screen fades (resolved structurally with `elevation: 0` + permanent rule in `.agents/rules/infrastructure.md`), ~65px vertical drag-ghost drift on Android (`measureInWindow` replaced by `measure()` + `collapsable={false}`), drag-hover frame lag caused by top-level screen re-renders (isolated with `useSyncExternalStore`), inaudible SFX on native devices lacking audio-session preloading, and Online Sort mobile failures (`AsyncStorageKeyValueStore` silently failing writes in Expo Go so `OnlineReplayStore` threw `Replay not persisted`, `<Modal>` missing `statusBarTranslucent` + post-mount measurement, and hardcoded opponent `"Esperando…"` instead of `opponentReady`).
 
 ### Team Reflection on Productivity and Code Quality
 Using AI tools as disciplined implementation assistants dramatically increased our velocity: a three-person team was able to design and deliver a strictly typed generic engine, all four required variants with 25 handcrafted JSON levels, a fifth bonus roguelike variant (`Hexa Relic`), full ES/EN localization, custom audio, online Sort matches, signed APK releases, and 667+ automated tests. At the same time, our experience confirmed that **AI cannot replace human architectural ownership or real-device testing**. Without strict automated guardrails (ESLint layer rules, AST SOLID/LSP tests, `tsc --noEmit`) and constant human gameplay review on real phones, AI output would have drifted into subtle coupling, visual glitches, and UX inconsistencies. Treating AI as a fast pair programmer constrained by human-approved specs and automated gates elevated both our productivity and our final code quality.
+## Common engine test stories (2026-12-10)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool & model:** Codex; source mapping used GPT-6.1-sol.
+- **Human direction:** preserve teammates' coverage and adapt only the common engine first to
+  Object Mother, Testing API and clean Given/When/Then stories, with semantic assertions.
+- **Changes:** replace engine-only support and split mixed scenarios; production, shared helpers,
+  variant/UI/adapter tests, dependency versions, CI and diagrams remain unchanged.
+- **Verification:** baseline 614 Jest and 19 startup tests, types and lint passed; final evidence
+  is recorded in the branch change record. No publication or merge is included.
+
+
+## Lines gameplay test stories (2026-12-10)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex.
+- **Human direction:** apply the same business-story criteria to Lines, retain teammates'
+  coverage, and use `api` with fluent calls on separate following lines.
+- **Changes:** preserve the former eight scenarios as focused gameplay examples plus
+  separately identified technical catalog/Builder checks; migrate only exclusive support.
+- **Boundaries:** production, other variants, shared helpers, UI, adapters, dependency versions,
+  runner, CI and diagrams remain unchanged. Results are in the branch change record.
+
+
+## Fit gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded rule mapping used GPT-6.1-sol.
+- **Human direction:** adapt Fit with the same Mother, Testing API and clean-story criteria;
+  preserve coverage and use `api` with chained calls underneath.
+- **Changes:** split eight mixed scenarios into gameplay stories and separate catalog/source
+  checks, retain every official solution and expose defined movement/time star boundaries.
+- **Boundaries:** no production, other variant, shared helper, UI, runner, CI, dependency or
+  diagram changes. Observed verification is recorded in the branch change record.
+
+
+## Sort gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded mapping used GPT-6.1-sol.
+- **Human direction:** apply the reviewed game rules and classroom testing structure to Sort.
+- **Changes:** exclusive Mothers/APIs and clean stories; retain stack-domain and separate
+  deterministic-source/catalog checks. Replace three obsolete expectations with approved rules.
+- **Boundaries:** production remains unchanged. Three real specification assertions remain RED;
+  no tests are skipped or weakened. No dependency, runner, CI, diagram or publication changes.
+
+### Sort team-rule clarification (2026-12-11)
+
+- Human direction supersedes the three previous expectations with the existing team rules:
+  retain lower colors after top-group clearing, use progressive level thresholds, and allow
+  undo of the latest move only. Adapted tests, not production.
+- Added the level-five twelve-tile boundary and explicit second-undo rejection as separate
+  clean stories. Assertions remain exact; no skipped tests or source-rule overrides.
+- Final verification evidence belongs to the existing change record. No publication.
+
+## Merge gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; available session model for bounded read-only mapping and verification.
+- **Human direction:** continue the approved classroom-style test adaptation; preserve
+  teammates' coverage and distinguish objective/endless modes without changing production.
+- **Changes:** fresh Mothers, focused Testing APIs and 47 clean examples replacing 22 mixed
+  examples; technical geometry/source/genericity coverage retained separately.
+- **Verification:** focused/full tests, types/lint and 16 isolated broken-rule probes;
+  equivalent scoring implementation accepted. Detailed evidence and limits in change record.
+- **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
+
+## Relic gameplay test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded writer and isolated verification using the available session model.
+- **Human direction:** continue the approved test-only adaptation, using defined Relic rules
+  and preserving all five prior mixed examples.
+- **Changes:** 15 gameplay, two inventory and eight technical configuration examples, with
+  fresh Mothers and focused APIs; exact Geometer/round/shop boundaries.
+- **Verification:** 25 focused examples; 14 isolated broken-rule probes detected and equivalent
+  threshold accepted. Combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
+- **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
+
+## Application test stories (2026-12-11)
+
+- **Branch:** `test/client-business-rules`.
+- **Tool:** Codex; bounded writer and isolated verification using the available session model.
+- **Human direction:** continue pending application tests, preserving teammates' contracts
+  and keeping technical, adapter and composition coverage identifiable.
+- **Changes:** 34 prior mixed examples retained as 42 clean examples; game/progress/loading
+  use real application subjects with in-memory ports, validators have domain stories, and
+  existing transversal/adapter/composition contracts remain separate.
+- **Verification:** 42 focused examples; 14 isolated broken-rule probes detected; equivalent
+  guard accepted. Final combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
+- **Boundaries:** shared Mothers/repository/doubles, production, runner/config/dependencies,
+  diagrams, UI and remote state unchanged. No publication.
+
+## 2026-12-12 — Remaining domain test stories
+
+- Request: complete the remaining domain cases, keep technical details outside clean stories,
+  extend the existing test catalogue, and publish to `test/client-business-rules`.
+- Scope: board/topology, move history, progress, inventory, level definitions, piece sources,
+  turn rules/services and Lines difficulty stories. Production, dependencies and CI are unchanged.
+- Method: fresh Object Mother examples and focused Testing APIs own preparation and assertions;
+  technical generator, geometry, engine-value and composition contracts remain separate suites.
+- Verification: focused suites and isolated broken-rule/equivalent-implementation probes; the
+  final combined results are reported for the published revision, not inferred from this note.
+
+## Complete client test catalogue integration (2026-12-12)
+
+- Human direction: integrate the published clean business-test branch into main, keep online cases
+  and accept a single size-exception PR preserving the original commits.
+- Work: resolve documentation conflicts without removing either catalogue, number the online
+  application cases after the existing application cases, and connect the online folder guides.
+- Scope: tests and documentation only; production, dependencies and CI remain unchanged.
+- Verification: combined tests, typecheck, lint and catalogue-link validation; current results
+  are reported in the PR. [Integration record](docs/ai/change-records/test__client-business-rules-main.md).
