@@ -107,7 +107,7 @@ describe('HomeScreen UI (UC-005 & UC-006)', () => {
       expect(getByTestId('menu-background')).toBeTruthy();
       expect(getByTestId('menu-background-hex-pattern')).toBeTruthy();
       expect(getByTestId('menu-screen-header-slot')).toBeTruthy();
-      expect(getByText('HexaBlock Suite')).toBeTruthy();
+      expect(getByText('HexaBlock')).toBeTruthy();
       expect(getByLabelText('Hexa Lines')).toBeTruthy();
       expect(getByLabelText('Hexa Merge')).toBeTruthy();
       expect(getByLabelText('Hexa Fit')).toBeTruthy();
