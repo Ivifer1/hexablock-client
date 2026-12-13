@@ -15,6 +15,7 @@ import {
   type ISortMoveActionsController,
   type ISortSessionController,
   type ISoundEffectPlayer,
+  type IClockPort,
   type IUseCase,
   type IVariantLevelSource,
 } from '../../application/ports';
@@ -29,9 +30,17 @@ import {
   type LoadVariantLevelsRequest,
   type LoadVariantLevelsResponse,
 } from '../../application/use-cases';
-import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
+import {
+  RecordProgressUseCase,
+  type RecordProgressRequest,
+  type RecordProgressResponse,
+} from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
-import { UndoRedoUseCase } from '../../application/use-cases/undo-redo.use-case';
+import {
+  UndoRedoUseCase,
+  type UndoRedoRequest,
+  type UndoRedoResponse,
+} from '../../application/use-cases/undo-redo.use-case';
 import type { IBoard } from '../../domain/board/iboard';
 import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { SeededRandom } from '../../domain/random/seeded-random';
@@ -78,6 +87,7 @@ export interface HexaSortGameControllerConfig {
   readonly onLevelCompleted?: (summary: SortLevelCompletedSummary) => void;
   readonly onLevelFailed?: (summary: SortLevelCompletedSummary) => void;
   readonly aspectPipeline?: IUseCaseAspectPipeline;
+  readonly clock?: IClockPort;
 }
 
 interface PreviewTarget {
@@ -138,9 +148,13 @@ export class HexaSortGameController
     LoadVariantLevelsResponse<HexaSortLevelConfig>
   >;
   private readonly progressRepository?: IProgressRepository;
-  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly recordProgressUseCase?: IUseCase<
+    RecordProgressRequest,
+    RecordProgressResponse
+  >;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
+  private readonly clock?: IClockPort;
   private readonly animationStepDelayMs: number;
   private readonly onExitHome: () => void;
   private readonly onLevelCompleted?: (summary: SortLevelCompletedSummary) => void;
@@ -156,10 +170,9 @@ export class HexaSortGameController
     ApplyMoveRequest<SortMove<HexCoord>>,
     MoveOutcome<SortState<HexCoord, HexDirection>>
   >;
-  private undoRedoUseCase?: UndoRedoUseCase<
-    ColorStack,
-    SortMove<HexCoord>,
-    SortState<HexCoord, HexDirection>
+  private undoRedoUseCase?: IUseCase<
+    UndoRedoRequest,
+    UndoRedoResponse<SortState<HexCoord, HexDirection>>
   >;
 
   private currentLevelNumber = 1;
@@ -189,11 +202,15 @@ export class HexaSortGameController
         : baseLoadLevels;
     }
     this.progressRepository = config.progressRepository;
-    this.recordProgressUseCase = config.progressRepository
-      ? new RecordProgressUseCase(config.progressRepository)
-      : undefined;
+    if (config.progressRepository) {
+      const baseRecordProgress = new RecordProgressUseCase(config.progressRepository);
+      this.recordProgressUseCase = config.aspectPipeline
+        ? config.aspectPipeline.decorate(baseRecordProgress, 'sort.record_progress')
+        : baseRecordProgress;
+    }
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
+    this.clock = config.clock;
     this.animationStepDelayMs =
       config.animationStepDelayMs ?? DEFAULT_ANIMATION_STEP_DELAY_MS;
     this.onExitHome = config.onExitHome;
@@ -310,7 +327,10 @@ export class HexaSortGameController
     this.applyMoveUseCase = this.aspectPipeline
       ? this.aspectPipeline.decorate(withAudio, 'sort.apply_move')
       : withAudio;
-    this.undoRedoUseCase = new UndoRedoUseCase(engine);
+    const baseUndoRedo = new UndoRedoUseCase(engine);
+    this.undoRedoUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseUndoRedo, 'sort.undo_redo')
+      : baseUndoRedo;
     this.engine = engine;
 
     if (!silent) {
@@ -604,7 +624,7 @@ export class HexaSortGameController
       goalsCompleted: state.goalsCompleted,
       goalTarget: state.goalTarget,
       won,
-      finishedAtIso: new Date().toISOString(),
+      finishedAtIso: new Date(this.clock ? this.clock.nowMillis() : Date.now()).toISOString(),
     };
   }
 

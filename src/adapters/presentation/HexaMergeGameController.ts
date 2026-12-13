@@ -6,11 +6,13 @@ import {
   HistoryDirection,
   type GameId,
   type MergePlayViewDTO,
+  type MergeSlideDirectionDTO,
   type MergeTurnTransitionDTO,
   type NumericTileVisualDTO,
 } from '../../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
+  type IClockPort,
   type IGameAudioEventListener,
   type IGameModeCatalog,
   type IMergeGamePlayController,
@@ -24,7 +26,11 @@ import {
   ApplyMoveUseCase,
   type ApplyMoveRequest,
 } from '../../application/use-cases/apply-move.use-case';
-import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
+import {
+  RecordProgressUseCase,
+  type RecordProgressRequest,
+  type RecordProgressResponse,
+} from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
 import {
   UndoRedoUseCase,
@@ -36,7 +42,7 @@ import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { SeededRandom } from '../../domain/random/seeded-random';
 import { GameStatus } from '../../domain/rules/game-status';
 import type { HexCoord } from '../../domain/topology/hex-coord';
-import type { HexDirection } from '../../domain/topology/hex-direction';
+import { HexDirection } from '../../domain/topology/hex-direction';
 import {
   HexaMergeVariantFactory,
   type MergeMove,
@@ -61,7 +67,17 @@ export interface HexaMergeGameControllerConfig {
   readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
   readonly seedProvider?: () => number;
   readonly aspectPipeline?: IUseCaseAspectPipeline;
+  readonly clock?: IClockPort;
 }
+
+const MERGE_DIRECTION_MAP: Readonly<Record<MergeSlideDirectionDTO, HexDirection>> = Object.freeze({
+  EAST: HexDirection.EAST,
+  NORTHEAST: HexDirection.NORTHEAST,
+  NORTHWEST: HexDirection.NORTHWEST,
+  WEST: HexDirection.WEST,
+  SOUTHWEST: HexDirection.SOUTHWEST,
+  SOUTHEAST: HexDirection.SOUTHEAST,
+});
 
 /**
  * HexaMergeGameController (Adapters Layer)
@@ -86,9 +102,13 @@ export class HexaMergeGameController
   private readonly output: IMergeGamePlayOutputPort;
   private readonly catalog: IGameModeCatalog;
   private readonly progressRepository?: IProgressRepository;
-  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly recordProgressUseCase?: IUseCase<
+    RecordProgressRequest,
+    RecordProgressResponse
+  >;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
+  private readonly clock?: IClockPort;
   private readonly onExitHome: () => void;
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
@@ -127,16 +147,20 @@ export class HexaMergeGameController
     this.output = config.output;
     this.catalog = config.catalog;
     this.progressRepository = config.progressRepository;
-    this.recordProgressUseCase = config.progressRepository
-      ? new RecordProgressUseCase(config.progressRepository)
-      : undefined;
+    this.aspectPipeline = config.aspectPipeline;
+    if (config.progressRepository) {
+      const baseRecordProgress = new RecordProgressUseCase(config.progressRepository);
+      this.recordProgressUseCase = this.aspectPipeline
+        ? this.aspectPipeline.decorate(baseRecordProgress, 'merge.record_progress')
+        : baseRecordProgress;
+    }
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
+    this.clock = config.clock;
     this.onExitHome = config.onExitHome;
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.onMatchCompleted = config.onMatchCompleted;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
-    this.aspectPipeline = config.aspectPipeline;
     this.boardPresenter = new BoardPresenter<
       MergeTile,
       HexCoord,
@@ -161,13 +185,14 @@ export class HexaMergeGameController
     await this.loadStoredBestScore(gameId);
   }
 
-  public async slide(direction: HexDirection): Promise<void> {
+  public async slide(direction: MergeSlideDirectionDTO): Promise<void> {
     if (!this.canInteract() || !this.applyMoveUseCase) {
       return;
     }
 
+    const domainDirection = MERGE_DIRECTION_MAP[direction];
     const outcome = await this.applyMoveUseCase.execute({
-      move: { direction },
+      move: { direction: domainDirection },
     });
 
     if (!outcome.success) {
@@ -277,7 +302,10 @@ export class HexaMergeGameController
     this.applyMoveUseCase = this.aspectPipeline
       ? this.aspectPipeline.decorate(withAudio, 'merge.apply_move')
       : withAudio;
-    this.undoRedoUseCase = new UndoRedoUseCase(this.engine);
+    const baseUndoRedo = new UndoRedoUseCase(this.engine);
+    this.undoRedoUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseUndoRedo, 'merge.undo_redo')
+      : baseUndoRedo;
 
     const initialState = this.factory.createInitialState(random, tileSource);
     await startUseCase.execute({ initialState });
@@ -320,8 +348,9 @@ export class HexaMergeGameController
     try {
       await this.recordProgressUseCase.execute({
         variantId: this.activeGameId,
-        status: GameStatus.LOST,
+        status: state.status,
         score: state.score,
+        isCheckpoint: true,
       });
     } catch {
       // Offline/guest persistence failures never crash gameplay.
@@ -337,7 +366,7 @@ export class HexaMergeGameController
       moves: state.moveCount,
       linesCleared: 0,
       maxStreak: 0,
-      finishedAtIso: new Date().toISOString(),
+      finishedAtIso: new Date(this.clock ? this.clock.nowMillis() : Date.now()).toISOString(),
     });
   }
 

@@ -179,6 +179,14 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Updated `CompositionRoot.ts`, `HexaFitPlayScreen.tsx`, `App.tsx`, `PointsScreen.tsx`, `gameTranslations.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md`, `AI_USAGE.md`, `docs/diagrams/*.drawio` + `*.png`, and `test/infrastructure/session-progress-isolation.test.ts`.
 - **Verification:** Verified `eslint .` (0 errors), `tsc --noEmit` (0 errors), architecture tests, and session-isolation tests green.
 
+## Client AOP & DIP Hardening (2026-12-13)
+
+- **Branch:** `refactor/client-aop-dip` (change record: [refactor__client-aop-dip.md](docs/ai/change-records/refactor__client-aop-dip.md)).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Wrap `UndoRedoUseCase` and `RecordProgressUseCase` with `StandardUseCaseAspectPipeline`; remove the mid-game `GameStatus.LOST` hack in Lines, Merge, and Relic controllers via explicit high-score checkpoints; inject `IClockPort` in gameplay controllers; decouple `IMergeGamePlayController` from domain `HexDirection` using `MergeSlideDirectionDTO`; clean the 4 `import/no-duplicates` warnings in `CompositionRoot.ts`; extend `eslint.config.js` with `'react-native-*'`.
+- **What AI produced:** Updated `record-progress.use-case.ts`, `merge-gameplay.dto.ts`, `IMergeGamePlayController.ts`, all 5 gameplay controllers, `CompositionRoot.ts`, `eslint.config.js`, and `hexa-merge-play-screen.test.tsx`.
+- **Verification & catches:** `tsc --noEmit` caught `slidDirections: HexDirection[]` in `hexa-merge-play-screen.test.tsx` after decoupling `IMergeGamePlayController` — updated to `MergeSlideDirectionDTO[]`. Final verification: `npm run lint` (0 errors), `npm run typecheck` (0 errors), `npm run test:arch` (61/61), and controller/UI suites (20/20) all green.
+
 ## Critical Evaluation
 
 ### Approximate Percentage of AI-Assisted Code

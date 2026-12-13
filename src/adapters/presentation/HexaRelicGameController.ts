@@ -1,3 +1,4 @@
+import type { IUseCaseAspectPipeline } from '../../application/aspects';
 import type { GameId } from '../../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
@@ -10,9 +11,14 @@ import {
   type IRoguelikeShopController,
   type ISessionResettable,
   type ISoundEffectPlayer,
+  type IUseCase,
 } from '../../application/ports';
 import type { IRoguelikeOutputPort } from '../../application/ports/output';
-import { RecordProgressUseCase } from '../../application/use-cases';
+import {
+  RecordProgressUseCase,
+  type RecordProgressRequest,
+  type RecordProgressResponse,
+} from '../../application/use-cases';
 import { GameEngine } from '../../domain/engine';
 import { GameStatus } from '../../domain/rules/game-status';
 import { HexCoord } from '../../domain/topology/hex-coord';
@@ -34,6 +40,7 @@ export interface HexaRelicGameControllerConfig {
   readonly onExitHome: () => void;
   readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   readonly seedProvider?: () => number;
+  readonly aspectPipeline?: IUseCaseAspectPipeline;
 }
 
 export class HexaRelicGameController
@@ -48,7 +55,10 @@ export class HexaRelicGameController
   private readonly output: IRoguelikeOutputPort;
   private readonly catalog: IGameModeCatalog;
   private readonly progressRepository?: IProgressRepository;
-  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly recordProgressUseCase?: IUseCase<
+    RecordProgressRequest,
+    RecordProgressResponse
+  >;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
   private readonly onExitHome: () => void;
@@ -69,9 +79,12 @@ export class HexaRelicGameController
     this.output = config.output;
     this.catalog = config.catalog;
     this.progressRepository = config.progressRepository;
-    this.recordProgressUseCase = config.progressRepository
-      ? new RecordProgressUseCase(config.progressRepository)
-      : undefined;
+    if (config.progressRepository) {
+      const baseRecordProgress = new RecordProgressUseCase(config.progressRepository);
+      this.recordProgressUseCase = config.aspectPipeline
+        ? config.aspectPipeline.decorate(baseRecordProgress, 'relic.record_progress')
+        : baseRecordProgress;
+    }
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
     this.onExitHome = config.onExitHome;
@@ -286,8 +299,9 @@ export class HexaRelicGameController
     try {
       await this.recordProgressUseCase.execute({
         variantId: this.activeGameId,
-        status: GameStatus.LOST,
+        status: this.engine?.getState().status ?? GameStatus.PLAYING,
         score,
+        isCheckpoint: true,
       });
     } catch {
       // Offline or guest persistence failures never interrupt gameplay.
