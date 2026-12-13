@@ -25,11 +25,7 @@ import {
 } from '../../application/ports';
 import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
 import { useCellShape } from '../board/CellShapeContext';
-import {
-  STANDARD_DRAG_GHOST_HALF_SIZE,
-  STANDARD_DRAG_GHOST_SIZE,
-  useBoardTouchPreview,
-} from '../game/dragInteraction';
+import { useBoardTouchPreview } from '../game/dragInteraction';
 import { GameActionBar } from '../game/GameActionBar';
 import { GameScreenLayout } from '../game/GameScreenLayout';
 import {
@@ -106,6 +102,8 @@ const RELIC_BOARD_LAYOUT: BoardGridLayout = {
 };
 
 const SINGLE_RELIC_CELLS = [{ q: 0, r: 0 }] as const;
+const RELIC_GHOST_VIEWBOX_SIZE = 52;
+const RELIC_GHOST_HEX_RADIUS = RELIC_BOARD_HEX_SIZE - 1.8;
 
 export function RoguelikeGameScreen({
   view,
@@ -165,6 +163,7 @@ export function RoguelikeGameScreen({
 
   const {
     setBoardNode,
+    boardWidth,
     dragGhost,
     previewController,
     reduceMotion,
@@ -406,6 +405,9 @@ export function RoguelikeGameScreen({
   return (
     <GameScreenLayout
       title={t(view.titleKey)}
+      gameId={view.gameId}
+      textCatalog={textCatalog}
+      locale={locale}
       backLabel={t('common.back')}
       backTestID="relic-back-button"
       pauseLabel={t('game.pause')}
@@ -621,36 +623,40 @@ export function RoguelikeGameScreen({
       }
       overlay={
         <>
-          {isDraggingMoved && draggedTile ? (
-            <AnimatedDragGhost
-              controller={dragGhost}
-              offsetX={STANDARD_DRAG_GHOST_HALF_SIZE}
-              offsetY={STANDARD_DRAG_GHOST_HALF_SIZE}
-              style={styles.floatingGhost}
-            >
-              <Svg
-                width={STANDARD_DRAG_GHOST_SIZE}
-                height={STANDARD_DRAG_GHOST_SIZE}
-                viewBox="-26 -26 52 52"
+          {isDraggingMoved && draggedTile ? (() => {
+            const ghostSize = RELIC_GHOST_VIEWBOX_SIZE * (boardWidth / RELIC_BOARD_VIEW_WIDTH);
+            const ghostHalfSize = ghostSize / 2;
+            return (
+              <AnimatedDragGhost
+                controller={dragGhost}
+                offsetX={ghostHalfSize}
+                offsetY={ghostHalfSize}
+                style={[styles.floatingGhost, { width: ghostSize, height: ghostSize }]}
               >
-                {cellShape.renderPrimitive(0, 0, 21, {
-                  fill: ghostFill,
-                  stroke: resolvePieceBorderColor(ghostFill, isDark),
-                  strokeWidth: 2,
-                })}
-                <SvgText
-                  x={0}
-                  y={5}
-                  fontSize={13}
-                  fontWeight="800"
-                  fill={theme.primaryFg}
-                  textAnchor="middle"
+                <Svg
+                  width={ghostSize}
+                  height={ghostSize}
+                  viewBox={`${-RELIC_GHOST_VIEWBOX_SIZE / 2} ${-RELIC_GHOST_VIEWBOX_SIZE / 2} ${RELIC_GHOST_VIEWBOX_SIZE} ${RELIC_GHOST_VIEWBOX_SIZE}`}
                 >
-                  {view.hideHandColors ? '?' : String(draggedTile.value)}
-                </SvgText>
-              </Svg>
-            </AnimatedDragGhost>
-          ) : null}
+                  {cellShape.renderPrimitive(0, 0, RELIC_GHOST_HEX_RADIUS, {
+                    fill: ghostFill,
+                    stroke: resolvePieceBorderColor(ghostFill, isDark),
+                    strokeWidth: 1.8,
+                  })}
+                  <SvgText
+                    x={0}
+                    y={4.5}
+                    fontSize={12}
+                    fontWeight="800"
+                    fill={theme.primaryFg}
+                    textAnchor="middle"
+                  >
+                    {view.hideHandColors ? '?' : String(draggedTile.value)}
+                  </SvgText>
+                </Svg>
+              </AnimatedDragGhost>
+            );
+          })() : null}
 
           {isScoreOverlayOpen && view.lastHand ? (
             <RelicScoreOverlay
@@ -800,6 +806,9 @@ const styles = StyleSheet.create({
   },
   boardBox: {
     width: '100%',
+    maxWidth: 320,
+    aspectRatio: RELIC_BOARD_VIEW_WIDTH / RELIC_BOARD_VIEW_HEIGHT,
+    maxHeight: 268,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -812,8 +821,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
-    width: STANDARD_DRAG_GHOST_SIZE,
-    height: STANDARD_DRAG_GHOST_SIZE,
     zIndex: 80,
   },
 });

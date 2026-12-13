@@ -30,7 +30,7 @@ import {
   TYPOGRAPHY,
   type Theme,
 } from '../theme';
-import { AppButton } from '../ui';
+import { AppButton, BottomSheetModal } from '../ui';
 import { RelicBoosterPackModal } from './RelicBoosterPackModal';
 import { RelicEmblem, RelicVectorIcon } from './RelicSvgIcons';
 
@@ -86,25 +86,11 @@ export function RelicShopSheet({
   const [confirmSellRelic, setConfirmSellRelic] = useState<RoguelikeRelicDTO | null>(null);
   const [purchasedShowcase, setPurchasedShowcase] = useState<RoguelikeShopRelicDTO | null>(null);
 
-  const [sheetSlide] = useState(() => new Animated.Value(reduceMotion ? 0 : 32));
   const [coinsScale] = useState(() => new Animated.Value(1));
   const [cardsAnim] = useState(() => new Animated.Value(1));
   const [buyScale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.6));
   const [buyOpacity] = useState(() => new Animated.Value(0));
   const prevCoinsRef = useRef(coins);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      sheetSlide.setValue(0);
-      return;
-    }
-    Animated.spring(sheetSlide, {
-      toValue: 0,
-      stiffness: 210,
-      damping: 20,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
-  }, [reduceMotion, sheetSlide]);
 
   useEffect(() => {
     if (prevCoinsRef.current === coins) return;
@@ -206,21 +192,91 @@ export function RelicShopSheet({
     );
   };
 
-  return (
-    <View style={[styles.backdrop, { backgroundColor: theme.backdrop }]}>
-      <Animated.View
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: theme.bg,
-            borderColor: theme.borderStrong,
-            transform: [{ translateY: sheetSlide }],
-          },
-        ]}
-      >
-        <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
+  const handleLeaveShop = () => {
+    sfx.playSfx(UI_SOUND_EFFECTS.GAME_START);
+    setSwappingOfferIndex(null);
+    setConfirmSellRelic(null);
+    shopController.nextRound();
+  };
 
-        <View style={styles.header}>
+  return (
+    <BottomSheetModal
+      theme={theme}
+      isDark={isDark}
+      onClose={handleLeaveShop}
+      dismissible={!shop.openedPack && !purchasedShowcase}
+      maxHeight="88%"
+      zIndex={40}
+      testID="relic-shop-sheet"
+      overlay={
+        <>
+          {purchasedShowcase ? (
+            <Pressable
+              style={[styles.buyOverlay, { backgroundColor: theme.backdrop }]}
+              onPress={() => setPurchasedShowcase(null)}
+            >
+              <Animated.View
+                style={[
+                  styles.buyCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: resolveRarityBorder(purchasedShowcase.rarity, theme),
+                    opacity: buyOpacity,
+                    transform: [{ scale: buyScale }],
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.buyTag,
+                    { color: resolveRarityBorder(purchasedShowcase.rarity, theme) },
+                  ]}
+                >
+                  {t('relic.shop_equipped_tag')}
+                </Text>
+                <RelicEmblem
+                  iconKey={purchasedShowcase.iconKey}
+                  color={purchasedShowcase.accentColor}
+                  size={72}
+                />
+                <Text
+                  style={[
+                    TYPOGRAPHY.title2,
+                    { color: theme.textPrimary, textAlign: 'center' },
+                  ]}
+                >
+                  {purchasedShowcase.name}
+                </Text>
+                <Text
+                  style={[
+                    TYPOGRAPHY.caption,
+                    { color: theme.textSecondary, textAlign: 'center' },
+                  ]}
+                >
+                  {purchasedShowcase.description}
+                </Text>
+              </Animated.View>
+            </Pressable>
+          ) : null}
+
+          {shop.openedPack ? (
+            <RelicBoosterPackModal
+              openedPack={shop.openedPack}
+              equippedRelics={equippedRelics}
+              isRelicSlotsFull={shop.isRelicSlotsFull}
+              accentColor={accentColor}
+              theme={theme}
+              isDark={isDark}
+              t={t}
+              packController={packController}
+            />
+          ) : null}
+        </>
+      }
+    >
+      {({ close }) => (
+        <>
+          <View style={styles.header}>
           <Text style={[TYPOGRAPHY.title2, { color: theme.textPrimary }]}>
             {t('relic.shop_title')}
           </Text>
@@ -522,113 +578,25 @@ export function RelicShopSheet({
           </View>
         </ScrollView>
 
-        <AppButton
-          label={
-            nextStageIsBoss
-              ? t('relic.shop_next_boss', { name: nextStageName })
-              : t('relic.shop_next_stage', { name: nextStageName })
-          }
-          size="l"
-          fullWidth
-          theme={theme}
-          isDark={isDark}
-          onPress={() => {
-            sfx.playSfx(UI_SOUND_EFFECTS.GAME_START);
-            setSwappingOfferIndex(null);
-            setConfirmSellRelic(null);
-            shopController.nextRound();
-          }}
-        />
-      </Animated.View>
-
-      {purchasedShowcase ? (
-        <Pressable
-          style={[styles.buyOverlay, { backgroundColor: theme.backdrop }]}
-          onPress={() => setPurchasedShowcase(null)}
-        >
-          <Animated.View
-            style={[
-              styles.buyCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: resolveRarityBorder(purchasedShowcase.rarity, theme),
-                opacity: buyOpacity,
-                transform: [{ scale: buyScale }],
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.buyTag,
-                { color: resolveRarityBorder(purchasedShowcase.rarity, theme) },
-              ]}
-            >
-              {t('relic.shop_equipped_tag')}
-            </Text>
-            <RelicEmblem
-              iconKey={purchasedShowcase.iconKey}
-              color={purchasedShowcase.accentColor}
-              size={72}
-            />
-            <Text
-              style={[
-                TYPOGRAPHY.title2,
-                { color: theme.textPrimary, textAlign: 'center' },
-              ]}
-            >
-              {purchasedShowcase.name}
-            </Text>
-            <Text
-              style={[
-                TYPOGRAPHY.caption,
-                { color: theme.textSecondary, textAlign: 'center' },
-              ]}
-            >
-              {purchasedShowcase.description}
-            </Text>
-          </Animated.View>
-        </Pressable>
-      ) : null}
-
-      {shop.openedPack ? (
-        <RelicBoosterPackModal
-          openedPack={shop.openedPack}
-          equippedRelics={equippedRelics}
-          isRelicSlotsFull={shop.isRelicSlotsFull}
-          accentColor={accentColor}
-          theme={theme}
-          isDark={isDark}
-          t={t}
-          packController={packController}
-        />
-      ) : null}
-    </View>
+          <AppButton
+            label={
+              nextStageIsBoss
+                ? t('relic.shop_next_boss', { name: nextStageName })
+                : t('relic.shop_next_stage', { name: nextStageName })
+            }
+            size="l"
+            fullWidth
+            theme={theme}
+            isDark={isDark}
+            onPress={close}
+          />
+        </>
+      )}
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    position: 'absolute',
-    inset: 0,
-    justifyContent: 'flex-end',
-    zIndex: 40,
-  },
-  sheet: {
-    maxHeight: '88%',
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    borderTopWidth: BORDER_WIDTH.thin,
-    paddingHorizontal: SPACING.s4,
-    paddingTop: SPACING.s3,
-    paddingBottom: Platform.OS === 'android' ? SPACING.s6 : SPACING.s4,
-    gap: SPACING.s3,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: RADIUS.full,
-    alignSelf: 'center',
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

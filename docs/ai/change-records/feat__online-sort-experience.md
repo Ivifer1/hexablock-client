@@ -118,3 +118,8 @@ Upgrade the online Hexa Sort experience across application DTOs/ports, presentat
 - **Tool & model:** Antigravity (Gemini 4 Neon).
 - **Prompt summary:** Upgrade Ivifer's online Hexa Sort mode to match solo animations/sounds, add live opponent board visibility, move the Online entry into Hexa Sort's level selector with a mini-map level picker, add gratifying victory/defeat animations and sounds, strictly follow SOLID/Clean Architecture/harness, record AI usage, and mount locally for testing.
 - **Human oversight:** Human reviewed the design proposal, decided to place the Online entry exclusively in Hexa Sort's level selector (removing it from FriendsPanel) with updated tests, and approved both change records before implementation. Recorded in `AI_USAGE.md`.
+
+## Follow-up: Layout stability & skeleton loading (2026-12-12)
+- Replaced the scrolling active-play container with a fixed non-scrolling flex viewport (`ActivePlayViewport`), dynamic board sizing, an absolute `EndlessFeedbackBanner` overlay (zero layout shift on piece placement), and a pinned `SortStackTray` anchor.
+- Updated `OnlineOpponentBoardCard` to maintain a fixed 68px compact height in-flow and expand via a modal overlay so expanding never pushes the board or tray.
+- Added `Skeleton` loading states for lobby levels/mini-map preview, friends list, and match hydration (`online-lobby-levels-skeleton`, `online-lobby-friends-skeleton`, `online-match-loading-skeleton`).

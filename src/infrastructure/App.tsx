@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Appearance, AppState } from 'react-native';
+import { Appearance, AppState, StyleSheet, View } from 'react-native';
 import type {
   IAuthNavigationPort,
   IDefeatNavigationPort,
@@ -81,6 +81,7 @@ const navigationHandlers: {
   onOpenGame: (gameId: GameId) => void;
   onOpenRoguelike: (gameId: GameId) => void;
   onOpenPoints: () => void;
+  onSwitchToHomeTab: () => void;
   onGoBackHome: () => void;
 } = {
   settingsOrigin: 'HOME',
@@ -94,6 +95,7 @@ const navigationHandlers: {
   onOpenGame: () => undefined,
   onOpenRoguelike: () => undefined,
   onOpenPoints: () => undefined,
+  onSwitchToHomeTab: () => undefined,
   onGoBackHome: () => undefined,
 };
 
@@ -293,6 +295,14 @@ export default function App() {
   );
   const [pointsEntries, setPointsEntries] = useState<readonly PointsEntryView[]>([]);
   const [isLoadingPoints, setIsLoadingPoints] = useState(false);
+  const [visitedMenuTabs, setVisitedMenuTabs] = useState<{
+    readonly points: boolean;
+    readonly settings: boolean;
+  }>({ points: false, settings: false });
+  const pointsEntriesLengthRef = useRef(0);
+  useEffect(() => {
+    pointsEntriesLengthRef.current = pointsEntries.length;
+  }, [pointsEntries.length]);
   const [pauseView, setPauseView] = useState<PauseViewDTO | null>(
     () => compositionRoot.pauseOutput.current ?? null,
   );
@@ -307,6 +317,7 @@ export default function App() {
     navigationHandlers.onOpenSettings = (origin: SettingsEntryOrigin = 'HOME') => {
       navigationHandlers.settingsOrigin = origin;
       compositionRoot.initializeSettings(origin);
+      setVisitedMenuTabs((prev) => (prev.settings ? prev : { ...prev, settings: true }));
       setActiveScreen('SETTINGS');
     };
     navigationHandlers.onReturnFromSettings = () => {
@@ -314,7 +325,7 @@ export default function App() {
         setActiveScreen(navigationHandlers.pauseOrigin);
         return;
       }
-      navigationHandlers.onGoBackHome();
+      navigationHandlers.onSwitchToHomeTab();
     };
     navigationHandlers.onOpenAuth = (origin) => {
       compositionRoot.initializeAuth('LOGIN', origin);
@@ -466,8 +477,10 @@ export default function App() {
     navigationHandlers.onOpenPoints = () => {
       const requestId = pointsLoadRequestRef.current + 1;
       pointsLoadRequestRef.current = requestId;
-      setPointsEntries([]);
-      setIsLoadingPoints(true);
+      setVisitedMenuTabs((prev) => (prev.points ? prev : { ...prev, points: true }));
+      if (pointsEntriesLengthRef.current === 0) {
+        setIsLoadingPoints(true);
+      }
       setActiveScreen('POINTS');
       void compositionRoot
         .loadPointsSummary()
@@ -483,6 +496,11 @@ export default function App() {
           }
         });
     };
+    navigationHandlers.onSwitchToHomeTab = () => {
+      pointsLoadRequestRef.current += 1;
+      setIsLoadingPoints(false);
+      setActiveScreen('HOME');
+    };
     navigationHandlers.onGoBackHome = () => {
       pointsLoadRequestRef.current += 1;
       setIsLoadingPoints(false);
@@ -490,8 +508,10 @@ export default function App() {
       setMergePlayView(null);
       setSortPlayView(null);
       setFitPlayView(null);
-      compositionRoot.initializeHome();
       setActiveScreen('HOME');
+      requestAnimationFrame(() => {
+        compositionRoot.initializeHome();
+      });
     };
 
     const unsubscribeHome = compositionRoot.homeOutput.subscribe(setHomeView);
@@ -568,23 +588,22 @@ export default function App() {
   }, [isPauseOpen]);
 
   useEffect(() => {
-    if (isBooting) return;
-    const trackId = compositionRoot.screenMusicPolicy.resolveTrack(activeScreen);
-    if (trackId === null) {
-      compositionRoot.musicPlayer.stopMusic();
-      return;
-    }
-    compositionRoot.musicPlayer.playMusic(trackId);
-  }, [activeScreen, isBooting]);
-
-  useEffect(() => {
-    if (isBooting) return;
-    if (isPauseOpen) {
-      compositionRoot.musicPlayer.pauseMusic();
-    } else {
-      compositionRoot.musicPlayer.resumeMusic();
-    }
-  }, [isPauseOpen, isBooting]);
+    if (isBooting) return undefined;
+    const frame = requestAnimationFrame(() => {
+      const trackId = compositionRoot.screenMusicPolicy.resolveTrack(activeScreen);
+      if (trackId === null) {
+        compositionRoot.musicPlayer.stopMusic();
+        return;
+      }
+      compositionRoot.musicPlayer.playMusic(trackId);
+      if (isPauseOpen) {
+        compositionRoot.musicPlayer.pauseMusic();
+      } else {
+        compositionRoot.musicPlayer.resumeMusic();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeScreen, isPauseOpen, isBooting]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -803,40 +822,96 @@ export default function App() {
       );
     }
 
-    if (activeScreen === 'POINTS') {
-      const session = compositionRoot.sessionReader.getSnapshot();
+    if (activeScreen === 'HOME' || activeScreen === 'POINTS' || activeScreen === 'SETTINGS') {
+      const isHomeActive = activeScreen === 'HOME';
+      const isPointsActive = activeScreen === 'POINTS';
+      const isSettingsActive = activeScreen === 'SETTINGS';
+      const showPointsLayer = isPointsActive || visitedMenuTabs.points;
+      const showSettingsLayer = (isSettingsActive || visitedMenuTabs.settings) && Boolean(settingsView);
+      const session = showPointsLayer ? compositionRoot.sessionReader.getSnapshot() : null;
+
       return (
-        <PointsScreen
-          displayName={session.displayName}
-          isAuthenticated={session.isAuthenticated}
-          entries={pointsEntries}
-          isLoading={isLoadingPoints}
-          modes={compositionRoot.modeRegistry.findAll()}
-          levelCatalogProvider={compositionRoot.levelCatalogProvider}
-          onLoadLeaderboard={(input) =>
-            compositionRoot.loadLeaderboardUseCase.execute(input)
-          }
-          onListFriends={() => compositionRoot.manageFriendsUseCase.list()}
-          onSendFriendInvitation={(username) =>
-            compositionRoot.manageFriendsUseCase.sendInvitation(username)
-          }
-          onAcceptFriendInvitation={(id) =>
-            compositionRoot.manageFriendsUseCase.acceptInvitation(id)
-          }
-          onDeclineFriendInvitation={(id) =>
-            compositionRoot.manageFriendsUseCase.declineInvitation(id)
-          }
-          onRemoveFriend={(id) =>
-            compositionRoot.manageFriendsUseCase.removeFriend(id)
-          }
-          modeIconResolver={compositionRoot.modeIconResolver}
-          textCatalog={compositionRoot.textCatalog}
-          themeController={compositionRoot.themeController}
-          locale={locale}
-          onBackHome={() => navigationHandlers.onGoBackHome()}
-          onOpenSettings={() => navigationHandlers.onOpenSettings()}
-          onOpenAuth={() => navigationHandlers.onOpenAuth('HOME')}
-        />
+        <View style={styles.tabHost}>
+          <View
+            style={[styles.tabLayer, !isHomeActive && styles.hiddenTab]}
+            pointerEvents={isHomeActive ? 'auto' : 'none'}
+          >
+            <HomeScreen
+              view={homeView}
+              controller={compositionRoot.homeController}
+              textCatalog={compositionRoot.textCatalog}
+              themeController={compositionRoot.themeController}
+              locale={locale}
+              modeIconResolver={compositionRoot.modeIconResolver}
+              previewResolver={compositionRoot.previewAssetResolver}
+              activeTab="PLAY"
+            />
+          </View>
+
+          {showPointsLayer && session ? (
+            <View
+              style={[styles.tabLayer, !isPointsActive && styles.hiddenTab]}
+              pointerEvents={isPointsActive ? 'auto' : 'none'}
+            >
+              <PointsScreen
+                displayName={session.displayName}
+                isAuthenticated={session.isAuthenticated}
+                entries={pointsEntries}
+                isLoading={isLoadingPoints}
+                modes={compositionRoot.modeRegistry.findAll()}
+                levelCatalogProvider={compositionRoot.levelCatalogProvider}
+                onLoadLeaderboard={(input) =>
+                  compositionRoot.loadLeaderboardUseCase.execute(input)
+                }
+                onListFriends={() => compositionRoot.manageFriendsUseCase.list()}
+                onSendFriendInvitation={(username) =>
+                  compositionRoot.manageFriendsUseCase.sendInvitation(username)
+                }
+                onAcceptFriendInvitation={(id) =>
+                  compositionRoot.manageFriendsUseCase.acceptInvitation(id)
+                }
+                onDeclineFriendInvitation={(id) =>
+                  compositionRoot.manageFriendsUseCase.declineInvitation(id)
+                }
+                onRemoveFriend={(id) =>
+                  compositionRoot.manageFriendsUseCase.removeFriend(id)
+                }
+                modeIconResolver={compositionRoot.modeIconResolver}
+                textCatalog={compositionRoot.textCatalog}
+                themeController={compositionRoot.themeController}
+                locale={locale}
+                onBackHome={() => navigationHandlers.onSwitchToHomeTab()}
+                onOpenSettings={() => navigationHandlers.onOpenSettings()}
+                onOpenAuth={() => navigationHandlers.onOpenAuth('HOME')}
+              />
+            </View>
+          ) : null}
+
+          {showSettingsLayer && settingsView ? (
+            <View
+              style={[styles.tabLayer, !isSettingsActive && styles.hiddenTab]}
+              pointerEvents={isSettingsActive ? 'auto' : 'none'}
+            >
+              <SettingsScreen
+                view={settingsView}
+                preferencesController={compositionRoot.settingsPreferencesController}
+                accountController={compositionRoot.settingsAccountController}
+                navigation={compositionRoot.settingsNavigator}
+                textCatalog={compositionRoot.textCatalog}
+                themeController={compositionRoot.themeController}
+                locale={locale}
+                isPointsAvailable={homeView?.isPointsAvailable ?? true}
+                onPressPoints={() =>
+                  compositionRoot.homeController.openPoints(
+                    homeView?.hasSession ?? false,
+                    homeView?.isPointsAvailable ?? true,
+                  )
+                }
+                onPressPlay={() => navigationHandlers.onSwitchToHomeTab()}
+              />
+            </View>
+          ) : null}
+        </View>
       );
     }
 
@@ -866,7 +941,7 @@ export default function App() {
 
     if (activeScreen === 'LEVELS' && levelSelectionView) {
       const session = compositionRoot.sessionReader.getSnapshot();
-      const onlineHeaderActions: Readonly<Record<string, ReactNode>> = {
+      const onlineFooterActions: Readonly<Record<string, ReactNode>> = {
         sort: (
           <OnlineSortPanel
             create={compositionRoot.createOnlineSort}
@@ -881,17 +956,16 @@ export default function App() {
             isDark={isDark}
             accentColor={levelSelectionView.accentColor}
             locale={locale}
-            triggerLabel={compositionRoot.textCatalog.resolve('online.button_short', locale)}
+            triggerVariant="card"
             triggerTestID="level-selection-online-button"
-            triggerSize="s"
           />
         ),
       };
-      const headerAction = Object.prototype.hasOwnProperty.call(
-        onlineHeaderActions,
+      const footerAction = Object.prototype.hasOwnProperty.call(
+        onlineFooterActions,
         levelSelectionView.gameId,
       )
-        ? onlineHeaderActions[levelSelectionView.gameId]
+        ? onlineFooterActions[levelSelectionView.gameId]
         : undefined;
       return (
         <LevelSelectionScreen
@@ -900,7 +974,7 @@ export default function App() {
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}
-          headerAction={headerAction}
+          footerAction={footerAction}
         />
       );
     }
@@ -919,28 +993,6 @@ export default function App() {
       );
     }
 
-    if (activeScreen === 'SETTINGS' && settingsView) {
-      return (
-        <SettingsScreen
-          view={settingsView}
-          preferencesController={compositionRoot.settingsPreferencesController}
-          accountController={compositionRoot.settingsAccountController}
-          navigation={compositionRoot.settingsNavigator}
-          textCatalog={compositionRoot.textCatalog}
-          themeController={compositionRoot.themeController}
-          locale={locale}
-          isPointsAvailable={homeView?.isPointsAvailable ?? true}
-          onPressPoints={() =>
-            compositionRoot.homeController.openPoints(
-              homeView?.hasSession ?? false,
-              homeView?.isPointsAvailable ?? true,
-            )
-          }
-          onPressPlay={() => navigationHandlers.onGoBackHome()}
-        />
-      );
-    }
-
     return (
       <HomeScreen
         view={homeView}
@@ -950,6 +1002,7 @@ export default function App() {
         locale={locale}
         modeIconResolver={compositionRoot.modeIconResolver}
         previewResolver={compositionRoot.previewAssetResolver}
+        activeTab="PLAY"
       />
     );
   };
@@ -964,3 +1017,15 @@ export default function App() {
     </CellShapeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  tabHost: {
+    flex: 1,
+  },
+  tabLayer: {
+    flex: 1,
+  },
+  hiddenTab: {
+    display: 'none',
+  },
+});

@@ -1,115 +1,133 @@
-import { BoardShapeTestAPI } from '../../_support/topology/board-shape-test-api';
-import { HexCoordMother } from '../../_support/topology/hex-coord-mother';
+import { TopologyStoryAPI } from '../../support/topology/topology-story-api';
 
-describe('BoardShape Value Object (Variant Arena Boundaries)', () => {
-  describe('regular hexagonal arenas (FR-003, FR-014, FR-019)', () => {
-    it('should_contain_only_origin_cell_when_creating_radius_0_shape', () => {
+describe('Board arena scenarios', () => {
+  describe('variant arenas', () => {
+    it('should_create_a_single_cell_arena_at_radius_zero', () => {
       // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
+      const api = TopologyStoryAPI.create();
+      api
+        .givenSingleCellArena();
 
       // When (Act)
-      api.givenSingleCellHexagonalShape();
+      api
+        .whenBuildingOrInspectingShape();
 
       // Then (Assert)
-      expect(api.cellCount).toBe(1);
-      expect(api.containsOrigin()).toBe(true);
-      expect(api.containsCoordinate(1, 0)).toBe(false);
+      api
+        .thenArenaContainsOnlyOrigin();
     });
 
-    it('should_contain_19_cells_and_boundary_extremes_when_creating_radius_2_sort_merge_arena', () => {
+    it('should_create_the_expected_sort_and_merge_arena', () => {
       // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
+      const api = TopologyStoryAPI.create();
+      api
+        .givenSortArena();
 
       // When (Act)
-      api.givenRadius2SortMergeShape();
+      api
+        .whenBuildingOrInspectingShape();
 
       // Then (Assert)
-      expect(api.cellCount).toBe(19);
-      expect(api.radius).toBe(2);
-      expect(api.containsOrigin()).toBe(true);
-      expect(api.containsAllRadius2Extremes()).toBe(true);
-      expect(api.containsAnyOutsideRadius2()).toBe(false);
+      api
+        .thenSortArenaHasCorrectBoundary();
     });
 
-    it('should_contain_61_cells_when_creating_radius_4_lines_arena', () => {
+    it('should_create_the_expected_lines_arena', () => {
       // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
+      const api = TopologyStoryAPI.create();
+      api
+        .givenLinesArena();
 
       // When (Act)
-      api.givenRadius4LinesShape();
+      api
+        .whenBuildingOrInspectingShape();
 
       // Then (Assert)
-      expect(api.cellCount).toBe(61);
-      expect(api.radius).toBe(4);
-      expect(api.containsRadius4EastEdge()).toBe(true);
-      expect(api.containsOutsideRadius4()).toBe(false);
+      api
+        .thenLinesArenaHasCorrectBoundary();
     });
 
-    it('should_reject_negative_radius_with_domain_error', () => {
+    it('should_reject_a_negative_arena_radius', () => {
       // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
+      const api = TopologyStoryAPI.create();
+      api
+        .givenInvalidRadius(-1);
 
       // When (Act)
-      api.whenCreatingWithNegativeRadius(-1);
+      api
+        .whenBuildingOrInspectingShape();
 
       // Then (Assert)
-      expect(api.errorMessage).toMatch(/radius.*positive/i);
-    });
-  });
-
-  describe('custom irregular puzzle figures (FR-008 Hexa Fit)', () => {
-    it('should_build_custom_figure_containing_exact_tri_hex_cells', () => {
-      // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
-
-      // When (Act)
-      api.givenTriHexFitFigure();
-
-      // Then (Assert)
-      expect(api.cellCount).toBe(3);
-      for (const cell of HexCoordMother.triHexCluster()) {
-        expect(api.containsCoordinate(cell.q, cell.r)).toBe(true);
-      }
-      expect(api.containsCoordinate(1, 1)).toBe(false);
-    });
-
-    it('should_deduplicate_repeated_coordinates_when_building_custom_figure', () => {
-      // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
-
-      // When (Act)
-      api.whenCreatingCustomShapeWithDuplicates();
-
-      // Then (Assert)
-      expect(api.cellCount).toBe(2);
-    });
-
-    it('should_reject_empty_coordinate_collection_when_building_custom_figure', () => {
-      // Given (Arrange)
-      const api = BoardShapeTestAPI.create();
-
-      // When (Act)
-      api.whenCreatingEmptyCustomShape();
-
-      // Then (Assert)
-      expect(api.errorMessage).toMatch(/empty/i);
+      api
+        .thenInvalidArenaIsRejected();
     });
   });
 
-  describe('immutability invariant', () => {
-    it('should_prevent_external_mutation_when_exported_coordinate_list_is_modified', () => {
+  describe('custom puzzle figures', () => {
+    it('should_create_the_exact_fit_figure', () => {
       // Given (Arrange)
-      const api = BoardShapeTestAPI.create()
-        .givenRadius1HexagonalShape()
-        .whenExtractingAllPlayableCoordinates();
+      const api = TopologyStoryAPI.create();
+      api
+        .givenFitFigure();
 
       // When (Act)
-      api.whenMutatingExtractedCoordinatesExternally();
+      api
+        .whenBuildingOrInspectingShape();
 
       // Then (Assert)
-      expect(api.extractedCount).toBe(8);
-      expect(api.cellCount).toBe(7);
-      expect(api.containsOutsideArenaSentinel()).toBe(false);
+      api
+        .thenFitFigureContainsExactlyItsCells();
+    });
+
+    it('should_deduplicate_repeated_positions_in_a_custom_figure', () => {
+      // Given (Arrange)
+      const api = TopologyStoryAPI.create();
+
+      api
+
+        .givenFigureWithRepeatedPositions();
+
+      // When (Act)
+      api
+        .whenBuildingOrInspectingShape();
+
+      // Then (Assert)
+      api
+        .thenRepeatedCoordinatesAreDeduplicated();
+    });
+
+    it('should_reject_a_custom_figure_without_positions', () => {
+      // Given (Arrange)
+      const api = TopologyStoryAPI.create();
+
+      api
+
+        .givenEmptyFigure();
+
+      // When (Act)
+      api
+        .whenBuildingOrInspectingShape();
+
+      // Then (Assert)
+      api
+        .thenEmptyFigureIsRejected();
+    });
+  });
+
+  describe('arena boundary protection', () => {
+    it('should_keep_the_arena_unchanged_when_exported_positions_are_modified', () => {
+      // Given (Arrange)
+      const api = TopologyStoryAPI.create();
+      api
+        .givenSmallArena();
+
+      // When (Act)
+      api
+        .whenBuildingOrInspectingShape();
+
+      // Then (Assert)
+      api
+        .thenArenaCoordinatesRemainProtected();
     });
   });
 });
