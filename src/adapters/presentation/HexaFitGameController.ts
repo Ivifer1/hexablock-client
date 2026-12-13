@@ -30,9 +30,17 @@ import {
   type LoadVariantLevelsRequest,
   type LoadVariantLevelsResponse,
 } from '../../application/use-cases';
-import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
+import {
+  RecordProgressUseCase,
+  type RecordProgressRequest,
+  type RecordProgressResponse,
+} from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
-import { UndoRedoUseCase } from '../../application/use-cases/undo-redo.use-case';
+import {
+  UndoRedoUseCase,
+  type UndoRedoRequest,
+  type UndoRedoResponse,
+} from '../../application/use-cases/undo-redo.use-case';
 import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { GameStatus } from '../../domain/rules/game-status';
 import { HexCoord } from '../../domain/topology/hex-coord';
@@ -97,7 +105,10 @@ export class HexaFitGameController
     LoadVariantLevelsRequest,
     LoadVariantLevelsResponse<HexaFitLevelConfig>
   >;
-  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly recordProgressUseCase?: IUseCase<
+    RecordProgressRequest,
+    RecordProgressResponse
+  >;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
   private readonly clock?: IClockPort;
@@ -112,10 +123,9 @@ export class HexaFitGameController
     ApplyMoveRequest<FitMove<HexCoord>>,
     MoveOutcome<FitState<HexCoord, HexDirection>>
   >;
-  private undoRedoUseCase?: UndoRedoUseCase<
-    FitCell,
-    FitMove<HexCoord>,
-    FitState<HexCoord, HexDirection>
+  private undoRedoUseCase?: IUseCase<
+    UndoRedoRequest,
+    UndoRedoResponse<FitState<HexCoord, HexDirection>>
   >;
 
   private currentLevel: HexaFitLevelConfig = HEXA_FIT_LEVELS[0];
@@ -142,9 +152,12 @@ export class HexaFitGameController
         ? config.aspectPipeline.decorate(baseLoadLevels, 'fit.load_levels')
         : baseLoadLevels;
     }
-    this.recordProgressUseCase = config.progressRepository
-      ? new RecordProgressUseCase(config.progressRepository)
-      : undefined;
+    if (config.progressRepository) {
+      const baseRecordProgress = new RecordProgressUseCase(config.progressRepository);
+      this.recordProgressUseCase = config.aspectPipeline
+        ? config.aspectPipeline.decorate(baseRecordProgress, 'fit.record_progress')
+        : baseRecordProgress;
+    }
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
     this.clock = config.clock;
@@ -349,7 +362,10 @@ export class HexaFitGameController
     this.applyMoveUseCase = this.aspectPipeline
       ? this.aspectPipeline.decorate(withAudio, 'fit.apply_move')
       : withAudio;
-    this.undoRedoUseCase = new UndoRedoUseCase(this.engine);
+    const baseUndoRedo = new UndoRedoUseCase(this.engine);
+    this.undoRedoUseCase = this.aspectPipeline
+      ? this.aspectPipeline.decorate(baseUndoRedo, 'fit.undo_redo')
+      : baseUndoRedo;
     this.selectedPieceId = initialState.trayPieces[0]?.id ?? null;
     this.publishView();
   }

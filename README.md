@@ -19,7 +19,7 @@ Cross-platform mobile application implementing the four required HexaBlock puzzl
 
 The client follows Clean Architecture with four concentric layers. Dependencies point strictly inward: `infrastructure → adapters → application → domain`.
 
-<!-- Architecture diagram: add the exported diagram here. -->
+![Clean Architecture Layers](docs/diagrams/clean-architecture-layers.png)
 
 | Folder | Layer | Contains |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ The dependency rule is enforced automatically by ESLint (`no-restricted-imports`
 
 - [Extensibility guide & live defense proof](docs/EXTENSIBILITY.md)
 - [UI-decoupled architecture strategy](docs/plan_de_estrategia_de_arquitectura.md)
-- [Screen specifications](docs/ui-context/00-indice.md)
+- [Screen specifications](docs/specs/screens/README.md)
 
 ## Generic Engine
 
@@ -67,8 +67,8 @@ See [docs/EXTENSIBILITY.md](docs/EXTENSIBILITY.md) for the step-by-step guide to
 | Structural | **Composite** | [`CompositeScoringPolicy`](src/domain/powerups/composite-scoring-policy.ts), [`CompositeBoardShapeModifier`](src/domain/topology/board-shape-modifier.ts) | Chains multiple scoring modifiers and board shape transformations transparently. |
 | Structural | **Adapter** | [`AsyncStorageKeyValueStore`](src/infrastructure/storage/AsyncStorageKeyValueStore.ts), [`ExpoAudioOutputDriver`](src/infrastructure/audio/ExpoAudioOutputDriver.ts), [`HttpProgressRepository`](src/adapters/http/HttpProgressRepository.ts) | Wraps Expo, AsyncStorage, Audio, and HTTP libraries behind application ports. |
 | Structural | **Facade** | [`GameEngine`](src/domain/engine/game-engine.ts), [`AudioManager`](src/adapters/audio/AudioManager.ts) | Exposes a unified entrypoint over turn execution/history and SFX/music playback. |
-| Structural | **Proxy** | [`SessionScopedKeyValueStorage`](src/adapters/persistence/SessionScopedKeyValueStorage.ts) | Isolates authenticated persistent storage from ephemeral guest sessions behind `IKeyValueStoragePort`. |
-| Behavioral | **Strategy** | [`IGameRules`](src/domain/rules/igame-rules.ts), [`IScoringPolicy`](src/domain/rules/iscoring-policy.ts), [`IProgressModel`](src/domain/rules/iprogress-model.ts), [`IOutcomeMetricsPolicy`](src/application/ports/IOutcomeMetricsPolicy.ts) | Swaps variant resolution rules, scoring, progress evaluation, and UI metrics without conditionals in the engine. |
+| Structural | **Proxy** | [`SessionScopedKeyValueStorage`](src/adapters/persistence/SessionScopedKeyValueStorage.ts), [`HttpVariantLevelSource`](src/adapters/http/HttpVariantLevelSource.ts) | Persists account and `guest:` scopes cleanly without cross-account leakage, and loads remote levels with transparent local JSON fallback. |
+| Behavioral | **Strategy** | [`IGameRules`](src/domain/rules/igame-rules.ts), [`IScoringPolicy`](src/domain/rules/iscoring-policy.ts), [`IProgressModel`](src/domain/rules/iprogress-model.ts), [`IOutcomeMetricsPolicy`](src/application/ports/IOutcomeMetricsPolicy.ts), [`ICellGeometryShapeStrategy`](src/infrastructure/board/ICellGeometryShapeStrategy.ts) | Swaps variant resolution rules, scoring, progress evaluation, UI metrics, and board cell geometry (Hex ↔ Circle in 1 line) without conditionals. |
 | Behavioral | **Memento** | [`MoveHistory`](src/domain/engine/move-history.ts) & [`MoveRecord`](src/domain/engine/move-record.ts) | Snapshots immutable game state and `RandomSnapshot` for deterministic Undo/Redo (`UndoLimit.unlimited()` in Fit, `singleMove()` in Merge, `disabled()` in Lines). |
 | Behavioral | **State** | [`ICellState<TCell>`](src/domain/board/cell-state.ts) (`EmptyCellState`, `OccupiedCellState`) | Encapsulates cell occupancy transitions without null-flag branching. |
 | Behavioral | **Observer** | [`GamePlayOutputStore`](src/adapters/state/GamePlayOutputStore.ts), [`HomeOutputStore`](src/adapters/state/HomeOutputStore.ts) | Notifies subscribed UI screens whenever controller/presenter DTOs update. |
@@ -85,13 +85,32 @@ Abstract Factory and Strategy anchor the generic engine: [`GameEngine`](src/doma
 | **Interface Segregation (ISP)** | [`IFitSessionController`](src/application/ports/IFitSessionController.ts), [`IFitMoveActionsController`](src/application/ports/IFitMoveActionsController.ts), [`IFitHistoryController`](src/application/ports/IFitHistoryController.ts) | Narrow ports (enforced `<= 6` members per interface in `solid-architecture.test.ts`); Hexa Lines never depends on undo/redo ports. |
 | **Dependency Inversion (DIP)** | [`StartGameUseCase`](src/application/use-cases/start-game.use-case.ts) & [`RecordProgressUseCase`](src/application/use-cases/record-progress.use-case.ts) | Use cases depend exclusively on abstractions (`IProgressRepository`, `IRandom`, `ILoggerPort`, `IClockPort`); concrete adapters are wired only in [`CompositionRoot.ts`](src/infrastructure/CompositionRoot.ts). |
 
+## Scoring & Progress Models
+
+| Variant | Progress Model | Scoring Rule | Undo / Redo Policy |
+| --- | --- | --- | --- |
+| **Hexa Lines** | Endless High Score (`HighScoreProgressModel`) | Cell placement + multi-axis line clear + streak/combo bonus | Disabled (`UndoLimit.disabled()`) |
+| **Hexa Fit** | 15 Campaign Levels + 1–3 Stars (`LevelStarsProgressModel`) | Completion bonus + move & time efficiency star thresholds | Unlimited (`UndoLimit.unlimited()`) |
+| **Hexa Sort** | 10 Campaign Levels (`LevelCompletionProgressModel`) | Cascade transfers + full-stack clear threshold bonus | Unlimited (`UndoLimit.unlimited()`) |
+| **Hexa Merge** | Endless High Score (`HighScoreProgressModel`) | Merged tile values (powers of 2) + chain bonus | Single move (`UndoLimit.singleMove()`) |
+| **Hexa Relic** *(bonus)* | Endless Run / Boss Progression | Pattern base score × relic multipliers (`CompositeScoringPolicy`) | Round-based hand/discard economy |
+
 ## Diagrams
 
-<!-- Class, Clean Architecture, and Extensibility diagrams: add exported images here. Editable sources belong in docs/. -->
+Editable `.drawio` sources live in `docs/diagrams/`:
+
+### UML Class Diagram ([class-diagram.drawio](docs/diagrams/class-diagram.drawio))
+![UML Class Diagram](docs/diagrams/class-diagram.png)
+
+### Clean Architecture Layers ([clean-architecture-layers.drawio](docs/diagrams/clean-architecture-layers.drawio))
+![Clean Architecture Layers](docs/diagrams/clean-architecture-layers.png)
+
+### Extensibility Flow — Open/Closed Principle ([extensibility-flow.drawio](docs/diagrams/extensibility-flow.drawio))
+![Extensibility Flow](docs/diagrams/extensibility-flow.png)
 
 ## AOP
 
-Cross-cutting concerns are implemented **without external AOP libraries** using SOLID **GoF Decorators** over the generic [`IUseCase<TRequest, TResponse>`](src/application/use-cases/iuse-case.ts) contract under `src/application/aspects/`:
+Cross-cutting concerns are implemented **without external AOP libraries** using SOLID **GoF Decorators** over the generic [`IUseCase<TRequest, TResponse>`](src/application/ports/IUseCase.ts) contract under `src/application/aspects/`:
 
 - **[`LoggingUseCaseDecorator`](src/application/aspects/logging-use-case.decorator.ts):** logs structured start/success/error traces via `ILoggerPort`.
 - **[`TimingUseCaseDecorator`](src/application/aspects/timing-use-case.decorator.ts):** measures execution duration using an injected `IClockPort`.

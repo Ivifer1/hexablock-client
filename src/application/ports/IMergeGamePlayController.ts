@@ -1,5 +1,4 @@
-import type { HexDirection } from '../../domain/topology/hex-direction';
-import type { GameId } from '../dtos';
+import type { GameId, MergeSlideDirectionDTO } from '../dtos';
 
 /**
  * IMergeGamePlayController (Input Port - ISP compliant, <= 6 members)
@@ -9,7 +8,7 @@ import type { GameId } from '../dtos';
  */
 export interface IMergeGamePlayController {
   start(gameId: GameId): Promise<void>;
-  slide(direction: HexDirection): Promise<void>;
+  slide(direction: MergeSlideDirectionDTO): Promise<void>;
   undo(): Promise<void>;
   restart(): Promise<void>;
   exitToHome(): void;
