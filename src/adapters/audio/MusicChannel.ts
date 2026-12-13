@@ -23,6 +23,7 @@ export class MusicChannel implements IMusicPlayer {
   private enabled: boolean;
   private activeTrackId: MusicTrackId | null = null;
   private paused = false;
+  private driverHasTrack = false;
 
   public constructor(deps: MusicChannelDeps) {
     this.driver = deps.driver;
@@ -33,10 +34,11 @@ export class MusicChannel implements IMusicPlayer {
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     if (!enabled) {
+      this.driverHasTrack = false;
       this.driver.stopTrack();
       return;
     }
-    if (this.activeTrackId !== null && !this.paused) {
+    if (this.activeTrackId !== null && !this.paused && !this.driverHasTrack) {
       this.startActiveTrack();
     }
   }
@@ -50,25 +52,33 @@ export class MusicChannel implements IMusicPlayer {
   }
 
   public playMusic(trackId: MusicTrackId): void {
-    if (this.activeTrackId === trackId && !this.paused) {
+    if (
+      this.activeTrackId === trackId &&
+      !this.paused &&
+      (!this.enabled || this.driverHasTrack)
+    ) {
       return;
     }
     this.activeTrackId = trackId;
     this.paused = false;
-    if (!this.enabled) return;
+    if (!this.enabled) {
+      this.driverHasTrack = false;
+      return;
+    }
     this.startActiveTrack();
   }
 
   public stopMusic(): void {
     this.activeTrackId = null;
     this.paused = false;
+    this.driverHasTrack = false;
     this.driver.stopTrack();
   }
 
   public pauseMusic(): void {
     if (this.activeTrackId === null || this.paused) return;
     this.paused = true;
-    if (this.enabled) {
+    if (this.enabled && this.driverHasTrack) {
       this.driver.pauseTrack();
     }
   }
@@ -76,15 +86,22 @@ export class MusicChannel implements IMusicPlayer {
   public resumeMusic(): void {
     if (this.activeTrackId === null || !this.paused) return;
     this.paused = false;
-    if (this.enabled) {
+    if (!this.enabled) return;
+    if (this.driverHasTrack) {
       this.driver.resumeTrack();
+    } else {
+      this.startActiveTrack();
     }
   }
 
   private startActiveTrack(): void {
     if (this.activeTrackId === null) return;
     const source = this.catalog.resolveMusic(this.activeTrackId);
-    if (source === undefined) return;
+    if (source === undefined) {
+      this.driverHasTrack = false;
+      return;
+    }
     this.driver.playLoopingTrack(source);
+    this.driverHasTrack = true;
   }
 }

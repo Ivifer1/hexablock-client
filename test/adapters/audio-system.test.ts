@@ -148,6 +148,46 @@ describe('SOLID Audio Subsystem', () => {
       expect(channel.getActiveTrackId()).toBeNull();
     });
 
+    it('should_restart_track_on_resume_when_music_was_toggled_off_and_on_while_paused', () => {
+      // Arrange
+      const driver = new RecordingAudioOutputDriver();
+      const catalog = new AudioCatalog({
+        music: { [STANDARD_MUSIC_TRACKS.GAMEPLAY]: 'music/gameplay.mp3' },
+      });
+      const channel = new MusicChannel({ driver, catalog, initialEnabled: true });
+
+      // Act: playing -> pause -> disable -> re-enable -> resume
+      channel.playMusic(STANDARD_MUSIC_TRACKS.GAMEPLAY);
+      channel.pauseMusic();
+      channel.setEnabled(false);
+      channel.setEnabled(true);
+      channel.resumeMusic();
+
+      // Assert: driver must restart the looping track instead of calling resumeTrack() on a stopped driver
+      expect(driver.stopCount).toBe(1);
+      expect(driver.resumeCount).toBe(0);
+      expect(driver.playedTracks).toEqual(['music/gameplay.mp3', 'music/gameplay.mp3']);
+    });
+
+    it('should_start_track_on_resume_when_started_disabled_and_enabled_while_paused', () => {
+      // Arrange
+      const driver = new RecordingAudioOutputDriver();
+      const catalog = new AudioCatalog({
+        music: { [STANDARD_MUSIC_TRACKS.GAMEPLAY]: 'music/gameplay.mp3' },
+      });
+      const channel = new MusicChannel({ driver, catalog, initialEnabled: false });
+
+      // Act: enter gameplay muted -> pause -> enable music -> resume
+      channel.playMusic(STANDARD_MUSIC_TRACKS.GAMEPLAY);
+      channel.pauseMusic();
+      channel.setEnabled(true);
+      channel.resumeMusic();
+
+      // Assert
+      expect(driver.resumeCount).toBe(0);
+      expect(driver.playedTracks).toEqual(['music/gameplay.mp3']);
+    });
+
     it('should_not_restart_track_when_same_track_is_already_playing_and_should_switch_on_new_track', () => {
       // Arrange
       const driver = new RecordingAudioOutputDriver();

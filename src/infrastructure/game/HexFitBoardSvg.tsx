@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg from 'react-native-svg';
 import type { FitCellViewDTO } from '../../application/dtos';
 import { AnimatedClearPop, AnimatedFade, MOTION_SPRINGS, useReducedMotion } from '../motion';
@@ -164,7 +164,8 @@ interface FitBoardHitTargetsProps {
   readonly offsetY: number;
   readonly scale: number;
   readonly onCellPress: (cell: FitCellViewDTO) => void;
-  readonly onCellPressIn?: (cell: FitCellViewDTO) => void;
+  readonly onCellPressIn?: (cell: FitCellViewDTO, event: GestureResponderEvent) => void;
+  readonly onCellPressOut?: (cell: FitCellViewDTO) => void;
 }
 
 const FitBoardHitTargets = memo(
@@ -176,6 +177,7 @@ const FitBoardHitTargets = memo(
     scale,
     onCellPress,
     onCellPressIn,
+    onCellPressOut,
   }: FitBoardHitTargetsProps) {
     const hitSize = hexSize * 1.5 * scale;
     return (
@@ -188,7 +190,8 @@ const FitBoardHitTargets = memo(
             <Pressable
               key={`hit-${cell.key}`}
               testID={`fit-cell-${cell.q}-${cell.r}`}
-              onPressIn={onCellPressIn ? () => onCellPressIn(cell) : undefined}
+              onPressIn={onCellPressIn ? (event) => onCellPressIn(cell, event) : undefined}
+              onPressOut={onCellPressOut ? () => onCellPressOut(cell) : undefined}
               onPress={() => onCellPress(cell)}
               accessibilityRole="button"
               accessibilityLabel={`Hex cell ${cell.q}, ${cell.r}`}
@@ -215,7 +218,8 @@ const FitBoardHitTargets = memo(
     prev.offsetY === next.offsetY &&
     prev.scale === next.scale &&
     prev.onCellPress === next.onCellPress &&
-    prev.onCellPressIn === next.onCellPressIn,
+    prev.onCellPressIn === next.onCellPressIn &&
+    prev.onCellPressOut === next.onCellPressOut,
 );
 
 interface HexFitBoardSvgProps {
@@ -226,7 +230,8 @@ interface HexFitBoardSvgProps {
   readonly previewController?: BoardPreviewController;
   readonly suppressedExitPieceId?: string | null;
   readonly onCellPress?: (cell: FitCellViewDTO) => void;
-  readonly onCellPressIn?: (cell: FitCellViewDTO) => void;
+  readonly onCellPressIn?: (cell: FitCellViewDTO, event: GestureResponderEvent) => void;
+  readonly onCellPressOut?: (cell: FitCellViewDTO) => void;
 }
 
 export function HexFitBoardSvg({
@@ -237,6 +242,7 @@ export function HexFitBoardSvg({
   suppressedExitPieceId = null,
   onCellPress,
   onCellPressIn,
+  onCellPressOut,
 }: HexFitBoardSvgProps) {
   const reduceMotion = useReducedMotion();
   const [boardSize, setBoardSize] = useState<number>(FIT_BOARD_VIEW_SIZE);
@@ -404,6 +410,7 @@ export function HexFitBoardSvg({
           scale={scale}
           onCellPress={onCellPress}
           onCellPressIn={onCellPressIn}
+          onCellPressOut={onCellPressOut}
         />
       ) : null}
     </View>

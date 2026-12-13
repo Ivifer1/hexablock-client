@@ -10,6 +10,11 @@ export type {
   BottomNavItem,
   BottomNavItemIconContext,
 } from './BottomNavBar';
+export { BottomSheetModal } from './BottomSheetModal';
+export type {
+  BottomSheetModalProps,
+  BottomSheetRenderControls,
+} from './BottomSheetModal';
 export {
   APP_BUTTON_VARIANTS,
   resolveButtonVariantStyle,

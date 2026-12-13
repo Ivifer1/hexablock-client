@@ -2,12 +2,19 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Animated,
   Platform,
+  Pressable,
   StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import {
+  STANDARD_SOUND_EFFECTS,
+  type ITextCatalog,
+  type LocaleCode,
+} from '../../application/ports';
+import { useSoundEffects } from '../audio';
 import { computeHomeLayoutMetrics } from '../homeLayout';
 import {
   AnimatedFade,
@@ -29,11 +36,20 @@ import {
 import { HEADER_ACTION_ICON_SIZE, HeaderIconButton, MenuScreenShell } from '../ui';
 import { PauseBarsIcon } from '../ui-icons/PauseIcons';
 import { BackArrowIcon } from '../ui-icons/SettingsIcons';
+import {
+  GameInfoIcon,
+  GameTutorialSheet,
+  buildGameTutorialContent,
+  resolveGameTutorialVariant,
+  type GameTutorialContent,
+} from './GameTutorialSheet';
 
 export interface GamePrimaryMetric {
   readonly key: string;
   readonly label: string;
   readonly value: string | number;
+  readonly subtitle?: string;
+  readonly subtitleTestID?: string;
   readonly accented?: boolean;
   readonly labelAccentColor?: string;
   readonly valueAccentColor?: string;
@@ -51,6 +67,10 @@ export interface GameStatItem {
 export interface GameScreenLayoutProps {
   readonly title: string;
   readonly titleBadge?: ReactNode;
+  readonly gameId?: string;
+  readonly textCatalog?: ITextCatalog;
+  readonly locale?: LocaleCode;
+  readonly tutorial?: GameTutorialContent;
   readonly backLabel?: string;
   readonly backTestID?: string;
   readonly pauseLabel: string;
@@ -83,6 +103,10 @@ export interface GameScreenLayoutProps {
 export function GameScreenLayout({
   title,
   titleBadge,
+  gameId,
+  textCatalog,
+  locale,
+  tutorial,
   backLabel = 'Back',
   backTestID = 'game-back-button',
   pauseLabel,
@@ -114,6 +138,15 @@ export function GameScreenLayout({
     Platform.OS === 'android' ? RNStatusBar.currentHeight ?? 0 : 0,
   );
   const reduceMotion = useReducedMotion();
+  const sfx = useSoundEffects();
+  const [isTutorialOpen, setIsTutorialOpen] = useState(false);
+  const resolvedTutorial = useMemo(() => {
+    if (tutorial) return tutorial;
+    if (!gameId || !textCatalog || !locale) return null;
+    const variant = resolveGameTutorialVariant(gameId);
+    if (!variant) return null;
+    return buildGameTutorialContent(variant, title, textCatalog, locale);
+  }, [tutorial, gameId, textCatalog, locale, title]);
   const [shimmerProgress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -167,6 +200,24 @@ export function GameScreenLayout({
               {title}
             </Text>
             {titleBadge ?? null}
+            {resolvedTutorial ? (
+              <Pressable
+                testID="game-tutorial-info-button"
+                accessibilityRole="button"
+                accessibilityLabel={resolvedTutorial.buttonAccessibilityLabel}
+                hitSlop={10}
+                onPress={() => {
+                  sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                  setIsTutorialOpen(true);
+                }}
+                style={({ pressed }) => [
+                  styles.infoButton,
+                  pressed && styles.infoButtonPressed,
+                ]}
+              >
+                <GameInfoIcon color={theme.textSecondary} size={18} />
+              </Pressable>
+            ) : null}
           </View>
 
           <HeaderIconButton
@@ -178,7 +229,25 @@ export function GameScreenLayout({
           </HeaderIconButton>
         </View>
       }
-      overlay={overlay}
+      overlay={
+        overlay || (isTutorialOpen && resolvedTutorial) ? (
+          <>
+            {overlay}
+            {isTutorialOpen && resolvedTutorial ? (
+              <GameTutorialSheet
+                content={resolvedTutorial}
+                accentColor={accentColor}
+                theme={theme}
+                isDark={isDark}
+                onClose={() => {
+                  sfx.playSfx(STANDARD_SOUND_EFFECTS.UI_TAP);
+                  setIsTutorialOpen(false);
+                }}
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
     >
       <View style={styles.body}>
         <View style={styles.scoreSection}>
@@ -229,6 +298,15 @@ export function GameScreenLayout({
                       {metric.value}
                     </Text>
                   </AnimatedPulse>
+                  {metric.subtitle ? (
+                    <Text
+                      testID={metric.subtitleTestID}
+                      style={styles.metricSubtitle}
+                      numberOfLines={1}
+                    >
+                      {metric.subtitle}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             ))}
@@ -315,6 +393,16 @@ function createStyles(theme: Theme, accentColor: string) {
       color: theme.textPrimary,
       letterSpacing: -0.3,
     },
+    infoButton: {
+      width: 26,
+      height: 26,
+      borderRadius: RADIUS.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    infoButtonPressed: {
+      opacity: 0.6,
+    },
     scoreSection: {
       width: '100%',
       alignItems: 'center',
@@ -351,18 +439,19 @@ function createStyles(theme: Theme, accentColor: string) {
     },
     scores: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       justifyContent: 'center',
       gap: SPACING.s6,
     },
     metricGroup: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: SPACING.s6,
     },
     scoreDivider: {
       width: BORDER_WIDTH.thin,
       height: 36,
+      alignSelf: 'center',
       backgroundColor: theme.borderDefault,
     },
     scoreColumn: {
@@ -390,6 +479,14 @@ function createStyles(theme: Theme, accentColor: string) {
       lineHeight: 40,
       fontWeight: '800',
       color: accentColor,
+      fontVariant: ['tabular-nums'],
+    },
+    metricSubtitle: {
+      marginTop: 2,
+      fontSize: TYPOGRAPHY.overline.fontSize,
+      lineHeight: TYPOGRAPHY.overline.lineHeight,
+      fontWeight: '600',
+      color: theme.textSecondary,
       fontVariant: ['tabular-nums'],
     },
     body: {

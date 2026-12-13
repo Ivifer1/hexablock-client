@@ -126,4 +126,63 @@ describe('HexaFitPlayScreen', () => {
     await fireEvent.press(getByTestId('fit-cell-1-0'));
     expect(actions.placePiece).toHaveBeenCalledWith('p2', 1, 0);
   });
+
+  it('should_show_preview_shadow_immediately_on_empty_cell_press_in_without_dragging', async () => {
+    // Given (Arrange)
+    const { session, actions, history } = createStubControllers();
+    const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
+    const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
+
+    const { getByTestId, queryByTestId } = await render(
+      <HexaFitPlayScreen
+        view={SAMPLE_FIT_VIEW}
+        sessionController={session}
+        moveActions={actions}
+        historyController={history}
+        textCatalog={catalog}
+        themeController={themeController}
+        locale="es"
+      />,
+    );
+
+    expect(queryByTestId('board-preview-overlay')).toBeNull();
+
+    // When (Act): finger touches down on an empty cell without dragging
+    await fireEvent(getByTestId('fit-cell-1-0'), 'pressIn');
+
+    // Then (Assert): placement shadow appears immediately
+    expect(getByTestId('board-preview-overlay')).toBeTruthy();
+
+    // When (Act): touch is released without firing press (cancelled)
+    await fireEvent(getByTestId('fit-cell-1-0'), 'pressOut');
+    await Promise.resolve();
+
+    // Then (Assert): preview shadow is cleared cleanly
+    expect(queryByTestId('board-preview-overlay')).toBeNull();
+  });
+
+  it('should_not_show_selected_piece_shadow_when_pressing_down_on_a_placed_piece_cell', async () => {
+    // Given (Arrange)
+    const { session, actions, history } = createStubControllers();
+    const catalog = new StaticTextCatalog(APP_TEXT_CATALOG, 'es');
+    const themeController = new ThemeController(new InMemoryThemePreference(), 'dark');
+
+    const { getByTestId, queryByTestId } = await render(
+      <HexaFitPlayScreen
+        view={SAMPLE_FIT_VIEW}
+        sessionController={session}
+        moveActions={actions}
+        historyController={history}
+        textCatalog={catalog}
+        themeController={themeController}
+        locale="es"
+      />,
+    );
+
+    // When (Act): finger touches down on a cell occupied by an already-placed piece
+    await fireEvent(getByTestId('fit-cell-0-0'), 'pressIn');
+
+    // Then (Assert): no tray-piece shadow is shown over the placed piece
+    expect(queryByTestId('board-preview-overlay')).toBeNull();
+  });
 });

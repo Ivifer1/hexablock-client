@@ -65,6 +65,7 @@ export const GAME_TEXT_CATALOG: Readonly<
   },
   'sort.level_badge': { es: 'NIVEL {n}', en: 'LEVEL {n}' },
   'sort.goal_short': { es: 'Meta', en: 'Goal' },
+  'sort.stack_size_hint': { es: 'Pila de {n}', en: 'Stack of {n}' },
   'sort.level_short': { es: 'Nivel', en: 'Level' },
   'sort.goal_badge': { es: 'META {done} / {target} PILAS', en: 'GOAL {done} / {target} STACKS' },
   'sort.rule_hint': {
@@ -228,4 +229,125 @@ export const GAME_TEXT_CATALOG: Readonly<
   'fit.feedback.almost': { es: '¡CASI LISTO!', en: 'ALMOST THERE!' },
   'fit.feedback.halfway': { es: '¡A MITAD!', en: 'HALFWAY!' },
   'fit.feedback.great': { es: '¡BUEN ENCAJE!', en: 'GREAT FIT!' },
+  'tutorial.how_to_play': { es: 'Cómo jugar {name}', en: 'How to play {name}' },
+  'tutorial.open_a11y': { es: 'Cómo jugar', en: 'How to play' },
+  'tutorial.got_it': { es: 'Entendido', en: 'Got it' },
+  'tutorial.next': { es: 'Siguiente', en: 'Next' },
+  'tutorial.prev': { es: 'Anterior', en: 'Previous' },
+  'tutorial.step_counter': { es: 'Paso {current} de {total}', en: 'Step {current} of {total}' },
+  'tutorial.lines.subtitle': {
+    es: 'Completa líneas en los 3 ejes para sumar puntos',
+    en: 'Complete lines across all 3 axes to score',
+  },
+  'tutorial.lines.step1_title': { es: 'Coloca y rota piezas', en: 'Place & rotate pieces' },
+  'tutorial.lines.step1_desc': {
+    es: 'Arrastra una pieza de la bandeja al tablero, o selecciónala y toca una celda. Toca una pieza seleccionada para rotarla.',
+    en: 'Drag a piece from the tray onto the board, or select it and tap a cell. Tap a selected piece to rotate it.',
+  },
+  'tutorial.lines.step2_title': { es: 'Completa líneas', en: 'Clear lines' },
+  'tutorial.lines.step2_desc': {
+    es: 'Llena una fila completa de extremo a extremo en cualquiera de los 3 ejes hexagonales para limpiarla y ganar puntos.',
+    en: 'Fill an entire row from edge to edge along any of the 3 hex axes to clear it and earn points.',
+  },
+  'tutorial.lines.step3_title': { es: 'Encadena combos', en: 'Chain combos' },
+  'tutorial.lines.step3_desc': {
+    es: 'Limpiar varias líneas a la vez o en turnos seguidos multiplica tus puntos. La partida termina cuando ninguna pieza cabe.',
+    en: 'Clearing multiple lines at once or on consecutive turns multiplies your score. The game ends when no piece fits.',
+  },
+  'tutorial.lines.tip': {
+    es: 'Consejo: reserva espacio en el centro para poder encajar las piezas más grandes.',
+    en: 'Tip: keep space open near the center so larger pieces always have room.',
+  },
+  'tutorial.sort.subtitle': {
+    es: 'Ordena fichas por color y completa pilas',
+    en: 'Sort tiles by color and complete stacks',
+  },
+  'tutorial.sort.step1_title': { es: 'Coloca la siguiente pila', en: 'Place the next stack' },
+  'tutorial.sort.step1_desc': {
+    es: 'Arrastra la pila de la bandeja o toca cualquier celda vacía del tablero para colocarla.',
+    en: 'Drag the stack from the tray or tap any empty cell on the board to place it.',
+  },
+  'tutorial.sort.step2_title': { es: 'Fusión en cascada', en: 'Cascade merges' },
+  'tutorial.sort.step2_desc': {
+    es: 'Si dos pilas vecinas comparten el mismo color arriba, las fichas de ese color saltan automáticamente para juntarse.',
+    en: 'When adjacent stacks share the same top color, matching tiles jump over automatically to merge.',
+  },
+  'tutorial.sort.step3_title': { es: 'Completa la meta', en: 'Reach the goal' },
+  'tutorial.sort.step3_desc': {
+    es: 'Al reunir la cantidad indicada debajo de la Meta (ej. 10 del mismo color), la pila se limpia y suma +1 a tu objetivo.',
+    en: 'Gather the count shown below the Goal (e.g. 10 of the same color) to clear the stack and earn +1 toward the target.',
+  },
+  'tutorial.sort.tip': {
+    es: 'Consejo: el número sobre cada pila muestra cuántas fichas seguidas hay del color superior.',
+    en: 'Tip: the number on each stack shows how many consecutive tiles match its top color.',
+  },
+  'tutorial.fit.subtitle': {
+    es: 'Encaja todas las piezas dentro de la figura',
+    en: 'Fit every piece inside the shape',
+  },
+  'tutorial.fit.step1_title': { es: 'Coloca y rota', en: 'Place & rotate' },
+  'tutorial.fit.step1_desc': {
+    es: 'Arrastra una pieza al tablero o selecciónala y toca una celda. Toca la pieza seleccionada o el botón de rotar para girarla 60°.',
+    en: 'Drag a piece onto the board or select it and tap a cell. Tap the selected piece or rotate button to turn it 60°.',
+  },
+  'tutorial.fit.step2_title': { es: 'Reacomoda en el tablero', en: 'Adjust on the board' },
+  'tutorial.fit.step2_desc': {
+    es: 'Toca una pieza ya colocada para devolverla a la bandeja, o arrástrala directamente a otra posición.',
+    en: 'Tap a placed piece to return it to the tray, or drag it directly to a new spot.',
+  },
+  'tutorial.fit.step3_title': { es: 'Consigue 3 estrellas', en: 'Earn 3 stars' },
+  'tutorial.fit.step3_desc': {
+    es: 'Cubre todas las celdas de la figura dentro del límite de movimientos y tiempo para lograr las 3 estrellas.',
+    en: 'Cover every cell of the figure within the move and time limits to earn 3 stars.',
+  },
+  'tutorial.fit.tip': {
+    es: 'Consejo: empieza por las esquinas y bordes; las piezas grandes tienen menos posiciones válidas.',
+    en: 'Tip: start from corners and edges — larger pieces have fewer valid placements.',
+  },
+  'tutorial.merge.subtitle': {
+    es: 'Desliza y fusiona fichas hasta 2048 y más',
+    en: 'Slide and merge tiles to 2048 and beyond',
+  },
+  'tutorial.merge.step1_title': { es: 'Desliza en 6 direcciones', en: 'Slide in 6 directions' },
+  'tutorial.merge.step1_desc': {
+    es: 'Desliza el dedo sobre el tablero (o usa los controles) para mover todas las fichas en cualquiera de las 6 direcciones hexagonales.',
+    en: 'Swipe across the board (or use the controls) to slide all tiles along any of the 6 hex directions.',
+  },
+  'tutorial.merge.step2_title': { es: 'Fusiona fichas iguales', en: 'Merge matching tiles' },
+  'tutorial.merge.step2_desc': {
+    es: 'Cuando dos fichas del mismo valor chocan, se fusionan en el doble (2 → 4 → 8 → … → 2048).',
+    en: 'When two tiles of the same value collide, they merge into double their value (2 → 4 → 8 → … → 2048).',
+  },
+  'tutorial.merge.step3_title': { es: 'Modo infinito', en: 'Endless mode' },
+  'tutorial.merge.step3_desc': {
+    es: 'Tras cada movimiento aparece una nueva ficha. Alcanza 2048 y sigue jugando para superar tu mejor puntuación.',
+    en: 'A new tile spawns after each move. Reach 2048 and keep playing to beat your high score.',
+  },
+  'tutorial.merge.tip': {
+    es: 'Consejo: mantén tu ficha más alta en una esquina para construir cadenas ordenadas.',
+    en: 'Tip: keep your highest tile anchored in a corner to build clean merge chains.',
+  },
+  'tutorial.relic.subtitle': {
+    es: 'Forma patrones, activa reliquias y vence jefes',
+    en: 'Build patterns, trigger relics, and beat bosses',
+  },
+  'tutorial.relic.step1_title': { es: 'Arma patrones en el tablero', en: 'Build patterns on the board' },
+  'tutorial.relic.step1_desc': {
+    es: 'Coloca al menos 3 fichas de tu mano en el tablero (tocando o arrastrando) para formar Líneas, Triángulos, Flores y más.',
+    en: 'Place at least 3 tiles from your hand onto the board (tap or drag) to form Lines, Triangles, Flowers, and more.',
+  },
+  'tutorial.relic.step2_title': { es: 'Juega la mano o descarta', en: 'Play hand or discard' },
+  'tutorial.relic.step2_desc': {
+    es: 'Pulsa «Jugar mano» para puntuar (Base × Mult) y superar el objetivo de la ronda. Usa descartes para cambiar fichas de tu mano.',
+    en: 'Press "Play hand" to score (Base × Mult) and beat the round target. Use discards to swap tiles in your hand.',
+  },
+  'tutorial.relic.step3_title': { es: 'Tienda y reliquias', en: 'Shop & relics' },
+  'tutorial.relic.step3_desc': {
+    es: 'Entre rondas gasta Hexcoins en reliquias pasivas y paquetes para potenciar tus patrones antes de enfrentar al Jefe.',
+    en: 'Between rounds spend Hexcoins on passive relics and booster packs to power up your patterns before facing the Boss.',
+  },
+  'tutorial.relic.tip': {
+    es: 'Consejo: toca el ícono de información junto al nombre del patrón para ver la tabla de multiplicadores.',
+    en: 'Tip: tap the info icon next to the pattern readout to see the full multiplier table.',
+  },
 };

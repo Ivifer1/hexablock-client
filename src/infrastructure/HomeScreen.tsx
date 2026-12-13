@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import {
   Platform,
   StatusBar as RNStatusBar,
@@ -43,6 +43,7 @@ export interface HomeScreenProps {
   readonly modeIconResolver?: IAssetResolver<ModeIconComponent>;
   readonly previewResolver?: IAssetResolver<IHomePreview>;
   readonly progressFormatters?: HomeProgressFormatterMap;
+  readonly activeTab?: HomeMenuItemKey;
 }
 
 function splitHeroTitle(title: string): { readonly lead: string; readonly tail: string | null } {
@@ -56,7 +57,7 @@ function splitHeroTitle(title: string): { readonly lead: string; readonly tail: 
   };
 }
 
-export function HomeScreen({
+export const HomeScreen = memo(function HomeScreen({
   view,
   controller,
   textCatalog,
@@ -65,6 +66,7 @@ export function HomeScreen({
   modeIconResolver,
   previewResolver,
   progressFormatters,
+  activeTab,
 }: HomeScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -160,7 +162,7 @@ export function HomeScreen({
       }
       bottomMenu={
         <HomeBottomMenu
-          selectedMenu={selectedMenu}
+          selectedMenu={activeTab ?? selectedMenu}
           isPointsAvailable={view.isPointsAvailable}
           menuHeight={layout.menuHeight}
           bottomSafeInset={layout.bottomSafeInset}
@@ -285,7 +287,7 @@ export function HomeScreen({
       </View>
     </MenuScreenShell>
   );
-}
+});
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
