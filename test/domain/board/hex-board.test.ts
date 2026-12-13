@@ -2,7 +2,7 @@ import { HexBoardStoryAPI } from '../../support/board/hex-board-story-api';
 
 describe('Hex board scenarios', () => {
   describe('arena boundaries and occupancy', () => {
-    it('should_start_empty_inside_its_arena', () => {
+    it('should_start_empty_when_arena_is_created', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -17,7 +17,7 @@ describe('Hex board scenarios', () => {
         .thenArenaIsEmpty();
     });
 
-    it('should_reject_a_cell_outside_the_arena', () => {
+    it('should_reject_placement_when_cell_is_outside_the_arena', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -32,7 +32,7 @@ describe('Hex board scenarios', () => {
         .thenPlacementIsRejectedOutsideArena();
     });
 
-    it('should_report_occupied_and_empty_positions_consistently', () => {
+    it('should_report_occupied_and_empty_positions_consistently_when_a_cell_is_placed', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -62,7 +62,7 @@ describe('Hex board scenarios', () => {
         .thenArenaIsFull();
     });
 
-    it('should_keep_occupied_and_available_positions_disjoint', () => {
+    it('should_keep_occupied_and_available_positions_disjoint_when_cells_are_placed', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -79,7 +79,7 @@ describe('Hex board scenarios', () => {
   });
 
   describe('immutable board changes', () => {
-    it('should_place_a_cell_without_changing_the_previous_arena', () => {
+    it('should_create_new_snapshot_without_mutating_previous_arena_when_cell_is_placed', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -94,7 +94,7 @@ describe('Hex board scenarios', () => {
         .thenPlacementCreatesANewSnapshot();
     });
 
-    it('should_clear_a_cell_without_changing_the_previous_arena', () => {
+    it('should_create_new_snapshot_without_mutating_previous_arena_when_cell_is_cleared', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -109,7 +109,7 @@ describe('Hex board scenarios', () => {
         .thenClearingCreatesANewSnapshot();
     });
 
-    it('should_clear_the_arena_without_changing_the_previous_full_arena', () => {
+    it('should_create_empty_snapshot_without_mutating_previous_arena_when_arena_is_cleared', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -126,7 +126,7 @@ describe('Hex board scenarios', () => {
   });
 
   describe('spatial lines', () => {
-    it('should_group_positions_along_the_q_axis', () => {
+    it('should_group_positions_along_the_q_axis_when_listing_q_lines', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -141,7 +141,7 @@ describe('Hex board scenarios', () => {
         .thenQAxisLinesCoverTheArena();
     });
 
-    it('should_group_positions_along_the_r_axis', () => {
+    it('should_group_positions_along_the_r_axis_when_listing_r_lines', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -156,7 +156,7 @@ describe('Hex board scenarios', () => {
         .thenRAxisLinesCoverTheArena();
     });
 
-    it('should_group_positions_along_the_s_axis', () => {
+    it('should_group_positions_along_the_s_axis_when_listing_s_lines', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api
@@ -171,7 +171,7 @@ describe('Hex board scenarios', () => {
         .thenSAxisLinesCoverTheArena();
     });
 
-    it('should_order_positions_along_each_q_axis_line', () => {
+    it('should_order_positions_along_each_q_axis_line_when_listing_q_lines', () => {
       // Given (Arrange)
       const api = HexBoardStoryAPI.create();
       api

@@ -28,7 +28,7 @@ function createStubPauseController(): IPauseController {
 }
 
 describe('PauseOverlay quick audio toggles', () => {
-  it('toggles SFX and Music from the pause overlay', async () => {
+  it('should_toggle_sfx_and_music_when_pause_audio_controls_are_pressed', async () => {
     // Given
     const onToggleSfx = jest.fn();
     const onToggleMusic = jest.fn();

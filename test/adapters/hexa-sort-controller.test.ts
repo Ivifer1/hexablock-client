@@ -57,7 +57,8 @@ function createRegistry(): GameModeRegistry {
 }
 
 describe('HexaSortGameController & SortEventSoundPolicy', () => {
-  it('should_start_level_present_19_cells_and_offer_one_stack', () => {
+  it('should_start_level_present_19_cells_and_offer_one_stack_when_level_one_begins', () => {
+    // Arrange
     const output = new RecordingSortOutput();
     const sfx = new RecordingSfxPlayer();
     const controller = new HexaSortGameController({
@@ -67,7 +68,10 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
       onExitHome: jest.fn(),
     });
 
+    // Act
     controller.startLevel(1);
+
+    // Assert
 
     expect(output.current).toBeDefined();
     expect(output.current?.levelNumber).toBe(1);
@@ -80,6 +84,7 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
   });
 
   it('should_emit_sort_sound_events_through_audio_decorator_when_move_resolves', async () => {
+    // Arrange
     const output = new RecordingSortOutput();
     const sfx = new RecordingSfxPlayer();
     const policy = new CompositeGameEventSoundPolicy([new SortEventSoundPolicy()]);
@@ -100,7 +105,10 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     controller.startLevel(1);
     const offeredBefore = [...output.current!.nextStack.tiles];
 
+    // Act
     const placed = await controller.placeAt(0, 0);
+
+    // Assert
 
     expect(placed).toBe(true);
     const centerCell = output.current?.cells.find((c) => c.q === 0 && c.r === 0);
@@ -118,7 +126,8 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     expect(await controller.undo()).toBe(false);
   });
 
-  it('should_emit_reverse_undo_animation_frames_before_settling_restored_board', async () => {
+  it('should_emit_reverse_undo_animation_frames_before_settling_when_undoing', async () => {
+    // Arrange
     const output = new RecordingSortOutput();
     const sfx = new RecordingSfxPlayer();
     const controller = new HexaSortGameController({
@@ -133,9 +142,12 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     const offeredBefore = [...output.current!.nextStack.tiles];
     await controller.placeAt(0, 0);
 
+    // Act
     const historyStart = output.history.length;
     const undone = await controller.undo();
     const undoFrames = output.history.slice(historyStart);
+
+    // Assert
 
     expect(undone).toBe(true);
     expect(undoFrames.some((frame) => frame.isAnimating && frame.activeClear !== null)).toBe(true);
@@ -145,7 +157,8 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     expect(output.current?.cells.find((c) => c.q === 0 && c.r === 0)?.tiles).toEqual([]);
   });
 
-  it('should_publish_level_specific_clear_threshold_and_holes_in_sort_view_dto', () => {
+  it('should_publish_level_specific_clear_threshold_and_holes_when_starting_level_ten', () => {
+    // Arrange
     const output = new RecordingSortOutput();
     const sfx = new RecordingSfxPlayer();
     const controller = new HexaSortGameController({
@@ -155,7 +168,10 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
       onExitHome: jest.fn(),
     });
 
+    // Act
     controller.startLevel(10);
+
+    // Assert
 
     expect(output.current).toBeDefined();
     expect(output.current?.levelNumber).toBe(10);
@@ -163,8 +179,11 @@ describe('HexaSortGameController & SortEventSoundPolicy', () => {
     expect(output.current?.cells.length).toBeLessThan(19);
   });
 
-  it('should_map_sort_domain_events_to_sound_effects_via_SortEventSoundPolicy', () => {
+  it('should_map_sort_domain_events_to_sound_effects_when_resolving_policy', () => {
+    // Arrange
     const policy = new SortEventSoundPolicy();
+
+    // Act & Assert
 
     expect(policy.supports(SORT_EVENT_TYPES.CASCADE_TRANSFER)).toBe(true);
     expect(policy.supports(SORT_EVENT_TYPES.STACK_CLEARED)).toBe(true);

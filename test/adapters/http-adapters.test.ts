@@ -40,6 +40,7 @@ const SAMPLE_LEVEL_MODE: GameModeDescriptor = {
 
 describe('HttpAuthGateway', () => {
   it('should_store_token_and_update_session_when_login_succeeds', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest.fn().mockResolvedValue(
       mockJsonResponse(200, {
         user: { id: 'u1', username: 'sebas', role: 'player' },
@@ -59,7 +60,10 @@ describe('HttpAuthGateway', () => {
       sessionReader,
     });
 
+    // Act
     const result = await gateway.login({ identifier: ' sebas ', password: 'secret123' });
+
+    // Assert
 
     expect(result).toEqual({ ok: true, displayName: 'sebas' });
     expect(tokenStore.getToken()).toBe('jwt-token-123');
@@ -74,6 +78,7 @@ describe('HttpAuthGateway', () => {
   });
 
   it('should_map_409_to_ACCOUNT_EXISTS_when_registering_duplicate_user', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValue(mockJsonResponse(409, { statusCode: 409, message: 'Username already taken' }));
@@ -83,13 +88,17 @@ describe('HttpAuthGateway', () => {
       tokenStore,
     });
 
+    // Act
     const result = await gateway.register({ identifier: 'sebas', password: 'secret123' });
+
+    // Assert
 
     expect(result).toEqual({ ok: false, error: 'ACCOUNT_EXISTS' });
     expect(tokenStore.getToken()).toBeNull();
   });
 
-  it('should_map_401_to_INVALID_CREDENTIALS_and_network_error_to_NETWORK', async () => {
+  it('should_map_401_to_INVALID_CREDENTIALS_and_network_error_to_NETWORK_when_login_fails', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValueOnce(mockJsonResponse(401, { statusCode: 401 }))
@@ -99,17 +108,17 @@ describe('HttpAuthGateway', () => {
       tokenStore: new InMemoryTokenStore(),
     });
 
-    expect(await gateway.login({ identifier: 'sebas', password: 'wrong' })).toEqual({
-      ok: false,
-      error: 'INVALID_CREDENTIALS',
-    });
-    expect(await gateway.login({ identifier: 'sebas', password: 'wrong' })).toEqual({
-      ok: false,
-      error: 'NETWORK',
-    });
+    // Act
+    const invalidResult = await gateway.login({ identifier: 'sebas', password: 'wrong' });
+    const networkResult = await gateway.login({ identifier: 'sebas', password: 'wrong' });
+
+    // Assert
+    expect(invalidResult).toEqual({ ok: false, error: 'INVALID_CREDENTIALS' });
+    expect(networkResult).toEqual({ ok: false, error: 'NETWORK' });
   });
 
-  it('should_restore_session_with_bearer_token_and_clear_on_401', async () => {
+  it('should_restore_session_with_bearer_token_and_clear_when_unauthorized', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValueOnce(mockJsonResponse(200, { id: 'u1', username: 'sebas', role: 'player' }))
@@ -127,6 +136,9 @@ describe('HttpAuthGateway', () => {
       sessionReader,
     });
 
+    // Act & Assert
+
+    // Act & Assert
     expect(await gateway.restoreSession()).toBe(true);
     expect(sessionReader.getSnapshot()).toEqual({ isAuthenticated: true, displayName: 'sebas' });
     expect(fetchFn).toHaveBeenCalledWith(
@@ -141,7 +153,8 @@ describe('HttpAuthGateway', () => {
     expect(sessionReader.getSnapshot()).toEqual({ isAuthenticated: false, displayName: null });
   });
 
-  it('should_hydrate_persisted_token_on_restore_and_clear_storage_on_401', async () => {
+  it('should_hydrate_persisted_token_and_clear_storage_when_restoring_returns_401', async () => {
+    // Arrange
     let savedToken: string | null = 'persisted-jwt';
     const storage: ITokenStoragePort = {
       loadToken: jest.fn(async () => savedToken),
@@ -168,6 +181,7 @@ describe('HttpAuthGateway', () => {
       sessionReader,
     });
 
+    // Act & Assert
     expect(await gateway.restoreSession()).toBe(true);
     expect(sessionReader.getSnapshot()).toEqual({ isAuthenticated: true, displayName: 'leo' });
     expect(storage.loadToken).toHaveBeenCalledTimes(1);
@@ -179,6 +193,7 @@ describe('HttpAuthGateway', () => {
   });
 
   it('should_preserve_persisted_token_when_restore_fails_due_to_network_error', async () => {
+    // Arrange
     let savedToken: string | null = 'offline-jwt';
     const storage: ITokenStoragePort = {
       loadToken: jest.fn(async () => savedToken),
@@ -202,12 +217,17 @@ describe('HttpAuthGateway', () => {
       tokenStore,
     });
 
-    expect(await gateway.restoreSession()).toBe(false);
+    // Act
+    const restored = await gateway.restoreSession();
+
+    // Assert
+    expect(restored).toBe(false);
     expect(savedToken).toBe('offline-jwt');
     expect(storage.clearToken).not.toHaveBeenCalled();
   });
 
   it('should_not_overwrite_newer_local_mutation_when_hydrate_resolves_late', async () => {
+    // Arrange
     let resolveLoad: ((value: string | null) => void) | undefined;
     const storage: ITokenStoragePort = {
       loadToken: jest.fn(
@@ -221,15 +241,18 @@ describe('HttpAuthGateway', () => {
     };
     const tokenStore = new PersistentTokenStore(storage);
 
+    // Act
     const hydratePromise = tokenStore.hydrate();
     tokenStore.clear();
     resolveLoad?.('stale-jwt');
     await hydratePromise;
 
+    // Assert
     expect(tokenStore.getToken()).toBeNull();
   });
 
-  it('should_check_username_availability_against_backend_endpoint', async () => {
+  it('should_check_username_availability_when_querying_backend_endpoint', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValueOnce(
@@ -249,19 +272,26 @@ describe('HttpAuthGateway', () => {
       tokenStore,
     });
 
-    expect(await gateway.checkUsernameAvailability('  nuevo_01  ')).toBe('AVAILABLE');
+    // Act
+    const available = await gateway.checkUsernameAvailability('  nuevo_01  ');
+    const taken = await gateway.checkUsernameAvailability('usado_01');
+    const unknown = await gateway.checkUsernameAvailability('offline_01');
+
+    // Assert
+    expect(available).toBe('AVAILABLE');
     expect(fetchFn).toHaveBeenNthCalledWith(
       1,
       'http://localhost:3000/api/v1/auth/availability?username=nuevo_01',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(await gateway.checkUsernameAvailability('usado_01')).toBe('TAKEN');
-    expect(await gateway.checkUsernameAvailability('offline_01')).toBe('UNKNOWN');
+    expect(taken).toBe('TAKEN');
+    expect(unknown).toBe('UNKNOWN');
   });
 });
 
 describe('HttpLevelCatalogProvider', () => {
-  it('should_fetch_levels_using_remoteGameId_and_map_sorted_items', async () => {
+  it('should_fetch_levels_and_map_sorted_items_when_backend_succeeds', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest.fn().mockResolvedValue(
       mockJsonResponse(200, {
         items: [
@@ -274,8 +304,10 @@ describe('HttpLevelCatalogProvider', () => {
       httpClient: new HttpClient({ baseUrl: 'http://localhost:3000', fetchFn }),
     });
 
+    // Act
     const result = await provider.loadLevels(SAMPLE_LEVEL_MODE);
 
+    // Assert
     expect(fetchFn).toHaveBeenCalledWith(
       'http://localhost:3000/api/v1/levels?gameId=hexa-fit',
       expect.objectContaining({ method: 'GET' }),
@@ -291,6 +323,7 @@ describe('HttpLevelCatalogProvider', () => {
   });
 
   it('should_fall_back_to_offline_catalog_when_backend_is_unreachable', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockRejectedValue(new Error('Connection refused'));
@@ -299,8 +332,10 @@ describe('HttpLevelCatalogProvider', () => {
       fallback: new DefaultLevelCatalogProvider(),
     });
 
+    // Act
     const result = await provider.loadLevels(SAMPLE_LEVEL_MODE);
 
+    // Assert
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.isOffline).toBe(true);
@@ -310,7 +345,8 @@ describe('HttpLevelCatalogProvider', () => {
 });
 
 describe('HttpProgressRepository', () => {
-  it('should_load_and_sync_progress_using_remote_game_id_mapping', async () => {
+  it('should_load_and_sync_progress_when_remote_game_id_mapping_is_configured', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValueOnce(
@@ -334,15 +370,17 @@ describe('HttpProgressRepository', () => {
       remoteGameIdMap: { lines: 'hexa-lines' },
     });
 
+    // Act
     const loaded = await repo.findByVariant('lines');
+    const updated = GameProgress.initial('lines').withHighScore(950);
+    await repo.save(updated);
+
+    // Assert
     expect(loaded?.bestScore).toBe(720);
     expect(fetchFn).toHaveBeenCalledWith(
       'http://localhost:3000/api/v1/progress/hexa-lines',
       expect.objectContaining({ method: 'GET' }),
     );
-
-    const updated = GameProgress.initial('lines').withHighScore(950);
-    await repo.save(updated);
     expect(fetchFn).toHaveBeenCalledWith(
       'http://localhost:3000/api/v1/progress/hexa-lines',
       expect.objectContaining({

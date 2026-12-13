@@ -96,6 +96,7 @@ describe('useBoardCellTransitions', () => {
           ]}
         />,
       );
+      // Assert
       expect(screen.getByTestId('entering').props.children).toBe('0,0');
       expect(screen.getByTestId('exiting').props.children).toBe('');
     } finally {
@@ -104,12 +105,17 @@ describe('useBoardCellTransitions', () => {
   });
 
   it('should_skip_overlays_when_reduce_motion_is_enabled', async () => {
+    // Arrange
     const screen = await render(
       <Harness cells={[{ key: '0,0', color: 'cyan' }]} reduceMotion />,
     );
+
+    // Act
     await screen.rerender(
       <Harness cells={[{ key: '0,0', color: null }]} reduceMotion />,
     );
+
+    // Assert
     expect(screen.getByTestId('entering').props.children).toBe('');
     expect(screen.getByTestId('exiting').props.children).toBe('');
   });

@@ -27,6 +27,7 @@ export class FitTestAPI {
   private solution: readonly FitMove<HexCoord>[] = [];
   private preparedMove?: FitMove<HexCoord>;
   private outcome?: MoveOutcome<PuzzleState>;
+  private historyOutcomes: MoveOutcome<PuzzleState>[] = [];
   private before?: Observation;
   private initial?: Observation;
   private afterSecondAction?: Observation;
@@ -108,20 +109,28 @@ export class FitTestAPI {
         this.secondActionOutcome = result;
       }
     }
-    expect(this.engine.getState().moveCount).toBe(4);
-    expect(this.engine.canUndo()).toBe(true);
+    if (this.engine.getState().moveCount !== 4 || !this.engine.canUndo()) {
+      throw new Error('Failed to arrange four Fit actions for history scenario');
+    }
     return this;
   }
   public givenThoseActionsAlreadyUndone(): this {
-    for (let i = 0; i < 4; i += 1)
-      expect(this.engine.undo().success).toBe(true);
+    for (let i = 0; i < 4; i += 1) {
+      if (!this.engine.undo().success) {
+        throw new Error(`Failed to undo Fit action #${i + 1} during Given`);
+      }
+    }
     return this;
   }
   public givenOfficialLevelReadyForLastPlacement(levelNumber: number): this {
     const level = FitLevelMother.officialLevel(levelNumber);
-    expect(level.solution).toBeDefined();
+    if (!level.solution) {
+      throw new Error(`Official Fit level ${levelNumber} is missing a solution`);
+    }
     const solution = FitLevelMother.officialSolution(level);
-    expect(solution.length).toBeGreaterThan(0);
+    if (solution.length === 0) {
+      throw new Error(`Official Fit level ${levelNumber} solution is empty`);
+    }
     this.configure(level, solution);
     for (const move of solution.slice(0, -1)) this.applyArrangement(move);
     this.preparedMove = solution[solution.length - 1];
@@ -137,16 +146,20 @@ export class FitTestAPI {
     return this;
   }
   public whenAllFourActionsAreUndone(): this {
+    this.historyOutcomes = [];
     for (let i = 0; i < 4; i += 1) {
-      this.outcome = this.engine.undo();
-      expect(this.outcome.success).toBe(true);
+      const result = this.engine.undo();
+      this.historyOutcomes.push(result);
+      this.outcome = result;
     }
     return this;
   }
   public whenFirstTwoActionsAreRedone(): this {
+    this.historyOutcomes = [];
     for (let i = 0; i < 2; i += 1) {
-      this.outcome = this.engine.redo();
-      expect(this.outcome.success).toBe(true);
+      const result = this.engine.redo();
+      this.historyOutcomes.push(result);
+      this.outcome = result;
     }
     return this;
   }
@@ -229,6 +242,8 @@ export class FitTestAPI {
   }
   public thenInitialPuzzleShouldBeRestored(): this {
     const state = this.engine.getState();
+    expect(this.historyOutcomes).toHaveLength(4);
+    expect(this.historyOutcomes.every((step) => step.success)).toBe(true);
     expect(this.initial).toBeDefined();
     expect(this.observeGame().state).toEqual(this.initial?.state);
     expect(state.moveCount).toBe(0);
@@ -245,6 +260,8 @@ export class FitTestAPI {
   }
   public thenFirstTwoActionsShouldBeRestored(): this {
     const state = this.engine.getState();
+    expect(this.historyOutcomes).toHaveLength(2);
+    expect(this.historyOutcomes.every((step) => step.success)).toBe(true);
     expect(this.afterSecondAction).toBeDefined();
     expect(this.observeGame().state).toEqual(this.afterSecondAction?.state);
     expect(state.moveCount).toBe(2);
@@ -325,7 +342,9 @@ export class FitTestAPI {
   }
   private applyArrangement(move: FitMove<HexCoord>): MoveOutcome<PuzzleState> {
     const outcome = this.engine.applyMove(move);
-    expect(outcome.success).toBe(true);
+    if (!outcome.success) {
+      throw new Error(`Failed to apply Fit arrangement move: ${move.kind}`);
+    }
     return outcome;
   }
   private thenEventShouldBeReported(type: string): this {

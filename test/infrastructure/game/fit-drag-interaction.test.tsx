@@ -67,7 +67,8 @@ function capturePanResponderCallbacks(factory: () => void): PanResponderCallback
 }
 
 describe('FitPieceTray drag vs scroll gesture', () => {
-  it('activates drag on a short upward pull and refuses ScrollView termination', () => {
+  it('should_activate_drag_and_refuse_scroll_termination_when_pulling_upward', () => {
+    // Arrange
     const onDragStart = jest.fn();
     const onDragMove = jest.fn();
     const onDragEnd = jest.fn();
@@ -84,6 +85,7 @@ describe('FitPieceTray drag vs scroll gesture', () => {
       });
     });
 
+    // Act
     handlers.onPanResponderGrant?.(
       createResponderEvent(120, 500),
       createGestureState(0, 0, 120, 500),
@@ -92,6 +94,8 @@ describe('FitPieceTray drag vs scroll gesture', () => {
       createResponderEvent(120, 494),
       createGestureState(0, -6, 120, 494),
     );
+
+    // Assert
 
     expect(onDragStart).toHaveBeenCalledWith(SAMPLE_PIECE, 120, 494);
     expect(onDragMove).toHaveBeenCalledWith(SAMPLE_PIECE, 120, 494);
@@ -103,7 +107,8 @@ describe('FitPieceTray drag vs scroll gesture', () => {
     ).toBe(false);
   });
 
-  it('allows horizontal tray scroll termination when tray is scrollable and user swipes sideways', () => {
+  it('should_allow_horizontal_tray_scroll_termination_when_tray_is_scrollable_and_swiping_sideways', () => {
+    // Arrange
     const handlers = capturePanResponderCallbacks(() => {
       createStableFitDragController({
         piece: SAMPLE_PIECE,
@@ -116,10 +121,13 @@ describe('FitPieceTray drag vs scroll gesture', () => {
       });
     });
 
+    // Act
     handlers.onPanResponderGrant?.(
       createResponderEvent(120, 500),
       createGestureState(0, 0, 120, 500),
     );
+
+    // Assert
 
     expect(
       handlers.onPanResponderTerminationRequest?.(
@@ -129,7 +137,8 @@ describe('FitPieceTray drag vs scroll gesture', () => {
     ).toBe(true);
   });
 
-  it('never yields to ScrollView when all pieces fit without scrolling', () => {
+  it('should_never_yield_to_scroll_view_when_all_pieces_fit_without_scrolling', () => {
+    // Arrange
     const handlers = capturePanResponderCallbacks(() => {
       createStableFitDragController({
         piece: SAMPLE_PIECE,
@@ -142,12 +151,14 @@ describe('FitPieceTray drag vs scroll gesture', () => {
       });
     });
 
-    expect(
-      handlers.onPanResponderTerminationRequest?.(
-        createResponderEvent(126, 500),
-        createGestureState(6, 0, 126, 500),
-      ),
-    ).toBe(false);
+    // Act
+    const shouldYield = handlers.onPanResponderTerminationRequest?.(
+      createResponderEvent(126, 500),
+      createGestureState(6, 0, 126, 500),
+    );
+
+    // Assert
+    expect(shouldYield).toBe(false);
   });
 });
 
@@ -174,7 +185,8 @@ async function capturePanResponderCallbacksAsync(
 }
 
 describe('useBoardTouchPreview deduplication', () => {
-  it('only emits onPreview when the hovered hex cell changes', async () => {
+  it('should_emit_on_preview_only_when_hovered_hex_cell_changes', async () => {
+    // Arrange
     const onPreview = jest.fn();
     const onClearPreview = jest.fn();
     const onCommit = jest.fn();
@@ -195,6 +207,7 @@ describe('useBoardTouchPreview deduplication', () => {
       ),
     );
 
+    // Act
     handlers.onPanResponderGrant?.(
       createResponderEvent(150, 300),
       createGestureState(0, 0, 150, 300),
@@ -211,6 +224,8 @@ describe('useBoardTouchPreview deduplication', () => {
       createResponderEvent(220, 300),
       createGestureState(70, 0, 220, 300),
     );
+
+    // Assert
 
     expect(resolveCoord).toHaveBeenNthCalledWith(1, 150, 300);
     expect(onPreview).toHaveBeenCalledTimes(2);
@@ -235,8 +250,11 @@ describe('shared hex drag projection (useHexDragAndDrop)', () => {
     edgeMarginPx: 16,
   };
 
-  it('includes overhanging off-board cells as invalid when at least one cell touches the board', () => {
+  it('should_include_overhanging_cells_as_invalid_when_piece_partially_touches_board', () => {
+    // Arrange
     const boardKeys = new Set(['0,0', '1,0']);
+
+    // Act
     const cells = projectBoardPreviewCells({
       anchorQ: 1,
       anchorR: 0,
@@ -249,12 +267,16 @@ describe('shared hex drag projection (useHexDragAndDrop)', () => {
       isCellAvailable: (q, r) => boardKeys.has(`${q},${r}`),
     });
 
+    // Assert
     expect(cells).toHaveLength(2);
     expect(cells.every((c) => c.isValid === false)).toBe(true);
   });
 
-  it('returns empty preview when no cell of the piece touches the board', () => {
+  it('should_return_empty_preview_when_no_piece_cell_touches_board', () => {
+    // Arrange
     const boardKeys = new Set(['0,0']);
+
+    // Act
     const cells = projectBoardPreviewCells({
       anchorQ: 5,
       anchorR: 5,
@@ -264,17 +286,18 @@ describe('shared hex drag projection (useHexDragAndDrop)', () => {
       isCellAvailable: (q, r) => boardKeys.has(`${q},${r}`),
     });
 
+    // Assert
     expect(cells).toEqual([]);
   });
 
-  it('resolves center of board to axial (0, 0) for a single-cell piece', () => {
-    const axial = resolveBoardAxialFromPage(
-      200,
-      300,
-      { x: 20, y: 120, width: 360, height: 360 },
-      layout,
-    );
+  it('should_resolve_board_center_to_origin_axial_when_projecting_page_coordinates', () => {
+    // Arrange
+    const rect = { x: 20, y: 120, width: 360, height: 360 };
 
+    // Act
+    const axial = resolveBoardAxialFromPage(200, 300, rect, layout);
+
+    // Assert
     expect(axial).toEqual({ q: 0, r: 0 });
   });
 });

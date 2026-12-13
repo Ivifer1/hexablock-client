@@ -57,7 +57,8 @@ function capturePanResponderCallbacks(
 }
 
 describe('PieceTray drag vs rotate gesture', () => {
-  it('drags an already-selected piece without rotating it', () => {
+  it('should_drag_selected_piece_without_rotating_when_moved_beyond_threshold', () => {
+    // Arrange
     const onSelectPiece = jest.fn();
     const onRotatePiece = jest.fn();
     const onDragStart = jest.fn();
@@ -76,9 +77,12 @@ describe('PieceTray drag vs rotate gesture', () => {
       });
     });
 
+    // Act
     handlers.onPanResponderGrant?.(createResponderEvent(100, 400), createGestureState(0, 0, 100, 400));
     handlers.onPanResponderMove?.(createResponderEvent(100, 350), createGestureState(0, -50, 100, 350));
     handlers.onPanResponderRelease?.(createResponderEvent(100, 200), createGestureState(0, -200, 100, 200));
+
+    // Assert
 
     expect(onRotatePiece).not.toHaveBeenCalled();
     expect(onSelectPiece).not.toHaveBeenCalled();
@@ -87,7 +91,8 @@ describe('PieceTray drag vs rotate gesture', () => {
     expect(onDragEnd).toHaveBeenCalledWith(1, 100, 200);
   });
 
-  it('rotates an already-selected piece when tapped without dragging', () => {
+  it('should_rotate_selected_piece_when_tapped_without_dragging', () => {
+    // Arrange
     const onSelectPiece = jest.fn();
     const onRotatePiece = jest.fn();
     const onDragStart = jest.fn();
@@ -106,9 +111,12 @@ describe('PieceTray drag vs rotate gesture', () => {
       });
     });
 
+    // Act
     handlers.onPanResponderGrant?.(createResponderEvent(120, 420), createGestureState(0, 0, 120, 420));
     handlers.onPanResponderMove?.(createResponderEvent(122, 421), createGestureState(2, 1, 122, 421));
     handlers.onPanResponderRelease?.(createResponderEvent(122, 421), createGestureState(2, 1, 122, 421));
+
+    // Assert
 
     expect(onRotatePiece).toHaveBeenCalledWith(2);
     expect(onSelectPiece).not.toHaveBeenCalled();
@@ -116,7 +124,8 @@ describe('PieceTray drag vs rotate gesture', () => {
     expect(onDragEnd).not.toHaveBeenCalled();
   });
 
-  it('selects an unselected piece on tap without rotating it', () => {
+  it('should_select_unselected_piece_without_rotating_when_tapped', () => {
+    // Arrange
     const onSelectPiece = jest.fn();
     const onRotatePiece = jest.fn();
     const onDragStart = jest.fn();
@@ -135,8 +144,11 @@ describe('PieceTray drag vs rotate gesture', () => {
       });
     });
 
+    // Act
     handlers.onPanResponderGrant?.(createResponderEvent(80, 400), createGestureState(0, 0, 80, 400));
     handlers.onPanResponderRelease?.(createResponderEvent(80, 400), createGestureState(0, 0, 80, 400));
+
+    // Assert
 
     expect(onSelectPiece).toHaveBeenCalledWith(0);
     expect(onRotatePiece).not.toHaveBeenCalled();
@@ -145,7 +157,8 @@ describe('PieceTray drag vs rotate gesture', () => {
 });
 
 describe('HexaLinesGameController piece selection sound', () => {
-  it('plays PIECE_SELECT rather than UI_TAP when selecting a tray piece', async () => {
+  it('should_play_piece_select_instead_of_ui_tap_when_selecting_tray_piece', async () => {
+    // Arrange
     const played: SoundEffectId[] = [];
     const sfxPlayer: ISoundEffectPlayer = {
       playSfx: (id) => played.push(id),
@@ -163,8 +176,11 @@ describe('HexaLinesGameController piece selection sound', () => {
       seedProvider: () => 42,
     });
 
+    // Act
     await controller.start('lines');
     controller.selectTrayPiece(1);
+
+    // Assert
 
     expect(played).toContain(STANDARD_SOUND_EFFECTS.PIECE_SELECT);
     expect(played).not.toContain(STANDARD_SOUND_EFFECTS.UI_TAP);

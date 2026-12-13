@@ -11,40 +11,47 @@ describe('TieredLineClearSoundPolicy', () => {
     megaComboSoundId: UI_SOUND_EFFECTS.COMBO_MEGA,
   });
 
-  it('plays single clear for 1 line with no streak', () => {
-    expect(
-      policy.resolveSounds({
-        type: 'LINES_CLEARED',
-        payload: { linesCleared: 1, streak: 1 },
-      }),
-    ).toEqual([STANDARD_SOUND_EFFECTS.CLEAR]);
+  it('should_play_single_clear_sound_when_one_line_is_cleared_without_streak', () => {
+    // Arrange
+    const event = {
+      type: 'LINES_CLEARED',
+      payload: { linesCleared: 1, streak: 1 },
+    };
+
+    // Act
+    const sounds = policy.resolveSounds(event);
+
+    // Assert
+    expect(sounds).toEqual([STANDARD_SOUND_EFFECTS.CLEAR]);
   });
 
-  it('escalates through combo, super combo, and mega combo by linesCleared or streak', () => {
-    expect(
-      policy.resolveSounds({
-        type: 'LINES_CLEARED',
-        payload: { linesCleared: 2, streak: 1 },
-      }),
-    ).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+  it('should_escalate_combo_sounds_when_lines_cleared_or_streak_increases', () => {
+    // Arrange
+    const comboEvent = { type: 'LINES_CLEARED', payload: { linesCleared: 2, streak: 1 } };
+    const superEvent = { type: 'LINES_CLEARED', payload: { linesCleared: 1, streak: 3 } };
+    const megaEvent = { type: 'LINES_CLEARED', payload: { linesCleared: 4, streak: 2 } };
 
-    expect(
-      policy.resolveSounds({
-        type: 'LINES_CLEARED',
-        payload: { linesCleared: 1, streak: 3 },
-      }),
-    ).toEqual([UI_SOUND_EFFECTS.COMBO_SUPER]);
+    // Act
+    const comboSounds = policy.resolveSounds(comboEvent);
+    const superSounds = policy.resolveSounds(superEvent);
+    const megaSounds = policy.resolveSounds(megaEvent);
 
-    expect(
-      policy.resolveSounds({
-        type: 'LINES_CLEARED',
-        payload: { linesCleared: 4, streak: 2 },
-      }),
-    ).toEqual([UI_SOUND_EFFECTS.COMBO_MEGA]);
+    // Assert
+    expect(comboSounds).toEqual([STANDARD_SOUND_EFFECTS.COMBO]);
+    expect(superSounds).toEqual([UI_SOUND_EFFECTS.COMBO_SUPER]);
+    expect(megaSounds).toEqual([UI_SOUND_EFFECTS.COMBO_MEGA]);
   });
 
-  it('ignores unsupported event types', () => {
-    expect(policy.supports('TRAY_REFILLED')).toBe(false);
-    expect(policy.resolveSounds({ type: 'TRAY_REFILLED' })).toEqual([]);
+  it('should_ignore_event_when_event_type_is_unsupported', () => {
+    // Arrange
+    const event = { type: 'TRAY_REFILLED' };
+
+    // Act
+    const supported = policy.supports(event.type);
+    const sounds = policy.resolveSounds(event);
+
+    // Assert
+    expect(supported).toBe(false);
+    expect(sounds).toEqual([]);
   });
 });

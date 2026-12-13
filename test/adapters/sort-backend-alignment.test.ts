@@ -79,8 +79,11 @@ class RecordingSortOutput implements ISortGamePlayOutputPort {
 }
 
 describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
-  it('should_map_backend_sort_level_with_semantic_colors_and_custom_board_cells', () => {
+  it('should_map_backend_sort_level_with_semantic_colors_when_custom_board_cells_are_provided', () => {
+    // Arrange & Act
     const mapped = mapRemoteSortLevel(REMOTE_SORT_LEVEL_1);
+
+    // Assert
 
     expect(mapped).not.toBeNull();
     expect(mapped?.levelNumber).toBe(1);
@@ -94,6 +97,7 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
   });
 
   it('should_apply_local_difficulty_holes_and_threshold_when_remote_sort_level_uses_standard_board', () => {
+    // Arrange
     const fullRadius2Cells: [number, number][] = [];
     for (let q = -2; q <= 2; q += 1) {
       for (let r = -2; r <= 2; r += 1) {
@@ -103,6 +107,7 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       }
     }
 
+    // Act
     const mapped = mapRemoteSortLevel({
       ...REMOTE_SORT_LEVEL_1,
       id: 'sort-006',
@@ -112,18 +117,19 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
         cells: fullRadius2Cells,
       },
     });
+    const factory = new HexaSortVariantFactory({ level: mapped! });
+    const shape = factory.createBoardShape();
 
+    // Assert
     expect(mapped).not.toBeNull();
     expect(mapped?.clearThreshold).toBe(12);
     expect(mapped?.shapeModifiers).toHaveLength(1);
-
-    const factory = new HexaSortVariantFactory({ level: mapped! });
-    const shape = factory.createBoardShape();
     // Level 6 carves 3 holes out of the 19-cell radius-2 grid -> 16 cells.
     expect(shape.allCoords()).toHaveLength(16);
   });
 
   it('should_build_custom_shape_board_when_sort_level_provides_board_cells', () => {
+    // Arrange
     const level: HexaSortLevelConfig = {
       levelNumber: 1,
       clearedStacks: 3,
@@ -143,16 +149,19 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       ],
     };
 
+    // Act
     const factory = new HexaSortVariantFactory({ level });
     const shape = factory.createBoardShape();
     const pieceSource = factory.createPieceSource(new SeededRandom(level.seed));
     const initialState = factory.createInitialState(pieceSource);
 
+    // Assert
     expect(shape.allCoords()).toHaveLength(7);
     expect(initialState.board.shape.allCoords()).toHaveLength(7);
   });
 
   it('should_fall_back_to_local_sort_levels_when_backend_is_unreachable_or_empty', async () => {
+    // Arrange
     const failingFetch: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockRejectedValue(new Error('Connection refused'));
@@ -165,15 +174,18 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       fallback,
     });
 
+    // Act
     const level = await source.loadLevel(1);
     const total = await source.getTotalLevels();
 
+    // Assert
     expect(level.levelNumber).toBe(1);
     expect(level.clearedStacks).toBe(4);
     expect(total).toBe(10);
   });
 
   it('should_send_null_bestScore_and_remote_level_ids_when_syncing_level_based_progress', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest.fn().mockResolvedValue(
       mockJsonResponse(200, {
         gameId: 'hexa-sort',
@@ -196,9 +208,11 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       levelIdRegistry,
     });
 
+    // Act
     const progress = GameProgress.initial('sort').withHighScore(450).withCompletedLevel(1, 0);
     await repo.save(progress);
 
+    // Assert
     expect(fetchFn).toHaveBeenCalledWith(
       'http://localhost:3000/api/v1/progress/hexa-sort',
       expect.objectContaining({
@@ -214,6 +228,7 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
   });
 
   it('should_decode_remote_level_ids_into_domain_level_numbers_when_loading_progress', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValueOnce(
@@ -249,14 +264,18 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       levelIdRegistry,
     });
 
+    // Act
     const loaded = await repo.findByVariant('sort');
+
+    // Assert
     expect(loaded).toBeDefined();
     expect(loaded?.hasCompleted(1)).toBe(true);
     expect(loaded?.starsFor(1)).toBe(0);
     expect(loaded?.bestScore).toBe(520);
   });
 
-  it('should_start_sort_session_using_level_loaded_from_injected_level_source', async () => {
+  it('should_start_sort_session_when_level_is_loaded_from_injected_level_source', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest.fn().mockResolvedValue(
       mockJsonResponse(200, {
         items: [REMOTE_SORT_LEVEL_1],
@@ -281,9 +300,11 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       onExitHome: jest.fn(),
     });
 
+    // Act
     controller.startLevel(1);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
+    // Assert
     expect(output.current).toBeDefined();
     expect(output.current?.levelNumber).toBe(1);
     expect(output.current?.goalTarget).toBe(4);
@@ -292,7 +313,8 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
     expect(levelIdRegistry.resolveRemoteId('sort', 1)).toBe('sort-001');
   });
 
-  it('should_unlock_next_level_and_mark_completed_levels_in_catalog_from_saved_progress', async () => {
+  it('should_unlock_next_level_and_mark_completed_levels_when_loading_catalog_with_saved_progress', async () => {
+    // Arrange
     const fetchFn: jest.MockedFunction<HttpFetch> = jest
       .fn()
       .mockResolvedValueOnce(
@@ -332,7 +354,10 @@ describe('Backend–Client Alignment (Sort Levels & Progress)', () => {
       progressRepository,
     });
 
+    // Act
     const result = await catalogProvider.loadLevels(SORT_MODE_DESCRIPTOR);
+
+    // Assert
 
     expect(result.ok).toBe(true);
     if (result.ok) {
