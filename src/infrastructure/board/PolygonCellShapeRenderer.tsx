@@ -196,7 +196,7 @@ export class PolygonCellShapeRenderer implements ICellShapeRenderer {
     );
   }
 
-  private resolveSurfaceStyle(context: CellShapeRenderContext): CellSurfaceStyle {
+  public resolveSurfaceStyle(context: CellShapeRenderContext): CellSurfaceStyle {
     const { cell } = context;
     if (cell.highlight !== 'none') {
       const highlightResolver = this.highlightStyles[cell.highlight];

@@ -238,6 +238,10 @@ import type {
   SettingsEntryOrigin,
   SortPlayViewDTO,
 } from '../application/dtos';
+import {
+  HexCellShapeStrategy,
+  type ICellGeometryShapeStrategy,
+} from './board';
 import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
@@ -330,6 +334,7 @@ export interface CompositionRootOptions {
   readonly aspectPipeline?: IUseCaseAspectPipeline;
   readonly leaderboardGateway?: ILeaderboardGateway;
   readonly friendsGateway?: IFriendsGateway;
+  readonly cellShapeStrategy?: ICellGeometryShapeStrategy;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -358,6 +363,7 @@ function isModeRegistration(
 }
 
 export class CompositionRoot {
+  public readonly cellShapeStrategy: ICellGeometryShapeStrategy;
   public readonly createOnlineSort?: () => IOnlineMatchController;
   public readonly modeRegistry: IGameModeRegistry;
   public readonly modeIconResolver: IAssetResolver<ModeIconComponent>;
@@ -495,6 +501,8 @@ export class CompositionRoot {
     }
 
     this.modeRegistry = new GameModeRegistry(descriptors);
+    // Single configuration point to swap board cell geometry (Hex <-> Circle) across all 5 games.
+    this.cellShapeStrategy = options.cellShapeStrategy ?? new HexCellShapeStrategy();
     this.logger = options.logger ?? new StructuredLoggerAdapter();
     this.clock = options.clock ?? new SystemClockAdapter();
     this.errorReporter =

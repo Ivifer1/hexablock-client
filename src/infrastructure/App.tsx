@@ -29,6 +29,7 @@ import type {
 } from '../application/dtos';
 import { AuthScreen } from './AuthScreen';
 import { SoundProvider, UI_SOUND_EFFECTS } from './audio';
+import { CellShapeProvider } from './board';
 import { CompositionRoot } from './CompositionRoot';
 import { DefeatScreen } from './DefeatScreen';
 import { GamePlayScreen } from './GamePlayScreen';
@@ -1007,11 +1008,13 @@ export default function App() {
   };
 
   return (
-    <SoundProvider player={compositionRoot.soundEffectPlayer}>
-      <MotionRoot style={{ backgroundColor: theme.bg }}>
-        {renderActiveScreen()}
-      </MotionRoot>
-    </SoundProvider>
+    <CellShapeProvider strategy={compositionRoot.cellShapeStrategy}>
+      <SoundProvider player={compositionRoot.soundEffectPlayer}>
+        <MotionRoot style={{ backgroundColor: theme.bg }}>
+          {renderActiveScreen()}
+        </MotionRoot>
+      </SoundProvider>
+    </CellShapeProvider>
   );
 }
 

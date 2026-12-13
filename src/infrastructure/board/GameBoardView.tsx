@@ -11,10 +11,10 @@ import { LIGHT_THEME, resolveAccentColor, type Theme } from '../theme';
 import { BoardCellView } from './BoardCellView';
 import { computeBoardViewport, screenPointToBoardPoint } from './BoardViewportMath';
 import { DefaultCellContentRenderer } from './DefaultCellContentRenderer';
+import { useCellShape } from './CellShapeContext';
 import type { IBoardOverlayRenderer } from './IBoardOverlayRenderer';
 import type { ICellContentRenderer } from './ICellContentRenderer';
 import type { ICellShapeRenderer } from './ICellShapeRenderer';
-import { PolygonCellShapeRenderer } from './PolygonCellShapeRenderer';
 
 export interface GameBoardViewProps<TCellVisual = unknown> {
   readonly board: BoardViewDTO<TCellVisual>;
@@ -34,7 +34,6 @@ export interface GameBoardViewProps<TCellVisual = unknown> {
 }
 
 const DEFAULT_VIEWPORT_SIZE = 320;
-const DEFAULT_SHAPE_RENDERER = new PolygonCellShapeRenderer();
 const DEFAULT_CONTENT_RENDERER = new DefaultCellContentRenderer();
 
 /**
@@ -48,7 +47,7 @@ export function GameBoardView<TCellVisual = unknown>({
   board,
   theme = LIGHT_THEME,
   accentColor,
-  shapeRenderer = DEFAULT_SHAPE_RENDERER,
+  shapeRenderer,
   contentRenderer = DEFAULT_CONTENT_RENDERER as ICellContentRenderer<TCellVisual>,
   backgroundOverlay,
   foregroundOverlay,
@@ -65,6 +64,8 @@ export function GameBoardView<TCellVisual = unknown>({
     height: height ?? DEFAULT_VIEWPORT_SIZE,
   });
 
+  const cellShapeStrategy = useCellShape();
+  const resolvedShapeRenderer = shapeRenderer ?? cellShapeStrategy.createShapeRenderer();
   const resolvedWidth = width ?? measuredSize.width;
   const resolvedHeight = height ?? measuredSize.height;
   const resolvedAccent = resolveAccentColor(accentColor, theme);
@@ -132,7 +133,7 @@ export function GameBoardView<TCellVisual = unknown>({
             cell={cell}
             theme={theme}
             accentColor={resolvedAccent}
-            shapeRenderer={shapeRenderer}
+            shapeRenderer={resolvedShapeRenderer}
             contentRenderer={contentRenderer}
             onPress={onCellPress}
           />

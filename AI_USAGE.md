@@ -138,6 +138,14 @@ Prepared PRs only; no client merge, deployment or APK build was requested.
 - **What AI produced:** Refactored active online gameplay in `OnlineSortPanel.tsx` into a fixed non-scrolling flex viewport (`ActivePlayViewport`) with dynamic board sizing, an absolute `EndlessFeedbackBanner` overlay (zero layout shift), and a pinned tray anchor; updated `OnlineOpponentBoardCard.tsx` to stay fixed-height (68px) in-flow and expand via a modal overlay; added `Skeleton` placeholders for lobby levels, friends, and match hydration; added UI regression tests in `test/infrastructure/online/online-sort.test.tsx`.
 - **Verification:** `npm run typecheck`, `eslint`, `test/infrastructure/online/online-sort.test.tsx`, `test/infrastructure/motion.test.tsx`, and `test/architecture/` green.
 
+## Unified Cell Geometry Shape Strategy — Hex <-> Circle Single-Point Swap (2026-12-13)
+
+- **Branch:** `feat/cell-shape-strategy` (change record: [feat__cell-shape-strategy.md](docs/ai/change-records/feat__cell-shape-strategy.md)).
+- **Tool & model:** Antigravity (Gemini 4 Neon).
+- **Human directives & decisions:** Unify all cell contour rendering across the 5 game variants (Hexa Lines, Hexa Fit, Hexa Sort, Hexa Merge, Hexa Relic), trays, previews, overlays, and minimaps behind a single GoF Strategy so switching hexagons to circles requires changing 1 line in `CompositionRoot` with 0 edits to `domain/`, `application/`, or `adapters/`; also decouple `BoardPresenter` from concrete `Board` to `IBoard` (DIP).
+- **What AI produced:** Added `ICellGeometryShapeStrategy`, `HexCellShapeStrategy`, `CircleCellShapeRenderer`, `CircleCellShapeStrategy`, and `CellShapeProvider`/`useCellShape` in `src/infrastructure/board/`; wired `GameBoardView`, `HexTileSvg` primitives, `MergeBoardMotionOverlay`, `RoguelikeGameScreen`, `OnlineLevelMiniMap`, `CompositionRoot`, and `App.tsx`; refactored `BoardPresenter` to depend on `IBoard`; added 5 unit/UI tests in `test/infrastructure/board/cell-shape-strategy.test.tsx`.
+- **Verification & catches:** Initial test expected `board-cell-empty-dot-0,0` on an occupied center cell in `BoardRendererMother.hexViewRadius2()`; refined to assert absence on occupied `0,0` and presence on empty `0,1`. Verified `eslint .` (0 errors), `tsc --noEmit` (0 errors), architecture tests, and board UI tests all green.
+
 ## Critical Evaluation
 
 ### Approximate Percentage of AI-Assisted Code
