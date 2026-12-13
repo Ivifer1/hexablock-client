@@ -55,16 +55,6 @@ import {
 import { LoadLeaderboardUseCase } from '../application/use-cases/load-leaderboard.use-case';
 import { ManageFriendsUseCase } from '../application/use-cases/manage-friends.use-case';
 import { SubmitGameScoreUseCase } from '../application/use-cases/submit-game-score.use-case';
-import type {
-  LeaderboardQueryInput,
-  LeaderboardViewDTO,
-  ScoreSubmissionInput,
-} from '../application/dtos';
-import type {
-  IFriendsGateway,
-  ILeaderboardGateway,
-  IUseCase,
-} from '../application/ports';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   HybridProgressRepository,
@@ -225,6 +215,9 @@ import {
   type IThemeController,
   type IThemePreference,
   type ITokenStoragePort,
+  type IFriendsGateway,
+  type ILeaderboardGateway,
+  type IUseCase,
   type IVictoryController,
   type IVictoryNavigationPort,
   type LocaleCode,
@@ -236,7 +229,10 @@ import type {
   AuthScreenMode,
   FitPlayViewDTO,
   GameId,
+  LeaderboardQueryInput,
+  LeaderboardViewDTO,
   LevelSelectionItemDTO,
+  ScoreSubmissionInput,
   ScreenLoadState,
   SettingsEntryOrigin,
   SortPlayViewDTO,
@@ -974,6 +970,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -995,6 +992,7 @@ export class CompositionRoot {
       progressRepository,
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
+      aspectPipeline: this.aspectPipeline,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -1015,6 +1013,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -1075,6 +1074,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onLevelCompleted: (summary) => {
         const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
@@ -1119,6 +1119,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onLevelCompleted: (summary) => {
         const prev = this.sessionBestScores.get(summary.gameId) ?? 0;

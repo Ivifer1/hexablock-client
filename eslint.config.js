@@ -10,7 +10,16 @@ const layer = (name) => ({
 });
 
 const uiAndFrameworkPackages = {
-  group: ['react', 'react/**', 'react-native', 'react-native/**', 'expo', 'expo-*', '@expo/**'],
+  group: [
+    'react',
+    'react/**',
+    'react-native',
+    'react-native/**',
+    'react-native-*',
+    'expo',
+    'expo-*',
+    '@expo/**',
+  ],
   message: 'Inner layers must not depend on UI or framework packages. Depend on a port instead.',
 };
 
