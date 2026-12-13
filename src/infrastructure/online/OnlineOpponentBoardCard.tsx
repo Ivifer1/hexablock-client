@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SortCellViewDTO } from '../../application/dtos';
 import { HexStackBoardSvg } from '../game/HexStackBoardSvg';
 import {
@@ -10,6 +10,7 @@ import {
   TYPOGRAPHY,
   type Theme,
 } from '../theme';
+import { AppButton } from '../ui';
 
 export interface OnlineOpponentBoardCardProps {
   readonly cells: readonly SortCellViewDTO[];
@@ -27,7 +28,8 @@ export interface OnlineOpponentBoardCardProps {
 const noopPress = () => undefined;
 
 /**
- * Live read-only miniature view of the opponent's Hexa Sort board with tap-to-expand (SRP).
+ * Live read-only miniature view of the opponent's Hexa Sort board.
+ * Keeps a fixed compact height in-flow so gameplay never shifts, and expands in a modal overlay (SRP).
  */
 export function OnlineOpponentBoardCard({
   cells,
@@ -45,57 +47,87 @@ export function OnlineOpponentBoardCard({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <Pressable
-      testID="online-opponent-board-card"
-      onPress={() => setExpanded(prev => !prev)}
-      accessibilityRole="button"
-      accessibilityLabel={`${opponentLabel} ${expanded ? collapseLabel : expandLabel}`}
-      style={[
-        styles.card,
-        expanded ? styles.cardExpanded : styles.cardCompact,
-        { borderColor: isDark ? 'rgba(56, 189, 248, 0.35)' : theme.borderDefault },
-      ]}
-    >
-      <View style={styles.headerRow}>
-        <View style={styles.titleCluster}>
-          <View style={[styles.liveDot, { backgroundColor: theme.success }]} />
-          <Text style={[styles.liveText, { color: theme.success }]}>{liveBadgeLabel}</Text>
-          <Text style={styles.opponentName} numberOfLines={1}>
-            {opponentLabel}
-          </Text>
-        </View>
-        <View style={styles.rightCluster}>
-          <Text style={[styles.scorePill, { color: accentColor }]}>
-            {opponentScore}
-          </Text>
-          <Text style={styles.toggleText}>
-            {expanded ? collapseLabel : expandLabel}
-          </Text>
-        </View>
-      </View>
-
-      {finishedLabel ? (
-        <Text style={[styles.finishedText, { color: theme.warning }]}>
-          {finishedLabel}
-        </Text>
-      ) : null}
-
-      <View
+    <>
+      <Pressable
+        testID="online-opponent-board-card"
+        onPress={() => setExpanded(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${opponentLabel} ${expandLabel}`}
         style={[
-          styles.boardWrap,
-          expanded ? styles.boardExpanded : styles.boardCompact,
+          styles.card,
+          { borderColor: isDark ? 'rgba(56, 189, 248, 0.35)' : theme.borderDefault },
         ]}
-        pointerEvents="none"
       >
-        <HexStackBoardSvg
-          cells={cells}
-          moveCount={0}
-          isDark={isDark}
-          theme={theme}
-          onCellPress={noopPress}
-        />
-      </View>
-    </Pressable>
+        <View style={styles.infoColumn}>
+          <View style={styles.titleCluster}>
+            <Text style={[styles.liveText, { color: theme.success }]}>{liveBadgeLabel}</Text>
+            <Text style={styles.opponentName} numberOfLines={1}>
+              {opponentLabel}
+            </Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Text style={[styles.scorePill, { color: accentColor }]}>{opponentScore}</Text>
+            <Text style={styles.toggleText}>{expandLabel}</Text>
+            {finishedLabel ? (
+              <Text style={[styles.finishedText, { color: theme.warning }]} numberOfLines={1}>
+                · {finishedLabel}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.boardCompact} pointerEvents="none">
+          <HexStackBoardSvg
+            cells={cells}
+            moveCount={0}
+            isDark={isDark}
+            theme={theme}
+            onCellPress={noopPress}
+          />
+        </View>
+      </Pressable>
+
+      {expanded && (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setExpanded(false)}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setExpanded(false)}>
+            <Pressable style={styles.modalCard} onPress={noopPress}>
+              <View style={styles.modalHeader}>
+                <View style={styles.titleCluster}>
+                  <View style={[styles.liveDot, { backgroundColor: theme.success }]} />
+                  <Text style={[styles.liveText, { color: theme.success }]}>{liveBadgeLabel}</Text>
+                  <Text style={styles.opponentName}>{opponentLabel}</Text>
+                </View>
+                <Text style={[styles.scorePill, { color: accentColor }]}>{opponentScore}</Text>
+              </View>
+
+              <View style={styles.boardExpanded} pointerEvents="none">
+                <HexStackBoardSvg
+                  cells={cells}
+                  moveCount={0}
+                  isDark={isDark}
+                  theme={theme}
+                  onCellPress={noopPress}
+                />
+              </View>
+
+              <AppButton
+                theme={theme}
+                isDark={isDark}
+                variant="secondary"
+                size="s"
+                label={collapseLabel}
+                onPress={() => setExpanded(false)}
+              />
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -103,37 +135,33 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     card: {
       width: '100%',
+      height: 68,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       backgroundColor: theme.surface,
       borderRadius: RADIUS.lg,
       borderWidth: BORDER_WIDTH.thin,
       paddingHorizontal: SPACING.s3,
-      paddingVertical: SPACING.s2,
+      paddingVertical: SPACING.s1 + 2,
       gap: SPACING.s2,
       ...theme.shadowLow,
     },
-    cardCompact: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    cardExpanded: {
-      flexDirection: 'column',
-      alignItems: 'center',
-    },
-    headerRow: {
+    infoColumn: {
       flex: 1,
       minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: SPACING.s2,
-      width: '100%',
+      gap: 4,
     },
     titleCluster: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.s1 + 2,
       flexShrink: 1,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.s2,
     },
     liveDot: {
       width: 7,
@@ -152,11 +180,6 @@ function createStyles(theme: Theme) {
       color: theme.textPrimary,
       flexShrink: 1,
     },
-    rightCluster: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.s2,
-    },
     scorePill: {
       fontSize: TYPOGRAPHY.bodyMedium.fontSize,
       fontWeight: '800',
@@ -168,22 +191,46 @@ function createStyles(theme: Theme) {
       color: theme.textSecondary,
     },
     finishedText: {
-      fontSize: TYPOGRAPHY.caption.fontSize,
+      fontSize: 11,
       fontWeight: '600',
-      alignSelf: 'flex-start',
+      flexShrink: 1,
     },
-    boardWrap: {
-      aspectRatio: 1,
+    boardCompact: {
+      width: 56,
+      height: 56,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    boardCompact: {
-      width: 96,
-      height: 96,
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(15, 23, 42, 0.62)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: SPACING.s5,
+    },
+    modalCard: {
+      width: '100%',
+      maxWidth: 340,
+      backgroundColor: theme.surface,
+      borderRadius: RADIUS.xl,
+      borderWidth: BORDER_WIDTH.thin,
+      borderColor: theme.borderDefault,
+      padding: SPACING.s4,
+      alignItems: 'center',
+      gap: SPACING.s3,
+      ...theme.shadowMedium,
+    },
+    modalHeader: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
     boardExpanded: {
-      width: 240,
-      height: 240,
+      width: 260,
+      height: 260,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });
 }

@@ -361,6 +361,9 @@ export function GamePlayScreen({
   return (
     <GameScreenLayout
       title={t(view.titleKey)}
+      gameId={view.gameId}
+      textCatalog={textCatalog}
+      locale={locale}
       backLabel={t('common.back')}
       backTestID="game-back-button"
       pauseLabel={t('game.pause')}

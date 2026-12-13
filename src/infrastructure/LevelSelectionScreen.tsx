@@ -39,6 +39,7 @@ export interface LevelSelectionScreenProps {
   readonly themeController?: IThemeController;
   readonly locale?: SupportedLocale;
   readonly headerAction?: ReactNode;
+  readonly footerAction?: ReactNode;
 }
 
 function chunkLevels(
@@ -59,6 +60,7 @@ export function LevelSelectionScreen({
   themeController,
   locale = 'es',
   headerAction,
+  footerAction,
 }: LevelSelectionScreenProps) {
   const { theme, isDark } = useTheme(themeController);
   const reduceMotion = useReducedMotion();
@@ -110,6 +112,22 @@ export function LevelSelectionScreen({
       scrollable
       bodyPaddingBottom={layout.bottomSafeInset + SPACING.s6}
       transitionKey={view.gameId}
+      bottomMenu={
+        footerAction ? (
+          <View
+            testID="level-selection-footer-action"
+            style={[
+              styles.footerDock,
+              {
+                paddingHorizontal: layout.horizontalPadding,
+                paddingBottom: Math.max(layout.bottomSafeInset, SPACING.s3),
+              },
+            ]}
+          >
+            <View style={styles.footerDockInner}>{footerAction}</View>
+          </View>
+        ) : undefined
+      }
       header={
         <LevelSelectionHeader
           title={title}
@@ -254,5 +272,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexBasis: 0,
     minWidth: 0,
+  },
+  footerDock: {
+    width: '100%',
+    alignItems: 'center',
+    paddingTop: SPACING.s2,
+  },
+  footerDockInner: {
+    width: '100%',
+    maxWidth: 480,
   },
 });

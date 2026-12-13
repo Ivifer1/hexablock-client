@@ -66,9 +66,43 @@ describe('Online Sort entry and experience', () => {
     expect(await screen.findByTestId('online-level-preview-card')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Retar a Luis'));
     api.thenInvitationSent();
+    expect(await screen.findByTestId('online-active-play-viewport')).toBeTruthy();
     expect(await screen.findByText('03:00')).toBeTruthy();
     expect(screen.getByTestId('online-opponent-board-card')).toBeTruthy();
     expect(screen.queryByText('Pausa')).toBeNull();
+  });
+
+  it('should_render_skeleton_loading_states_while_lobby_levels_and_friends_are_loading', async () => {
+    // Given
+    const pendingFriends = new Promise<never[]>(() => undefined);
+    const pendingRefresh = new Promise<void>(() => undefined);
+    const textCatalog = new StaticTextCatalog(APP_TEXT_CATALOG);
+    const screen = await render(
+      <OnlineSortPanel
+        textCatalog={textCatalog}
+        create={() => ({
+          refresh: () => pendingRefresh,
+          open: () => Promise.resolve(),
+          invite: () => Promise.resolve(),
+          ready: () => Promise.resolve(),
+          play: () => Promise.resolve(),
+          abandon: () => Promise.resolve(),
+          close: () => undefined,
+          view: () => ({ levels: [], matches: [], canPlay: false, busy: true }),
+        })}
+        loadFriends={() => pendingFriends}
+        theme={LIGHT_THEME}
+        isDark={false}
+        locale="es"
+      />,
+    );
+
+    // When
+    await fireEvent.press(screen.getByText('Hexa Sort en línea'));
+
+    // Then
+    expect(await screen.findByTestId('online-lobby-levels-skeleton')).toBeTruthy();
+    expect(screen.getByTestId('online-lobby-friends-skeleton')).toBeTruthy();
   });
 
   it('should_display_animated_outcome_card_when_match_finishes', async () => {

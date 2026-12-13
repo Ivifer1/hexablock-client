@@ -247,6 +247,9 @@ export function HexaSortPlayScreen({
   return (
     <GameScreenLayout
       title={t(view.titleKey)}
+      gameId={view.gameId}
+      textCatalog={textCatalog}
+      locale={locale}
       backLabel={t('common.back')}
       backTestID="sort-back-button"
       pauseLabel={t('game.pause')}
@@ -279,6 +282,8 @@ export function HexaSortPlayScreen({
           key: 'goal',
           label: t('sort.goal_short'),
           value: `${view.goalsCompleted} / ${view.goalTarget}`,
+          subtitle: t('sort.stack_size_hint', { n: view.clearThreshold }),
+          subtitleTestID: 'sort-stack-threshold',
           accented: true,
           accessibilityLabel: 'sort-goal-progress',
         },

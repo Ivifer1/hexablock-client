@@ -111,6 +111,7 @@ describe('HexaSortPlayScreen', () => {
 
     expect(getByTestId('sort-level-value').props.children).toBe('NIVEL 5 / 10');
     expect(getByLabelText('sort-goal-progress').props.children).toBe('2 / 6');
+    expect(getByTestId('sort-stack-threshold').props.children).toBe('Pila de 10');
     expect(getByLabelText('sort-score-value').props.children).toBe('320');
     expect(getByTestId('sort-combo-banner')).toBeTruthy();
     expect(getByLabelText('sort-game-board')).toBeTruthy();

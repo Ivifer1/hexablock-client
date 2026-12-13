@@ -362,6 +362,9 @@ export function HexaMergePlayScreen({
   return (
     <GameScreenLayout
       title={t(view.titleKey)}
+      gameId={view.gameId}
+      textCatalog={textCatalog}
+      locale={locale}
       titleBadge={
         view.highestTile >= 2048 ? (
           <MilestoneMedalBadge value={2048} theme={theme} />
