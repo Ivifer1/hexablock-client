@@ -85,7 +85,7 @@ describe('AuthScreen UI (03-login & 04-registro)', () => {
 
     // Assert
     expect(screen.getByTestId('auth-brand-logo')).toBeTruthy();
-    expect(screen.getByText('HexaBlock Suite')).toBeTruthy();
+    expect(screen.getByText('HexaBlock')).toBeTruthy();
     const scrollStyles = screen.getByTestId('menu-screen-scroll').props
       .contentContainerStyle;
     expect(scrollStyles).toEqual(

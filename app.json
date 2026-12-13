@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "HexaBlock Suite",
+    "name": "HexaBlock",
     "slug": "hexablock-suite",
     "version": "0.6.2",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
       "resizeMode": "contain",
       "backgroundColor": "#F6F4ED"
     },
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.hexablock.suite"
@@ -32,7 +32,12 @@
     "plugins": [
       "expo-audio",
       "expo-secure-store",
-      "./plugins/withHexaBlockSplash"
+      [
+        "./plugins/withHexaBlockSplash",
+        {
+          "darkBackgroundColor": "#151821"
+        }
+      ]
     ]
   }
 }

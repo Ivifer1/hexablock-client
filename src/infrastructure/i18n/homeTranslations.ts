@@ -3,7 +3,7 @@ import type { SupportedLocale } from '../../application/ports';
 export const HOME_TEXT_CATALOG: Readonly<
   Record<string, Readonly<Record<SupportedLocale, string>>>
 > = {
-  'app.title': { es: 'HexaBlock Suite', en: 'HexaBlock Suite' },
+  'app.title': { es: 'HexaBlock', en: 'HexaBlock' },
   'home.settings': { es: 'Ajustes', en: 'Settings' },
   'home.play': { es: 'Jugar', en: 'Play' },
   'home.points': { es: 'Puntos', en: 'Points' },

@@ -64,7 +64,7 @@ Versión 0.1 · 2026-11-01 · Fuente única de textos para las pantallas 01 a 09
 
 | Clave | Español | English |
 | --- | --- | --- |
-| `app.title` | HexaBlock Suite | HexaBlock Suite |
+| `app.title` | HexaBlock | HexaBlock |
 | `home.settings` | Ajustes | Settings |
 | `home.play` | Jugar | Play |
 | `home.points` | Puntos | Points |
