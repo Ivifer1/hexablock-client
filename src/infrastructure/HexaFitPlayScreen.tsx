@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, PanResponder, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  BackHandler,
+  PanResponder,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import type { FitCellViewDTO, FitPieceViewDTO, FitPlayViewDTO } from '../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
@@ -93,6 +101,7 @@ function computeCurrentAchievableStars(
 const BOARD_DRAG_ACTIVATION_DISTANCE = 5;
 
 interface BoardDragControllerCallbacks {
+  readonly canStartImmediateDrag: () => boolean;
   readonly canStartDrag: () => boolean;
   readonly onStart: (pageX: number, pageY: number) => void;
   readonly onMove: (pageX: number, pageY: number) => void;
@@ -102,7 +111,7 @@ interface BoardDragControllerCallbacks {
 function createStableBoardDragController(initial: BoardDragControllerCallbacks) {
   let callbacks = initial;
   const panResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
+    onStartShouldSetPanResponder: () => callbacks.canStartImmediateDrag(),
     onMoveShouldSetPanResponderCapture: (_evt, gestureState) =>
       callbacks.canStartDrag() &&
       Math.hypot(gestureState.dx, gestureState.dy) >= BOARD_DRAG_ACTIVATION_DISTANCE,
@@ -173,6 +182,8 @@ export function HexaFitPlayScreen({
   const sfx = useSoundEffects();
   const pressedBoardPieceIdRef = useRef<string | null>(null);
   const pressedEmptyBoardRef = useRef<boolean>(false);
+  const pressedPreviewCoordRef = useRef<{ readonly q: number; readonly r: number } | null>(null);
+  const pressTokenRef = useRef<number>(0);
   const suppressBoardPressUntilRef = useRef<number>(0);
   const activeBoardDragRef = useRef<
     | {
@@ -371,31 +382,75 @@ export function HexaFitPlayScreen({
   }, [historyController]);
 
   const handleCellPressIn = useCallback(
-    (cell: FitCellViewDTO) => {
+    (cell: FitCellViewDTO, event?: GestureResponderEvent) => {
+      pressTokenRef.current += 1;
       if (!isBoardInteractiveRef.current) {
         pressedBoardPieceIdRef.current = null;
         pressedEmptyBoardRef.current = false;
+        pressedPreviewCoordRef.current = null;
         return;
       }
       measureBoard();
       if (cell.pieceId) {
         pressedBoardPieceIdRef.current = cell.pieceId;
         pressedEmptyBoardRef.current = false;
+        pressedPreviewCoordRef.current = null;
         return;
       }
       pressedBoardPieceIdRef.current = null;
-      pressedEmptyBoardRef.current = selectedPieceIdRef.current !== null;
+      const selectedId = selectedPieceIdRef.current;
+      if (!selectedId) {
+        pressedEmptyBoardRef.current = false;
+        pressedPreviewCoordRef.current = null;
+        return;
+      }
+      pressedEmptyBoardRef.current = true;
+      const selected = trayPiecesRef.current.find((p) => p.id === selectedId);
+      if (!selected) {
+        pressedPreviewCoordRef.current = null;
+        return;
+      }
+      const pageX = event?.nativeEvent?.pageX;
+      const pageY = event?.nativeEvent?.pageY;
+      const resolved =
+        typeof pageX === 'number' &&
+        typeof pageY === 'number' &&
+        Number.isFinite(pageX) &&
+        Number.isFinite(pageY)
+          ? resolveCoord(selected, pageX, pageY)
+          : null;
+      const target = resolved ?? { q: cell.q, r: cell.r };
+      pressedPreviewCoordRef.current = target;
+      previewAtCoord(selected, target.q, target.r);
     },
-    [measureBoard],
+    [measureBoard, previewAtCoord, resolveCoord],
   );
+
+  const handleCellPressOut = useCallback(() => {
+    const token = pressTokenRef.current;
+    void Promise.resolve().then(() => {
+      if (
+        pressTokenRef.current === token &&
+        !activeBoardDragRef.current &&
+        pressedPreviewCoordRef.current !== null
+      ) {
+        pressedEmptyBoardRef.current = false;
+        pressedPreviewCoordRef.current = null;
+        clearPreview();
+      }
+    });
+  }, [clearPreview]);
 
   const handleCellPress = useCallback(
     (cell: FitCellViewDTO) => {
       if (Date.now() < suppressBoardPressUntilRef.current) {
         return;
       }
+      const previewTarget = pressedPreviewCoordRef.current;
       pressedBoardPieceIdRef.current = null;
       pressedEmptyBoardRef.current = false;
+      pressedPreviewCoordRef.current = null;
+      clearPreview();
       moveActions.clearPreview();
       if (cell.pieceId) {
         void moveActions.removePlacedPiece(cell.pieceId);
@@ -403,14 +458,16 @@ export function HexaFitPlayScreen({
       }
       const selectedId = selectedPieceIdRef.current;
       if (selectedId) {
-        void moveActions.placePiece(selectedId, cell.q, cell.r);
+        const target = previewTarget ?? { q: cell.q, r: cell.r };
+        void moveActions.placePiece(selectedId, target.q, target.r);
       }
     },
-    [moveActions],
+    [clearPreview, moveActions],
   );
 
   const [boardDragController] = useState(() =>
     createStableBoardDragController({
+      canStartImmediateDrag: () => false,
       canStartDrag: () => false,
       onStart: () => {},
       onMove: () => {},
@@ -420,6 +477,8 @@ export function HexaFitPlayScreen({
 
   useEffect(() => {
     boardDragController.setCallbacks({
+      canStartImmediateDrag: () =>
+        isBoardInteractiveRef.current && selectedPieceIdRef.current !== null,
       canStartDrag: () =>
         isBoardInteractiveRef.current &&
         (pressedBoardPieceIdRef.current !== null ||
@@ -429,6 +488,7 @@ export function HexaFitPlayScreen({
         const pieceId = pressedBoardPieceIdRef.current;
         pressedBoardPieceIdRef.current = null;
         pressedEmptyBoardRef.current = false;
+        pressedPreviewCoordRef.current = null;
 
         if (pieceId) {
           const snapshot = buildPlacedPieceSnapshot(cellsRef.current, pieceId);
@@ -589,6 +649,9 @@ export function HexaFitPlayScreen({
   return (
     <GameScreenLayout
       title={t('game.fit.name')}
+      gameId={view.gameId}
+      textCatalog={textCatalog}
+      locale={locale}
       backLabel={t('common.back')}
       backTestID="fit-back-button"
       pauseLabel={t('game.pause')}
@@ -673,6 +736,7 @@ export function HexaFitPlayScreen({
             suppressedExitPieceId={draggingPiece?.id ?? null}
             onCellPress={handleCellPress}
             onCellPressIn={handleCellPressIn}
+            onCellPressOut={handleCellPressOut}
           />
         </View>
       }
