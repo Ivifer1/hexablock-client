@@ -2,6 +2,21 @@
  * @jest-environment node
  */
 import { StaticAssetResolver } from '../../src/adapters/assets';
+import { BoardBuilder } from '../../src/domain/board/board-builder';
+import { SeededRandom } from '../../src/domain/random/seeded-random';
+import { GameStatus } from '../../src/domain/rules/game-status';
+import type { BaseGameState } from '../../src/domain/rules/game-state';
+import type { IGameRules } from '../../src/domain/rules/igame-rules';
+import type { IGameVariantFactory } from '../../src/domain/rules/igame-variant-factory';
+import { HexCoord } from '../../src/domain/topology/hex-coord';
+import { HexDirection } from '../../src/domain/topology/hex-direction';
+import { HexGeometryFactory } from '../../src/domain/topology/hex-geometry-factory';
+import type { ICoord } from '../../src/domain/topology/icoord';
+import { HexaFitVariantFactory } from '../../src/domain/variants/hexa-fit';
+import { HexaLinesVariantFactory } from '../../src/domain/variants/hexa-lines';
+import { HexaMergeVariantFactory, MergeTile } from '../../src/domain/variants/hexa-merge';
+import { HexaRelicVariantFactory } from '../../src/domain/variants/hexa-relic';
+import { HexaSortVariantFactory } from '../../src/domain/variants/hexa-sort';
 import { GameModeRegistry } from '../../src/adapters/GameModeRegistry';
 import { StaticTextCatalog } from '../../src/adapters/i18n';
 import {
@@ -530,6 +545,224 @@ describe('LSP contract suites', () => {
         expect(result.levels).toHaveLength(5);
         expect(result.levels[0].status).toBe('AVAILABLE');
       }
+    });
+  });
+
+  type AnyVariantFactory = IGameVariantFactory<
+    unknown,
+    unknown,
+    BaseGameState<unknown>,
+    unknown,
+    ICoord,
+    unknown
+  >;
+
+  const variantFactories: readonly { readonly name: string; create: () => AnyVariantFactory }[] = [
+    {
+      name: 'HexaLinesVariantFactory',
+      create: () => new HexaLinesVariantFactory() as unknown as AnyVariantFactory,
+    },
+    {
+      name: 'HexaMergeVariantFactory',
+      create: () => new HexaMergeVariantFactory() as unknown as AnyVariantFactory,
+    },
+    {
+      name: 'HexaSortVariantFactory',
+      create: () => new HexaSortVariantFactory() as unknown as AnyVariantFactory,
+    },
+    {
+      name: 'HexaFitVariantFactory',
+      create: () => new HexaFitVariantFactory() as unknown as AnyVariantFactory,
+    },
+    {
+      name: 'HexaRelicVariantFactory',
+      create: () => new HexaRelicVariantFactory() as unknown as AnyVariantFactory,
+    },
+  ];
+
+  describe.each(variantFactories)('IGameVariantFactory contract: $name', ({ create }) => {
+    it('should_assemble_coherent_domain_family_when_substituted_interchangeably', () => {
+      // Arrange
+      const factory = create();
+      const random = new SeededRandom(42);
+
+      // Act
+      const shape = factory.createBoardShape();
+      const topology = factory.createTopology();
+      const pieceSource = factory.createPieceSource(random);
+      const rules = factory.createRules(random);
+      const scoring = factory.createScoringPolicy();
+      const undoLimit = factory.createUndoLimit();
+      const progressModel = factory.createProgressModel();
+      const coords = shape.allCoords();
+
+      // Assert
+      expect(shape.cellCount).toBeGreaterThan(0);
+      expect(coords).toHaveLength(shape.cellCount);
+      expect(shape.contains(coords[0])).toBe(true);
+      expect(topology.getNeighbors(coords[0]).length).toBeGreaterThan(0);
+      expect(pieceSource.hasNext()).toBe(true);
+      expect(pieceSource.next()).toBeDefined();
+      expect(typeof rules.isValidMove).toBe('function');
+      expect(typeof rules.applyMove).toBe('function');
+      expect(typeof rules.resolve).toBe('function');
+      expect(typeof rules.evaluateStatus).toBe('function');
+      expect(typeof rules.hasValidMoves).toBe('function');
+      expect(typeof scoring.calculateTurnScore).toBe('function');
+      expect(typeof undoLimit.isDisabled()).toBe('boolean');
+      expect(typeof undoLimit.isUnlimited()).toBe('boolean');
+      expect(typeof progressModel.extractScore).toBe('function');
+      expect(typeof progressModel.isGoalCompleted).toBe('function');
+      expect(typeof progressModel.calculateStars).toBe('function');
+    });
+  });
+
+  interface RulesLspScenario {
+    readonly name: string;
+    createScenario(): {
+      readonly rules: IGameRules<unknown, unknown, BaseGameState<unknown>>;
+      readonly initialState: BaseGameState<unknown>;
+      readonly validMove: unknown;
+      readonly invalidMove: unknown;
+      readonly extractScore: (state: BaseGameState<unknown>) => number;
+      readonly calculateStars: (state: BaseGameState<unknown>) => number | undefined;
+    };
+  }
+
+  const rulesScenarios: readonly RulesLspScenario[] = [
+    {
+      name: 'LinesRules',
+      createScenario: () => {
+        const factory = new HexaLinesVariantFactory();
+        const random = new SeededRandom(42);
+        const pieceSource = factory.createPieceSource(random);
+        const initialState = factory.createInitialState(pieceSource);
+        const rules = factory.createRules(random, pieceSource);
+        const progressModel = factory.createProgressModel();
+        return {
+          rules: rules as unknown as IGameRules<unknown, unknown, BaseGameState<unknown>>,
+          initialState,
+          validMove: { trayIndex: 0, anchor: new HexCoord(0, 0) },
+          invalidMove: { trayIndex: 99, anchor: new HexCoord(0, 0) },
+          extractScore: (state) => progressModel.extractScore(state as typeof initialState),
+          calculateStars: (state) => progressModel.calculateStars(state as typeof initialState),
+        };
+      },
+    },
+    {
+      name: 'HexaMergeRules',
+      createScenario: () => {
+        const factory = new HexaMergeVariantFactory();
+        const random = new SeededRandom(42);
+        const pieceSource = factory.createPieceSource(random);
+        const baseState = factory.createInitialState(random, pieceSource);
+        const pinnedBoard = BoardBuilder.fromFactory<MergeTile, HexCoord, HexDirection>(
+          new HexGeometryFactory(),
+        )
+          .withRegularShape(2)
+          .build()
+          .setCell(new HexCoord(2, 0), new MergeTile(2));
+        const initialState = Object.freeze({ ...baseState, board: pinnedBoard, highestTile: 2 });
+        const rules = factory.createRules(random, pieceSource);
+        const progressModel = factory.createProgressModel();
+        return {
+          rules: rules as unknown as IGameRules<unknown, unknown, BaseGameState<unknown>>,
+          initialState,
+          validMove: { direction: HexDirection.WEST },
+          invalidMove: { direction: HexDirection.EAST },
+          extractScore: (state) => progressModel.extractScore(state as typeof initialState),
+          calculateStars: (state) => progressModel.calculateStars(state as typeof initialState),
+        };
+      },
+    },
+    {
+      name: 'HexaSortRules',
+      createScenario: () => {
+        const factory = new HexaSortVariantFactory();
+        const random = new SeededRandom(42);
+        const pieceSource = factory.createPieceSource(random);
+        const initialState = factory.createInitialState(pieceSource);
+        const rules = factory.createRules(random, pieceSource);
+        const progressModel = factory.createProgressModel();
+        return {
+          rules: rules as unknown as IGameRules<unknown, unknown, BaseGameState<unknown>>,
+          initialState,
+          validMove: { target: initialState.board.getEmptyCoords()[0] },
+          invalidMove: { target: new HexCoord(99, 99) },
+          extractScore: (state) => progressModel.extractScore(state as typeof initialState),
+          calculateStars: (state) => progressModel.calculateStars(state as typeof initialState),
+        };
+      },
+    },
+    {
+      name: 'HexaFitRules',
+      createScenario: () => {
+        const factory = new HexaFitVariantFactory();
+        const initialState = factory.createInitialState();
+        const rules = factory.createRules();
+        const progressModel = factory.createProgressModel();
+        return {
+          rules: rules as unknown as IGameRules<unknown, unknown, BaseGameState<unknown>>,
+          initialState,
+          validMove: { kind: 'rotate', pieceId: initialState.trayPieces[0].id, steps: 1 },
+          invalidMove: { kind: 'place', pieceId: 'non-existent', anchor: new HexCoord(0, 0) },
+          extractScore: (state) => progressModel.extractScore(state as typeof initialState),
+          calculateStars: (state) => progressModel.calculateStars(state as typeof initialState),
+        };
+      },
+    },
+    {
+      name: 'HexaRelicRules',
+      createScenario: () => {
+        const factory = new HexaRelicVariantFactory();
+        const random = new SeededRandom(42);
+        const initialState = factory.createInitialState(random);
+        const rules = factory.createRules(random);
+        const progressModel = factory.createProgressModel();
+        return {
+          rules: rules as unknown as IGameRules<unknown, unknown, BaseGameState<unknown>>,
+          initialState,
+          validMove: {
+            type: 'PLACE_TILE',
+            handIndex: 0,
+            coord: initialState.board.getEmptyCoords()[0],
+          },
+          invalidMove: { type: 'PLACE_TILE', handIndex: 99, coord: new HexCoord(0, 0) },
+          extractScore: (state) => progressModel.extractScore(state as typeof initialState),
+          calculateStars: (state) => progressModel.calculateStars(state as typeof initialState),
+        };
+      },
+    },
+  ];
+
+  describe.each(rulesScenarios)('IGameRules contract: $name', ({ createScenario }) => {
+    it('should_validate_apply_immutably_and_resolve_when_substituting_variant_rules', () => {
+      // Arrange
+      const { rules, initialState, validMove, invalidMove, extractScore, calculateStars } =
+        createScenario();
+
+      // Act
+      const initialStatus = rules.evaluateStatus(initialState);
+      const hasMoves = rules.hasValidMoves(initialState);
+      const invalidAllowed = rules.isValidMove(initialState, invalidMove);
+      const validAllowed = rules.isValidMove(initialState, validMove);
+      const applied = rules.applyMove(initialState, validMove);
+      const resolution = rules.resolve(applied);
+      const nextStatus = rules.evaluateStatus(resolution.nextState);
+      const score = extractScore(resolution.nextState);
+      const stars = calculateStars(resolution.nextState);
+
+      // Assert
+      expect(initialStatus).toBe(GameStatus.PLAYING);
+      expect(hasMoves).toBe(true);
+      expect(invalidAllowed).toBe(false);
+      expect(validAllowed).toBe(true);
+      expect(applied).not.toBe(initialState);
+      expect(Array.isArray(resolution.events)).toBe(true);
+      expect(Object.values(GameStatus)).toContain(nextStatus);
+      expect(Number.isFinite(score)).toBe(true);
+      expect(score).toBeGreaterThanOrEqual(0);
+      expect(stars === undefined || (stars >= 0 && stars <= 3)).toBe(true);
     });
   });
 });

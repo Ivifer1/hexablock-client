@@ -2,7 +2,7 @@
 
 This document proves that the HexaBlock generic engine satisfies the **Open/Closed Principle (OCP)**: new game variants and rule variations are added by creating new classes and configuration, **without modifying the generic engine, board, topology, use cases, or existing variants**.
 
-> **Live proof already in the repository:** `Hexa Relic` (`src/domain/variants/hexa-relic/`) was added as a roguelike variant on top of `GameEngine<TCell, TMove, TState>` and `HexBoard<TCell>` without modifying `GameEngine`, `Board`, `HexBoard`, `TurnExecutionService`, or any other variant.
+> **Live proof already in the repository:** `Hexa Relic` (`src/domain/variants/hexa-relic/`) was added as a roguelike variant implementing `IGameVariantFactory` on top of `GameEngine<TCell, TMove, TState>` and `HexBoard<TCell>` without modifying `GameEngine`, `Board`, `HexBoard`, `TurnExecutionService`, or any other variant.
 
 ---
 
@@ -13,10 +13,10 @@ Every variant is a type-safe instantiation of the same generic engine (`GameEngi
 | Variant | `TCell` | Board Shape (`IBoardShape`) | `TMove` | Resolution Rule (`IGameRules.resolve`) | Piece Source (`IPieceSource`) | End Condition | Progress Model (`IProgressModel`) | Undo (`UndoLimit`) |
 |---|---|---|---|---|---|---|---|---|
 | **Hexa Lines** | `HexaLinesColor` | Regular hex radius 4 (61 cells) via `HexGeometryFactory` | `LinesMove<HexCoord>` | Clear completed lines on 3 axes (`CompletedLinesDetectorService`) | `QuotaLinesPieceSource` (seeded `IRandom` over 12 poly-hexes) | No tray piece fits (`LOST`) | `LinesProgressModel` (high score) | `UndoLimit.disabled()` |
-| **Hexa Merge** | `MergeTile` (`implements IMergeable<MergeTile>`) | Regular hex radius 2 (19 cells) | `MergeMove<HexDirection>` | Slide + merge along axis (`LineSlideResolverService` with `T extends IMergeable<T>`) | `HexaMergeTileSource` (seeded `IRandom`) | Target reached (`WON`) / no merges or empty cells (`LOST`) | `HexaMergeProgressModel` (high score) | Configurable (`UndoLimit`) |
-| **Hexa Sort** | `ColorStack` | Level-defined hex shape (`HexaSortLevelDefinition`) | `SortMove<HexCoord>` | Adjacent top-color cascade & stack clear (`CascadeResolverService`) | `HexaSortPieceSource` / `PredefinedPieceSource` | Target stacks cleared (`WON`) / board full (`LOST`) | `HexaSortProgressModel` (levels) | Configurable (`UndoLimit`) |
+| **Hexa Merge** | `MergeTile` (`implements IMergeable<MergeTile>`) | Regular hex radius 2 (19 cells) | `MergeMove<HexDirection>` | Slide + merge along axis (`LineSlideResolverService` with `T extends IMergeable<T>`) | `HexaMergeTileSource` (seeded `IRandom`) | Target reached (`WON`) / no merges or empty cells (`LOST`) | `HexaMergeProgressModel` (high score) | `UndoLimit.singleMove()` (configurable) |
+| **Hexa Sort** | `ColorStack` | Level-defined hex shape (`HexaSortLevelConfig`) | `SortMove<HexCoord>` | Adjacent top-color cascade & stack clear (`CascadeResolverService`) | `HexaSortPieceSource` / `PredefinedPieceSource` | Target stacks cleared (`WON`) / board full (`LOST`) | `HexaSortProgressModel` (levels) | `UndoLimit.singleMove()` (configurable) |
 | **Hexa Fit** | `FitCell` (`pieceId` + color) | Per-level irregular hex silhouette (`BoardShape.fromCoords`, 15 JSON levels) | `FitMove` (anchor + 60° rotation) | Place / lift / rotate poly-hex piece without overlap | `PredefinedPieceSource<FitPiece>` | All cells covered (`WON`) | `HexaFitProgressModel` (levels + 0–3 stars) | `UndoLimit.unlimited()` |
-| **Hexa Relic** *(5th variant, implemented)* | `HexaRelicCell` | Dynamic shapes per blind + `IBoardShapeModifier` | `HexaRelicMove` | Detect hex patterns (`PatternDetectorService`) + apply relics/power-ups | Seeded tile generator (`IRandom`) | Clear blind target (`WON`) / hands exhausted (`LOST`) | High score + ante progression | `UndoLimit.disabled()` |
+| **Hexa Relic** *(5th variant, implemented)* | `HexaRelicCell` | Dynamic shapes per blind + `BlockedCellsBoardModifier` | `HexaRelicMove` | Detect hex patterns (`detectBestRelicPattern` in `pattern-detector.service.ts`), apply relics/power-ups & transition to `SHOP` in `resolve()` | `HexaRelicTileSource` (seeded `IRandom`) | Clear blind target (`SHOP` phase) / hands exhausted (`LOST`) | `HexaRelicProgressModel` (cumulative run score + blind completion) | `UndoLimit.disabled()` |
 | **Hexa Fill** *(example new variant)* | `FillColor` | Regular or custom hex shape (`IBoardShape<HexCoord>`) | `FillMove` (`{ coord, color }`) | Flood-fill / adjacency constraint check | `PredefinedPieceSource<FillColor>` or color palette | Board legally painted (`WON`) / out of moves (`LOST`) | Levels + stars (0–3) | `UndoLimit.unlimited()` |
 
 ---
@@ -49,11 +49,13 @@ Zero dependencies on React, React Native, Expo, HTTP, or storage.
 | `src/infrastructure/i18n/homeTranslations.ts` | Adds `game.fill.name`, `game.fill.short_name`, and `game.fill.desc` keys. |
 | `test/domain/hexa-fill.test.ts` | AAA unit tests (`should_[result]_when_[condition]`) running `GameEngine` directly with `HexaFillVariantFactory` and `SeededRandom`. |
 
-### B. Minimal Registration Edits (Composition Root & Mode Catalog)
+### B. Minimal Registration Edits (Infrastructure Wiring Only — 0 Core/Engine Edits)
 
-Only **two** existing wiring files need a single registration entry (pure DI / registry composition):
+Adding a new variant requires **0 edits in the generic engine, domain core, or application use cases**. Only the outer **infrastructure composition & catalog registries** receive one registration entry each:
 1. `src/infrastructure/homeModeRegistrations.ts` — append one `GameModeRegistration` object to `DEFAULT_HOME_MODE_REGISTRATIONS`.
-2. `src/infrastructure/CompositionRoot.ts` — bind the new `HexaFillVariantFactory` and controller/presenter in the composition root.
+2. `src/infrastructure/CompositionRoot.ts` — bind the new `HexaFillVariantFactory` and controller/presenter in the composition root (and wrap its use cases via `aspectPipeline`).
+3. `src/infrastructure/App.tsx` — register the variant in `ModeNavigationRegistry` and add its renderer entry to `playScreenRenderers` (using an open `PlayScreenKey` without modifying any closed union).
+4. Optional UI asset/copy registries (when adding a dedicated screen/icon/preview): `src/infrastructure/mode-icons/catalog.ts`, `src/infrastructure/home-previews/previewSources.ts`, and `src/infrastructure/i18n/homeTranslations.ts`.
 
 ### C. Files NOT Modified (Zero Engine Changes)
 
@@ -110,6 +112,6 @@ During the defense, the jury may ask for a small rule variation. Below is the ex
 
 ### Scenario 4: Changing Undo Policy or Deterministic Testing Seed
 - **Where it goes (Configuration):**
-  - Return `UndoLimit.unlimited()`, `UndoLimit.fixed(3)`, or `UndoLimit.disabled()` from `IGameVariantFactory.createUndoLimit()`.
+  - Return `UndoLimit.unlimited()`, `UndoLimit.of(3)`, or `UndoLimit.disabled()` from `IGameVariantFactory.createUndoLimit()`.
   - Inject `new SeededRandom(seed)` (`src/domain/random/seeded-random.ts`) into `GameEngineConfig.random` and the piece source; `GameEngine` automatically snapshots/restores PRNG state across `undo()` / `redo()` via `RandomSnapshot`.
 - **Engine files touched:** None.

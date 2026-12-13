@@ -5,6 +5,7 @@ import type { HexCoord } from '../../topology/hex-coord';
 import type { HexDirection } from '../../topology/hex-direction';
 
 export type RelicTileColor = 'cyan' | 'amber' | 'emerald' | 'violet' | 'rose';
+export type RelicAccentColor = RelicTileColor;
 export type RelicTileModifier = 'gold' | 'crystal' | 'wild';
 export type RelicRarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type RelicPatternKey =
@@ -53,7 +54,7 @@ export interface RelicDefinition {
   readonly name: string;
   readonly description: string;
   readonly iconKey: string;
-  readonly accentColor: string;
+  readonly accentColor: RelicAccentColor;
   readonly rarity: RelicRarity;
   readonly price: number;
   readonly sellPrice: number;
@@ -101,7 +102,7 @@ export interface OpenedPackOption {
   readonly name: string;
   readonly description: string;
   readonly iconKey: string;
-  readonly accentColor: string;
+  readonly accentColor: RelicAccentColor;
   readonly rarity?: RelicRarity;
 }
 

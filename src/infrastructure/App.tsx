@@ -49,25 +49,23 @@ import { RoguelikeGameScreen } from './roguelike';
 import { SettingsScreen } from './SettingsScreen';
 import {
   ModeNavigationRegistry,
+  PLAY_SCREEN_KEYS,
   type PlayScreenKey,
 } from './modeNavigationRegistry';
 import { useTheme } from './theme';
 import { AppLoadingScreen } from './ui';
 import { VictoryScreen } from './VictoryScreen';
 
-type ActiveScreen =
+type SystemScreen =
   | 'HOME'
   | 'SETTINGS'
   | 'AUTH'
   | 'LEVELS'
   | 'VICTORY'
   | 'DEFEAT'
-  | 'GAME'
-  | 'ROGUELIKE'
-  | 'MERGE_GAME'
-  | 'SORT_GAME'
-  | 'FIT_GAME'
   | 'POINTS';
+
+type ActiveScreen = SystemScreen | PlayScreenKey;
 
 const navigationHandlers: {
   settingsOrigin: SettingsEntryOrigin;
@@ -85,8 +83,8 @@ const navigationHandlers: {
   onGoBackHome: () => void;
 } = {
   settingsOrigin: 'HOME',
-  pauseOrigin: 'GAME',
-  defeatOrigin: 'GAME',
+  pauseOrigin: PLAY_SCREEN_KEYS.GAME,
+  defeatOrigin: PLAY_SCREEN_KEYS.GAME,
   modeNavigation: new ModeNavigationRegistry(),
   onOpenSettings: () => undefined,
   onReturnFromSettings: () => undefined,
@@ -342,19 +340,19 @@ export default function App() {
       .register(
         'lines',
         {
-          screen: 'GAME',
+          screen: PLAY_SCREEN_KEYS.GAME,
           openGame: (gameId) => {
-            navigationHandlers.pauseOrigin = 'GAME';
-            navigationHandlers.defeatOrigin = 'GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.GAME;
             compositionRoot.initializeGame(gameId);
             compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-            setActiveScreen('GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.GAME);
           },
           restart: () => {
-            navigationHandlers.pauseOrigin = 'GAME';
-            navigationHandlers.defeatOrigin = 'GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.GAME;
             void compositionRoot.gamePlayController.restart();
-            setActiveScreen('GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.GAME);
           },
           exitToHome: () => {
             compositionRoot.gamePlayController.exitToHome();
@@ -365,19 +363,19 @@ export default function App() {
       .register(
         'merge',
         {
-          screen: 'MERGE_GAME',
+          screen: PLAY_SCREEN_KEYS.MERGE_GAME,
           openGame: (gameId) => {
-            navigationHandlers.pauseOrigin = 'MERGE_GAME';
-            navigationHandlers.defeatOrigin = 'MERGE_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.MERGE_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.MERGE_GAME;
             compositionRoot.initializeMergeGame(gameId);
             compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-            setActiveScreen('MERGE_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.MERGE_GAME);
           },
           restart: () => {
-            navigationHandlers.pauseOrigin = 'MERGE_GAME';
-            navigationHandlers.defeatOrigin = 'MERGE_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.MERGE_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.MERGE_GAME;
             void compositionRoot.mergeGamePlayController.restart();
-            setActiveScreen('MERGE_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.MERGE_GAME);
           },
           exitToHome: () => {
             compositionRoot.mergeGamePlayController.exitToHome();
@@ -388,24 +386,24 @@ export default function App() {
       .register(
         'sort',
         {
-          screen: 'SORT_GAME',
+          screen: PLAY_SCREEN_KEYS.SORT_GAME,
           openLevel: (levelNumber) => {
-            navigationHandlers.pauseOrigin = 'SORT_GAME';
-            navigationHandlers.defeatOrigin = 'SORT_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
             compositionRoot.initializeSortLevel(levelNumber);
-            setActiveScreen('SORT_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.SORT_GAME);
           },
           restart: () => {
-            navigationHandlers.pauseOrigin = 'SORT_GAME';
-            navigationHandlers.defeatOrigin = 'SORT_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
             compositionRoot.sortSessionController.restartLevel();
-            setActiveScreen('SORT_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.SORT_GAME);
           },
           nextLevel: () => {
-            navigationHandlers.pauseOrigin = 'SORT_GAME';
-            navigationHandlers.defeatOrigin = 'SORT_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
             compositionRoot.sortSessionController.nextLevel();
-            setActiveScreen('SORT_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.SORT_GAME);
           },
           exitToHome: () => {
             compositionRoot.sortSessionController.exitToHome();
@@ -416,25 +414,25 @@ export default function App() {
       .register(
         'fit',
         {
-          screen: 'FIT_GAME',
+          screen: PLAY_SCREEN_KEYS.FIT_GAME,
           openLevel: (levelNumber) => {
-            navigationHandlers.pauseOrigin = 'FIT_GAME';
-            navigationHandlers.defeatOrigin = 'FIT_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
             compositionRoot.initializeFitLevel(levelNumber);
             compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-            setActiveScreen('FIT_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.FIT_GAME);
           },
           restart: () => {
-            navigationHandlers.pauseOrigin = 'FIT_GAME';
-            navigationHandlers.defeatOrigin = 'FIT_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
             compositionRoot.fitSessionController.restartLevel();
-            setActiveScreen('FIT_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.FIT_GAME);
           },
           nextLevel: () => {
-            navigationHandlers.pauseOrigin = 'FIT_GAME';
-            navigationHandlers.defeatOrigin = 'FIT_GAME';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
             compositionRoot.fitSessionController.nextLevel();
-            setActiveScreen('FIT_GAME');
+            setActiveScreen(PLAY_SCREEN_KEYS.FIT_GAME);
           },
           exitToHome: () => {
             compositionRoot.fitSessionController.exitToHome();
@@ -445,19 +443,19 @@ export default function App() {
       .register(
         'relic',
         {
-          screen: 'ROGUELIKE',
+          screen: PLAY_SCREEN_KEYS.ROGUELIKE,
           openGame: (gameId) => {
-            navigationHandlers.pauseOrigin = 'ROGUELIKE';
-            navigationHandlers.defeatOrigin = 'ROGUELIKE';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
             compositionRoot.initializeRoguelike(gameId);
             compositionRoot.soundEffectPlayer.playSfx(UI_SOUND_EFFECTS.GAME_START);
-            setActiveScreen('ROGUELIKE');
+            setActiveScreen(PLAY_SCREEN_KEYS.ROGUELIKE);
           },
           restart: () => {
-            navigationHandlers.pauseOrigin = 'ROGUELIKE';
-            navigationHandlers.defeatOrigin = 'ROGUELIKE';
+            navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
+            navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
             compositionRoot.roguelikeController.restartRun();
-            setActiveScreen('ROGUELIKE');
+            setActiveScreen(PLAY_SCREEN_KEYS.ROGUELIKE);
           },
           exitToHome: () => {
             compositionRoot.roguelikeController.exitToHome();
@@ -633,6 +631,156 @@ export default function App() {
     },
   };
 
+  const renderWithPauseOverlay = (screen: ReactNode): ReactNode => (
+    <>
+      {screen}
+      <PauseOverlay
+        view={pauseView}
+        controller={compositionRoot.pauseController}
+        textCatalog={compositionRoot.textCatalog}
+        themeController={compositionRoot.themeController}
+        locale={locale}
+        audioControls={pauseAudioControls}
+      />
+    </>
+  );
+
+  const playScreenRenderers: Readonly<Record<PlayScreenKey, () => ReactNode>> = {
+    [PLAY_SCREEN_KEYS.ROGUELIKE]: () =>
+      roguelikeView
+        ? renderWithPauseOverlay(
+            <RoguelikeGameScreen
+              view={roguelikeView}
+              controller={compositionRoot.roguelikeController}
+              actionsController={compositionRoot.roguelikeActionsController}
+              shopController={compositionRoot.roguelikeShopController}
+              packController={compositionRoot.roguelikePackController}
+              textCatalog={compositionRoot.textCatalog}
+              themeController={compositionRoot.themeController}
+              locale={locale}
+              onBack={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
+                compositionRoot.pauseController.open(roguelikeView.gameId, null, 'EXIT');
+              }}
+              onPause={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
+                compositionRoot.pauseController.open(roguelikeView.gameId, null);
+              }}
+              onDefeatReady={() => {
+                navigationHandlers.defeatOrigin = PLAY_SCREEN_KEYS.ROGUELIKE;
+                compositionRoot.presentRoguelikeDefeat(roguelikeView);
+                setActiveScreen('DEFEAT');
+              }}
+            />,
+          )
+        : null,
+    [PLAY_SCREEN_KEYS.MERGE_GAME]: () =>
+      mergePlayView
+        ? renderWithPauseOverlay(
+            <HexaMergePlayScreen
+              view={mergePlayView}
+              controller={compositionRoot.mergeGamePlayController}
+              textCatalog={compositionRoot.textCatalog}
+              themeController={compositionRoot.themeController}
+              locale={locale}
+              isPauseOverlayVisible={Boolean(pauseView?.isOpen)}
+              onBack={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.MERGE_GAME;
+                compositionRoot.pauseController.open(mergePlayView.gameId, null, 'EXIT');
+              }}
+              onPause={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.MERGE_GAME;
+                compositionRoot.pauseController.open(mergePlayView.gameId, null);
+              }}
+            />,
+          )
+        : null,
+    [PLAY_SCREEN_KEYS.FIT_GAME]: () =>
+      fitPlayView
+        ? renderWithPauseOverlay(
+            <HexaFitPlayScreen
+              view={fitPlayView}
+              sessionController={compositionRoot.fitSessionController}
+              moveActions={compositionRoot.fitMoveActions}
+              historyController={compositionRoot.fitHistoryController}
+              textCatalog={compositionRoot.textCatalog}
+              themeController={compositionRoot.themeController}
+              locale={locale}
+              onBack={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
+                compositionRoot.pauseController.open(
+                  fitPlayView.gameId,
+                  fitPlayView.levelNumber,
+                  'EXIT_TO_LEVELS',
+                );
+              }}
+              onPause={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.FIT_GAME;
+                compositionRoot.pauseController.open(
+                  fitPlayView.gameId,
+                  fitPlayView.levelNumber,
+                );
+              }}
+              onElapsedSecondsChange={(seconds) => {
+                fitElapsedSecondsRef.current = seconds;
+              }}
+            />,
+          )
+        : null,
+    [PLAY_SCREEN_KEYS.SORT_GAME]: () =>
+      sortPlayView
+        ? renderWithPauseOverlay(
+            <HexaSortPlayScreen
+              view={sortPlayView}
+              sessionController={compositionRoot.sortSessionController}
+              moveActions={compositionRoot.sortMoveActions}
+              textCatalog={compositionRoot.textCatalog}
+              themeController={compositionRoot.themeController}
+              locale={locale}
+              onBack={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
+                compositionRoot.pauseController.open(
+                  sortPlayView.gameId,
+                  sortPlayView.levelNumber,
+                  'EXIT_TO_LEVELS',
+                );
+              }}
+              onPause={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.SORT_GAME;
+                compositionRoot.pauseController.open(
+                  sortPlayView.gameId,
+                  sortPlayView.levelNumber,
+                );
+              }}
+            />,
+          )
+        : null,
+    [PLAY_SCREEN_KEYS.GAME]: () =>
+      gamePlayView
+        ? renderWithPauseOverlay(
+            <GamePlayScreen
+              view={gamePlayView}
+              controller={compositionRoot.gamePlayController}
+              pieceActions={compositionRoot.gamePieceActions}
+              textCatalog={compositionRoot.textCatalog}
+              themeController={compositionRoot.themeController}
+              locale={locale}
+              onBack={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.GAME;
+                compositionRoot.pauseController.open(gamePlayView.gameId, null, 'EXIT');
+              }}
+              onPause={() => {
+                navigationHandlers.pauseOrigin = PLAY_SCREEN_KEYS.GAME;
+                compositionRoot.pauseController.open(gamePlayView.gameId, null);
+              }}
+              onElapsedSecondsChange={(seconds) => {
+                linesElapsedSecondsRef.current = seconds;
+              }}
+            />,
+          )
+        : null,
+  };
+
   const renderActiveScreen = (): ReactNode => {
     if (isBooting || !homeView) {
       return (
@@ -643,187 +791,15 @@ export default function App() {
       );
     }
 
-    if (activeScreen === 'ROGUELIKE' && roguelikeView) {
-      return (
-        <>
-          <RoguelikeGameScreen
-            view={roguelikeView}
-            controller={compositionRoot.roguelikeController}
-            actionsController={compositionRoot.roguelikeActionsController}
-            shopController={compositionRoot.roguelikeShopController}
-            packController={compositionRoot.roguelikePackController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            onBack={() => {
-              navigationHandlers.pauseOrigin = 'ROGUELIKE';
-              compositionRoot.pauseController.open(roguelikeView.gameId, null, 'EXIT');
-            }}
-            onPause={() => {
-              navigationHandlers.pauseOrigin = 'ROGUELIKE';
-              compositionRoot.pauseController.open(roguelikeView.gameId, null);
-            }}
-            onDefeatReady={() => {
-              navigationHandlers.defeatOrigin = 'ROGUELIKE';
-              compositionRoot.presentRoguelikeDefeat(roguelikeView);
-              setActiveScreen('DEFEAT');
-            }}
-          />
-          <PauseOverlay
-            view={pauseView}
-            controller={compositionRoot.pauseController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            audioControls={pauseAudioControls}
-          />
-        </>
-      );
-    }
-
-    if (activeScreen === 'MERGE_GAME' && mergePlayView) {
-      return (
-        <>
-          <HexaMergePlayScreen
-            view={mergePlayView}
-            controller={compositionRoot.mergeGamePlayController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            isPauseOverlayVisible={Boolean(pauseView?.isOpen)}
-            onBack={() => {
-              navigationHandlers.pauseOrigin = 'MERGE_GAME';
-              compositionRoot.pauseController.open(mergePlayView.gameId, null, 'EXIT');
-            }}
-            onPause={() => {
-              navigationHandlers.pauseOrigin = 'MERGE_GAME';
-              compositionRoot.pauseController.open(mergePlayView.gameId, null);
-            }}
-          />
-          <PauseOverlay
-            view={pauseView}
-            controller={compositionRoot.pauseController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            audioControls={pauseAudioControls}
-          />
-        </>
-      );
-    }
-
-    if (activeScreen === 'FIT_GAME' && fitPlayView) {
-      return (
-        <>
-          <HexaFitPlayScreen
-            view={fitPlayView}
-            sessionController={compositionRoot.fitSessionController}
-            moveActions={compositionRoot.fitMoveActions}
-            historyController={compositionRoot.fitHistoryController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            onBack={() => {
-              navigationHandlers.pauseOrigin = 'FIT_GAME';
-              compositionRoot.pauseController.open(
-                fitPlayView.gameId,
-                fitPlayView.levelNumber,
-                'EXIT_TO_LEVELS',
-              );
-            }}
-            onPause={() => {
-              navigationHandlers.pauseOrigin = 'FIT_GAME';
-              compositionRoot.pauseController.open(
-                fitPlayView.gameId,
-                fitPlayView.levelNumber,
-              );
-            }}
-            onElapsedSecondsChange={(seconds) => {
-              fitElapsedSecondsRef.current = seconds;
-            }}
-          />
-          <PauseOverlay
-            view={pauseView}
-            controller={compositionRoot.pauseController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            audioControls={pauseAudioControls}
-          />
-        </>
-      );
-    }
-
-    if (activeScreen === 'SORT_GAME' && sortPlayView) {
-      return (
-        <>
-          <HexaSortPlayScreen
-            view={sortPlayView}
-            sessionController={compositionRoot.sortSessionController}
-            moveActions={compositionRoot.sortMoveActions}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            onBack={() => {
-              navigationHandlers.pauseOrigin = 'SORT_GAME';
-              compositionRoot.pauseController.open(
-                sortPlayView.gameId,
-                sortPlayView.levelNumber,
-                'EXIT_TO_LEVELS',
-              );
-            }}
-            onPause={() => {
-              navigationHandlers.pauseOrigin = 'SORT_GAME';
-              compositionRoot.pauseController.open(
-                sortPlayView.gameId,
-                sortPlayView.levelNumber,
-              );
-            }}
-          />
-          <PauseOverlay
-            view={pauseView}
-            controller={compositionRoot.pauseController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            audioControls={pauseAudioControls}
-          />
-        </>
-      );
-    }
-
-    if (activeScreen === 'GAME' && gamePlayView) {
-      return (
-        <>
-          <GamePlayScreen
-            view={gamePlayView}
-            controller={compositionRoot.gamePlayController}
-            pieceActions={compositionRoot.gamePieceActions}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            onBack={() => {
-              navigationHandlers.pauseOrigin = 'GAME';
-              compositionRoot.pauseController.open(gamePlayView.gameId, null, 'EXIT');
-            }}
-            onPause={() => {
-              navigationHandlers.pauseOrigin = 'GAME';
-              compositionRoot.pauseController.open(gamePlayView.gameId, null);
-            }}
-            onElapsedSecondsChange={(seconds) => {
-              linesElapsedSecondsRef.current = seconds;
-            }}
-          />
-          <PauseOverlay
-            view={pauseView}
-            controller={compositionRoot.pauseController}
-            textCatalog={compositionRoot.textCatalog}
-            themeController={compositionRoot.themeController}
-            locale={locale}
-            audioControls={pauseAudioControls}
-          />
-        </>
-      );
+    const playScreenRenderer = Object.prototype.hasOwnProperty.call(
+      playScreenRenderers,
+      activeScreen,
+    )
+      ? playScreenRenderers[activeScreen]
+      : undefined;
+    const renderedPlayScreen = playScreenRenderer?.();
+    if (renderedPlayScreen) {
+      return renderedPlayScreen;
     }
 
     if (activeScreen === 'HOME' || activeScreen === 'POINTS' || activeScreen === 'SETTINGS') {

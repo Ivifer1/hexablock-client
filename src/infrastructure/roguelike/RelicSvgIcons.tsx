@@ -1,6 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
 import { axialToPixel, hexPolygonPoints } from '../game/HexBoardSvg';
+import { CELL_COLOR_PALETTE } from '../game/HexTileSvg';
+
+export function resolveRelicAccentColor(color: string): string {
+  if (Object.prototype.hasOwnProperty.call(CELL_COLOR_PALETTE, color)) {
+    return CELL_COLOR_PALETTE[color];
+  }
+  return color;
+}
 
 interface IconProps {
   readonly iconKey: string;
@@ -181,9 +189,10 @@ function RelicGlyph({ iconKey, color }: { readonly iconKey: string; readonly col
 }
 
 export function RelicVectorIcon({ iconKey, color, size = 20 }: IconProps) {
+  const resolvedColor = resolveRelicAccentColor(color);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <RelicGlyph iconKey={iconKey} color={color} />
+      <RelicGlyph iconKey={iconKey} color={resolvedColor} />
     </Svg>
   );
 }
@@ -201,6 +210,7 @@ export function RelicEmblem({
   readonly color: string;
   readonly size?: number;
 }) {
+  const resolvedColor = resolveRelicAccentColor(color);
   const innerSize = Math.round(size * 0.5);
   return (
     <View style={[emblemStyles.box, { width: size, height: size }]}>
@@ -213,22 +223,22 @@ export function RelicEmblem({
       >
         <Polygon
           points={hexPolygonPoints(24, 24, 21.5)}
-          fill={color}
+          fill={resolvedColor}
           fillOpacity={0.14}
-          stroke={color}
+          stroke={resolvedColor}
           strokeWidth={2}
           strokeLinejoin="round"
         />
         <Polygon
           points={hexPolygonPoints(24, 24, 17)}
-          fill={color}
+          fill={resolvedColor}
           fillOpacity={0.08}
-          stroke={color}
+          stroke={resolvedColor}
           strokeOpacity={0.35}
           strokeWidth={1}
         />
       </Svg>
-      <RelicVectorIcon iconKey={iconKey} color={color} size={innerSize} />
+      <RelicVectorIcon iconKey={iconKey} color={resolvedColor} size={innerSize} />
     </View>
   );
 }

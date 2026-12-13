@@ -4,6 +4,7 @@ import { GameStatus } from '../../../../src/domain/rules/game-status';
 import {
   createHexaRelicScoringPolicy,
   detectBestRelicPattern,
+  HEXA_RELIC_EVENT_TYPES,
   HexaRelicRules,
   HexaRelicVariantFactory,
   MAX_EQUIPPED_RELICS,
@@ -174,6 +175,9 @@ export class RelicTestAPI {
     expect(this.outcome?.success).toBe(true);
     const state = this.engine.getState();
     expect(state.roundScore).toBe(550);
+    expect(state.score).toBe(279);
+    expect(this.outcome?.events.some((e) => e.type === HEXA_RELIC_EVENT_TYPES.HAND_PLAYED)).toBe(true);
+    expect(this.outcome?.events.some((e) => e.type === HEXA_RELIC_EVENT_TYPES.ROUND_CLEARED)).toBe(true);
     expect(state.handsRemaining).toBe(1);
     expect(state.phase).toBe('SHOP');
     expect(state.status).toBe(GameStatus.PLAYING);

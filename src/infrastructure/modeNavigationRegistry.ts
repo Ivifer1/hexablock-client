@@ -1,11 +1,14 @@
 import type { GameId, LevelNumber } from '../application/dtos';
 
-export type PlayScreenKey =
-  | 'GAME'
-  | 'MERGE_GAME'
-  | 'SORT_GAME'
-  | 'FIT_GAME'
-  | 'ROGUELIKE';
+export const PLAY_SCREEN_KEYS = {
+  GAME: 'GAME',
+  MERGE_GAME: 'MERGE_GAME',
+  SORT_GAME: 'SORT_GAME',
+  FIT_GAME: 'FIT_GAME',
+  ROGUELIKE: 'ROGUELIKE',
+} as const;
+
+export type PlayScreenKey = string;
 
 export interface ModeNavigationHandler {
   readonly screen: PlayScreenKey;
