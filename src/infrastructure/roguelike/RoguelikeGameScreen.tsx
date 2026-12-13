@@ -24,7 +24,7 @@ import {
   type LocaleCode,
 } from '../../application/ports';
 import { UI_SOUND_EFFECTS, useSoundEffects } from '../audio';
-import { buildRoundedHexPath } from '../board/BoardViewportMath';
+import { useCellShape } from '../board/CellShapeContext';
 import { useBoardTouchPreview } from '../game/dragInteraction';
 import { GameActionBar } from '../game/GameActionBar';
 import { GameScreenLayout } from '../game/GameScreenLayout';
@@ -122,6 +122,7 @@ export function RoguelikeGameScreen({
   const accentColor = resolveAccentColor(view.accentColor, theme);
   const cyanAccent = theme.modeAccents.cyan ?? theme.primary;
   const sfx = useSoundEffects();
+  const cellShape = useCellShape();
 
   const t = useCallback(
     (key: string, params?: Readonly<Record<string, string | number>>) =>
@@ -637,13 +638,11 @@ export function RoguelikeGameScreen({
                   height={ghostSize}
                   viewBox={`${-RELIC_GHOST_VIEWBOX_SIZE / 2} ${-RELIC_GHOST_VIEWBOX_SIZE / 2} ${RELIC_GHOST_VIEWBOX_SIZE} ${RELIC_GHOST_VIEWBOX_SIZE}`}
                 >
-                  <Path
-                    d={buildRoundedHexPath(0, 0, RELIC_GHOST_HEX_RADIUS)}
-                    fill={ghostFill}
-                    stroke={resolvePieceBorderColor(ghostFill, isDark)}
-                    strokeWidth={1.8}
-                    strokeLinejoin="round"
-                  />
+                  {cellShape.renderPrimitive(0, 0, RELIC_GHOST_HEX_RADIUS, {
+                    fill: ghostFill,
+                    stroke: resolvePieceBorderColor(ghostFill, isDark),
+                    strokeWidth: 1.8,
+                  })}
                   <SvgText
                     x={0}
                     y={4.5}

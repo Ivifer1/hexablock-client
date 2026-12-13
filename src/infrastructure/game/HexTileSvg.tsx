@@ -1,5 +1,5 @@
-import { G, Path, Text as SvgText } from 'react-native-svg';
-import { buildRoundedHexPath } from '../board/BoardViewportMath';
+import { G, Text as SvgText } from 'react-native-svg';
+import { useCellShape } from '../board/CellShapeContext';
 import { resolveEmptyHexStyle, resolveFilledHexStyle } from '../board/HexCellStyle';
 import { MODE_PALETTE, type Theme } from '../theme';
 
@@ -118,17 +118,14 @@ export function HexEmptyCellSvg({
   isDark,
   onPress,
 }: HexEmptyCellSvgProps) {
+  const cellShape = useCellShape();
   const surface = resolveEmptyHexStyle(theme, isDark);
-  return (
-    <Path
-      d={buildRoundedHexPath(cx, cy, radius)}
-      fill={surface.fill}
-      stroke={surface.stroke}
-      strokeWidth={surface.strokeWidth}
-      strokeLinejoin="round"
-      onPress={onPress}
-    />
-  );
+  return cellShape.renderPrimitive(cx, cy, radius, {
+    fill: surface.fill,
+    stroke: surface.stroke,
+    strokeWidth: surface.strokeWidth,
+    onPress,
+  });
 }
 
 export interface HexFilledTileSvgProps {
@@ -164,23 +161,20 @@ export function HexFilledTileSvg({
   isFlashing = false,
   onPress,
 }: HexFilledTileSvgProps) {
+  const cellShape = useCellShape();
   const baseFill = fillOverride ?? resolvePieceColor(colorKey, theme);
   const fill = isFlashing ? LINES_CLEAR_GOLD_FILL : baseFill;
   const surface = resolveFilledHexStyle(fill, isDark);
   const stroke = strokeOverride ?? (isFlashing ? LINES_CLEAR_GOLD_STROKE : surface.stroke);
   const strokeWidth = strokeWidthOverride ?? (isFlashing ? 2.4 : surface.strokeWidth);
 
-  return (
-    <Path
-      d={buildRoundedHexPath(cx, cy, radius)}
-      fill={fill}
-      fillOpacity={fillOpacity ?? (isFlashing ? 0.94 : 1)}
-      stroke={stroke}
-      strokeWidth={strokeWidth}
-      strokeLinejoin="round"
-      onPress={onPress}
-    />
-  );
+  return cellShape.renderPrimitive(cx, cy, radius, {
+    fill,
+    fillOpacity: fillOpacity ?? (isFlashing ? 0.94 : 1),
+    stroke,
+    strokeWidth,
+    onPress,
+  });
 }
 
 export interface HexPreviewTileSvgProps {
@@ -201,17 +195,14 @@ export function HexPreviewTileSvg({
   isValid,
   theme,
 }: HexPreviewTileSvgProps) {
+  const cellShape = useCellShape();
   const color = isValid ? theme.success : theme.danger;
-  return (
-    <Path
-      d={buildRoundedHexPath(cx, cy, radius)}
-      fill={color}
-      fillOpacity={0.58}
-      stroke={color}
-      strokeWidth={2.8}
-      strokeLinejoin="round"
-    />
-  );
+  return cellShape.renderPrimitive(cx, cy, radius, {
+    fill: color,
+    fillOpacity: 0.58,
+    stroke: color,
+    strokeWidth: 2.8,
+  });
 }
 
 export function countTopRun(tiles: readonly string[]): number {

@@ -7,6 +7,7 @@ import type {
 } from '../../application/dtos';
 import {
   STANDARD_SOUND_EFFECTS,
+  type IClockPort,
   type IGameAudioEventListener,
   type IGameModeCatalog,
   type IGamePieceActionsController,
@@ -25,7 +26,11 @@ import {
   ApplyMoveUseCase,
   type ApplyMoveRequest,
 } from '../../application/use-cases/apply-move.use-case';
-import { RecordProgressUseCase } from '../../application/use-cases/record-progress.use-case';
+import {
+  RecordProgressUseCase,
+  type RecordProgressRequest,
+  type RecordProgressResponse,
+} from '../../application/use-cases/record-progress.use-case';
 import { StartGameUseCase } from '../../application/use-cases/start-game.use-case';
 import { GameEngine, type MoveOutcome } from '../../domain/engine';
 import { SeededRandom } from '../../domain/random/seeded-random';
@@ -63,6 +68,7 @@ export interface HexaLinesGameControllerConfig {
   readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
   readonly seedProvider?: () => number;
   readonly aspectPipeline?: IUseCaseAspectPipeline;
+  readonly clock?: IClockPort;
 }
 
 interface PreviewSnapshot {
@@ -87,9 +93,13 @@ export class HexaLinesGameController
   private readonly output: IGamePlayOutputPort;
   private readonly catalog: IGameModeCatalog;
   private readonly progressRepository?: IProgressRepository;
-  private readonly recordProgressUseCase?: RecordProgressUseCase;
+  private readonly recordProgressUseCase?: IUseCase<
+    RecordProgressRequest,
+    RecordProgressResponse
+  >;
   private readonly audioListener?: IGameAudioEventListener;
   private readonly sfxPlayer?: ISoundEffectPlayer;
+  private readonly clock?: IClockPort;
   private readonly onExitHome: () => void;
   private readonly onBestScoreUpdated?: (gameId: GameId, bestScore: number) => void;
   private readonly onMatchCompleted?: (summary: MatchCompletedSummary) => void;
@@ -127,16 +137,20 @@ export class HexaLinesGameController
     this.output = config.output;
     this.catalog = config.catalog;
     this.progressRepository = config.progressRepository;
-    this.recordProgressUseCase = config.progressRepository
-      ? new RecordProgressUseCase(config.progressRepository)
-      : undefined;
+    this.aspectPipeline = config.aspectPipeline;
+    if (config.progressRepository) {
+      const baseRecordProgress = new RecordProgressUseCase(config.progressRepository);
+      this.recordProgressUseCase = this.aspectPipeline
+        ? this.aspectPipeline.decorate(baseRecordProgress, 'lines.record_progress')
+        : baseRecordProgress;
+    }
     this.audioListener = config.audioListener;
     this.sfxPlayer = config.sfxPlayer;
+    this.clock = config.clock;
     this.onExitHome = config.onExitHome;
     this.onBestScoreUpdated = config.onBestScoreUpdated;
     this.onMatchCompleted = config.onMatchCompleted;
     this.seedProvider = config.seedProvider ?? (() => this.nextSeed());
-    this.aspectPipeline = config.aspectPipeline;
   }
 
   public async start(gameId: GameId): Promise<void> {
@@ -371,8 +385,9 @@ export class HexaLinesGameController
     try {
       await this.recordProgressUseCase.execute({
         variantId: this.activeGameId,
-        status: GameStatus.LOST,
+        status: state.status,
         score: state.score,
+        isCheckpoint: true,
       });
     } catch {
       // Offline/guest persistence failures never crash gameplay.
@@ -425,7 +440,7 @@ export class HexaLinesGameController
       moves: state.moveCount,
       linesCleared: this.totalLinesCleared,
       maxStreak: this.maxStreak,
-      finishedAtIso: new Date().toISOString(),
+      finishedAtIso: new Date(this.clock ? this.clock.nowMillis() : Date.now()).toISOString(),
     });
   }
 

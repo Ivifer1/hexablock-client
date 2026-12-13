@@ -80,7 +80,7 @@ describe('Session progress isolation and cleanup (UC-004, UC-007, UC-008)', () =
     await api.thenLateProgressDoesNotReachTheNewPlayer();
   });
 
-  it('should_start_without_persisted_guest_progress_when_reopening_without_an_account', async () => {
+  it('should_restore_persisted_guest_progress_under_guest_scope_without_remote_writes_when_reopening', async () => {
     // Given (Arrange)
     const api = new SessionIsolationTestAPI();
     await api.givenGuestHasProgress();
@@ -91,7 +91,7 @@ describe('Session progress isolation and cleanup (UC-004, UC-007, UC-008)', () =
     await api.whenOpeningHomeScreen();
 
     // Then (Assert)
-    api.thenGuestStartsCleanWithoutRemoteWrites();
+    api.thenGuestRestoresLocalProgressWithoutRemoteWrites(900);
   });
 
   it('should_start_offline_guest_with_zero_progress_and_level_1_available_in_sort_and_fit', async () => {

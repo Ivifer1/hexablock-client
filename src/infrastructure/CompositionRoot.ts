@@ -41,27 +41,20 @@ import {
   HttpFriendsGateway,
   HttpLeaderboardGateway,
   HttpProgressRepository,
+  HttpVariantLevelSource,
   InMemoryLevelIdRegistry,
   InMemoryTokenStore,
   LocalFitLevelSource,
   LocalSortLevelSource,
   PersistentTokenStore,
+  mapRemoteFitLevel,
+  mapRemoteSortLevel,
   type HttpFetch,
   type ITokenStore,
 } from '../adapters/http';
 import { LoadLeaderboardUseCase } from '../application/use-cases/load-leaderboard.use-case';
 import { ManageFriendsUseCase } from '../application/use-cases/manage-friends.use-case';
 import { SubmitGameScoreUseCase } from '../application/use-cases/submit-game-score.use-case';
-import type {
-  LeaderboardQueryInput,
-  LeaderboardViewDTO,
-  ScoreSubmissionInput,
-} from '../application/dtos';
-import type {
-  IFriendsGateway,
-  ILeaderboardGateway,
-  IUseCase,
-} from '../application/ports';
 import { StaticLocaleCatalog, StaticTextCatalog } from '../adapters/i18n';
 import {
   HybridProgressRepository,
@@ -222,6 +215,9 @@ import {
   type IThemeController,
   type IThemePreference,
   type ITokenStoragePort,
+  type IFriendsGateway,
+  type ILeaderboardGateway,
+  type IUseCase,
   type IVictoryController,
   type IVictoryNavigationPort,
   type LocaleCode,
@@ -233,11 +229,18 @@ import type {
   AuthScreenMode,
   FitPlayViewDTO,
   GameId,
+  LeaderboardQueryInput,
+  LeaderboardViewDTO,
   LevelSelectionItemDTO,
+  ScoreSubmissionInput,
   ScreenLoadState,
   SettingsEntryOrigin,
   SortPlayViewDTO,
 } from '../application/dtos';
+import {
+  HexCellShapeStrategy,
+  type ICellGeometryShapeStrategy,
+} from './board';
 import type { IHomePreview } from './home-previews';
 import type { GameModeRegistration } from './homeModeRegistrations';
 import { APP_TEXT_CATALOG, DEFAULT_LOCALES } from './i18n/settingsTranslations';
@@ -330,6 +333,7 @@ export interface CompositionRootOptions {
   readonly aspectPipeline?: IUseCaseAspectPipeline;
   readonly leaderboardGateway?: ILeaderboardGateway;
   readonly friendsGateway?: IFriendsGateway;
+  readonly cellShapeStrategy?: ICellGeometryShapeStrategy;
   readonly onExitGameToHome?: () => void;
 }
 
@@ -358,6 +362,7 @@ function isModeRegistration(
 }
 
 export class CompositionRoot {
+  public readonly cellShapeStrategy: ICellGeometryShapeStrategy;
   public readonly createOnlineSort?: () => IOnlineMatchController;
   public readonly modeRegistry: IGameModeRegistry;
   public readonly modeIconResolver: IAssetResolver<ModeIconComponent>;
@@ -495,6 +500,8 @@ export class CompositionRoot {
     }
 
     this.modeRegistry = new GameModeRegistry(descriptors);
+    // Single configuration point to swap board cell geometry (Hex <-> Circle) across all 5 games.
+    this.cellShapeStrategy = options.cellShapeStrategy ?? new HexCellShapeStrategy();
     this.logger = options.logger ?? new StructuredLoggerAdapter();
     this.clock = options.clock ?? new SystemClockAdapter();
     this.errorReporter =
@@ -531,7 +538,7 @@ export class CompositionRoot {
       (isTestRuntime() ? new InMemoryKeyValueStorage() : new AsyncStorageKeyValueStore());
     this.sessionProgressStorage = new SessionScopedKeyValueStorage(
       this.keyValueStorage,
-      () => this.sessionReader.getSnapshot().isAuthenticated,
+      () => true,
     );
     this.matchHistoryStore = new PersistentMatchHistoryStore(
       this.sessionProgressStorage,
@@ -633,6 +640,7 @@ export class CompositionRoot {
           GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           MERGE_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           SORT_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
+          FIT_GAME: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           TEMP_MATCH: STANDARD_MUSIC_TRACKS.GAMEPLAY,
           ROGUELIKE: EXTENDED_MUSIC_TRACKS.RELIC,
         },
@@ -962,6 +970,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -1004,6 +1013,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onBestScoreUpdated: (gameId, bestScore) => {
         const prev = this.sessionBestScores.get(gameId) ?? 0;
@@ -1018,8 +1028,18 @@ export class CompositionRoot {
       },
     });
     this.mergeGamePlayController = mergeController;
-    const sortLevelSource = new LocalSortLevelSource();
+    const localSortLevelSource = new LocalSortLevelSource();
     const sortRemoteGameId = remoteGameIdMap.sort ?? 'hexa-sort';
+    const sortLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'sort',
+          remoteGameId: sortRemoteGameId,
+          mapRemoteLevel: mapRemoteSortLevel,
+          fallback: localSortLevelSource,
+          levelIdRegistry,
+        })
+      : localSortLevelSource;
     if (httpClient) {
       // Reopening a result creates a new controller, but not a new player session.
       const rankedMatches = new WeakMap<HomeSessionSnapshot, Set<string>>();
@@ -1054,6 +1074,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onLevelCompleted: (summary) => {
         const prev = this.sessionBestScores.get(summary.gameId) ?? 0;
@@ -1078,7 +1099,18 @@ export class CompositionRoot {
     });
     this.sortSessionController = sortController;
     this.sortMoveActions = sortController;
-    const fitLevelSource = new LocalFitLevelSource();
+    const localFitLevelSource = new LocalFitLevelSource();
+    const fitRemoteGameId = remoteGameIdMap.fit ?? 'hexa-fit';
+    const fitLevelSource = httpClient
+      ? new HttpVariantLevelSource({
+          httpClient,
+          variantId: 'fit',
+          remoteGameId: fitRemoteGameId,
+          mapRemoteLevel: mapRemoteFitLevel,
+          fallback: localFitLevelSource,
+          levelIdRegistry,
+        })
+      : localFitLevelSource;
     const fitController = new HexaFitGameController({
       output: this.fitPlayOutput,
       catalog: this.modeRegistry,
@@ -1087,6 +1119,7 @@ export class CompositionRoot {
       audioListener: this.gameAudioListener,
       sfxPlayer: this.soundEffectPlayer,
       aspectPipeline: this.aspectPipeline,
+      clock: this.clock,
       onExitHome: () => options.onExitGameToHome?.(),
       onLevelCompleted: (summary) => {
         const prev = this.sessionBestScores.get(summary.gameId) ?? 0;

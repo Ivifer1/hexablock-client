@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { G } from 'react-native-svg';
+import { useCellShape } from '../board/CellShapeContext';
 import { axialToPixel, resolvePieceColor } from '../game/HexTileSvg';
 import type { Theme } from '../theme';
 
@@ -31,17 +32,9 @@ const DEFAULT_RADIUS_2_COORDS: readonly MiniCoord[] = (() => {
   return coords;
 })();
 
-function hexPoints(cx: number, cy: number, radius: number): string {
-  const points: string[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 180) * (60 * i - 30);
-    points.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
-  }
-  return points.join(' ');
-}
-
 /**
- * Compact hexagonal SVG preview of a selectable online Hexa Sort map (SRP).
+ * Compact geometric SVG preview of a selectable online Hexa Sort map (SRP).
+ * Delegates cell contour rendering to the active `ICellGeometryShapeStrategy`.
  */
 export function OnlineLevelMiniMap({
   boardCells,
@@ -52,11 +45,12 @@ export function OnlineLevelMiniMap({
   isDark,
   selected = false,
 }: OnlineLevelMiniMapProps) {
+  const cellShape = useCellShape();
   const coords = boardCells && boardCells.length > 0 ? boardCells : DEFAULT_RADIUS_2_COORDS;
 
-  const { viewBox, polygons } = useMemo(() => {
+  const { viewBox, cells, drawRadius } = useMemo(() => {
     const unitHex = 10;
-    const drawRadius = 8.6;
+    const cellDrawRadius = 8.6;
     const pixels = coords.map(coord => ({
       key: `${coord.q},${coord.r}`,
       ...axialToPixel(coord.q, coord.r, unitHex),
@@ -79,9 +73,11 @@ export function OnlineLevelMiniMap({
     const offsetY = (side - (maxY - minY)) / 2 - minY;
     return {
       viewBox: `0 0 ${side.toFixed(1)} ${side.toFixed(1)}`,
-      polygons: pixels.map((p, index) => ({
+      drawRadius: cellDrawRadius,
+      cells: pixels.map((p, index) => ({
         key: p.key,
-        points: hexPoints(p.x + offsetX, p.y + offsetY, drawRadius),
+        cx: p.x + offsetX,
+        cy: p.y + offsetY,
         colorToken: colors && colors.length > 0 && index % 4 === 0
           ? colors[(index / 4) % colors.length]
           : null,
@@ -101,19 +97,19 @@ export function OnlineLevelMiniMap({
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
       <Svg width={size} height={size} viewBox={viewBox}>
-        {polygons.map(poly => {
-          const fill = poly.colorToken
-            ? resolvePieceColor(poly.colorToken, theme)
+        {cells.map(cell => {
+          const fill = cell.colorToken
+            ? resolvePieceColor(cell.colorToken, theme)
             : baseFill;
           return (
-            <Polygon
-              key={poly.key}
-              points={poly.points}
-              fill={fill}
-              fillOpacity={poly.colorToken ? 0.72 : 1}
-              stroke={stroke}
-              strokeWidth={1.1}
-            />
+            <G key={cell.key}>
+              {cellShape.renderPrimitive(cell.cx, cell.cy, drawRadius, {
+                fill,
+                fillOpacity: cell.colorToken ? 0.72 : 1,
+                stroke,
+                strokeWidth: 1.1,
+              })}
+            </G>
           );
         })}
       </Svg>
