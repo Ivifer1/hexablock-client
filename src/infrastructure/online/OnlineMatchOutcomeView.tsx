@@ -13,7 +13,9 @@ import {
   LETTER_SPACING,
   RADIUS,
   SPACING,
+  TINT_RATIO,
   TYPOGRAPHY,
+  blendHex,
   type Theme,
 } from '../theme';
 import { AppButton, EmblemMedal } from '../ui';
@@ -72,9 +74,8 @@ export function OnlineMatchOutcomeView({
 
   const emblemColor =
     result === 'win' ? theme.success : result === 'loss' ? theme.danger : accentColor;
-  const maxScore = Math.max(1, score, opponentScore);
-  const myPct = Math.round((score / maxScore) * 100);
-  const rivalPct = Math.round((opponentScore / maxScore) * 100);
+  const winTileBg = blendHex(theme.surface, theme.success, TINT_RATIO.soft);
+  const lossTileBg = blendHex(theme.surface, theme.danger, TINT_RATIO.soft);
 
   return (
     <AnimatedFade
@@ -124,54 +125,44 @@ export function OnlineMatchOutcomeView({
         </View>
 
         <View style={styles.scoreCard}>
-          <View style={styles.scoreRow}>
-            <View style={styles.scoreLabelRow}>
-              <Text style={styles.playerLabel}>{youLabel}</Text>
-              <Text
-                style={[
-                  styles.scoreValue,
-                  { color: result === 'win' ? theme.success : theme.textPrimary },
-                ]}
-              >
-                {score}
-              </Text>
-            </View>
-            <View style={styles.barTrack}>
-              <View
-                style={[
-                  styles.barFill,
-                  {
-                    width: `${myPct}%`,
-                    backgroundColor: result === 'win' ? theme.success : accentColor,
-                  },
-                ]}
-              />
-            </View>
+          <View
+            style={[
+              styles.scoreColumnTile,
+              {
+                backgroundColor:
+                  result === 'win' ? winTileBg : theme.surfaceSubdued,
+              },
+            ]}
+          >
+            <Text style={styles.playerLabel}>{youLabel}</Text>
+            <Text
+              style={[
+                styles.scoreValue,
+                { color: result === 'win' ? theme.success : theme.textPrimary },
+              ]}
+            >
+              {score}
+            </Text>
           </View>
 
-          <View style={styles.scoreRow}>
-            <View style={styles.scoreLabelRow}>
-              <Text style={styles.playerLabel}>{opponentLabel}</Text>
-              <Text
-                style={[
-                  styles.scoreValue,
-                  { color: result === 'loss' ? theme.danger : theme.textPrimary },
-                ]}
-              >
-                {opponentScore}
-              </Text>
-            </View>
-            <View style={styles.barTrack}>
-              <View
-                style={[
-                  styles.barFill,
-                  {
-                    width: `${rivalPct}%`,
-                    backgroundColor: result === 'loss' ? theme.danger : theme.textSecondary,
-                  },
-                ]}
-              />
-            </View>
+          <View
+            style={[
+              styles.scoreColumnTile,
+              {
+                backgroundColor:
+                  result === 'loss' ? lossTileBg : theme.surfaceSubdued,
+              },
+            ]}
+          >
+            <Text style={styles.playerLabel}>{opponentLabel}</Text>
+            <Text
+              style={[
+                styles.scoreValue,
+                { color: result === 'loss' ? theme.danger : theme.textPrimary },
+              ]}
+            >
+              {opponentScore}
+            </Text>
           </View>
         </View>
 
@@ -181,6 +172,7 @@ export function OnlineMatchOutcomeView({
           isDark={isDark}
           variant="primary"
           size="l"
+          fullWidth
           label={backLabel}
           onPress={onBack}
           style={styles.backButton}
@@ -203,7 +195,7 @@ function createStyles(theme: Theme) {
     },
     emblemStage: {
       width: 180,
-      height: 112,
+      height: 108,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -235,45 +227,38 @@ function createStyles(theme: Theme) {
     },
     scoreCard: {
       width: '100%',
+      flexDirection: 'row',
       backgroundColor: theme.surface,
       borderRadius: RADIUS.xl,
       borderWidth: BORDER_WIDTH.thin,
       borderColor: theme.borderDefault,
-      padding: SPACING.s4,
+      padding: SPACING.s3,
       gap: SPACING.s3,
-      ...theme.shadowMedium,
     },
-    scoreRow: {
-      gap: SPACING.s1 + 2,
-    },
-    scoreLabelRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
+    scoreColumnTile: {
+      flex: 1,
       alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: RADIUS.lg,
+      paddingVertical: SPACING.s4,
+      paddingHorizontal: SPACING.s3,
+      gap: SPACING.s1,
     },
     playerLabel: {
-      fontSize: TYPOGRAPHY.bodyMedium.fontSize,
-      fontWeight: '700',
-      color: theme.textPrimary,
+      fontSize: TYPOGRAPHY.overline.fontSize,
+      fontWeight: '800',
+      color: theme.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: LETTER_SPACING.overline,
     },
     scoreValue: {
-      fontSize: TYPOGRAPHY.title1.fontSize,
-      fontWeight: '800',
+      fontSize: 28,
+      fontWeight: '900',
       fontVariant: ['tabular-nums'],
-    },
-    barTrack: {
-      width: '100%',
-      height: 10,
-      borderRadius: RADIUS.full,
-      backgroundColor: theme.surfaceSubdued,
-      overflow: 'hidden',
-    },
-    barFill: {
-      height: '100%',
-      borderRadius: RADIUS.full,
     },
     backButton: {
       width: '100%',
+      marginTop: SPACING.s1,
     },
   });
 }

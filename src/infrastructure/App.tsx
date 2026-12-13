@@ -940,7 +940,7 @@ export default function App() {
 
     if (activeScreen === 'LEVELS' && levelSelectionView) {
       const session = compositionRoot.sessionReader.getSnapshot();
-      const onlineHeaderActions: Readonly<Record<string, ReactNode>> = {
+      const onlineFooterActions: Readonly<Record<string, ReactNode>> = {
         sort: (
           <OnlineSortPanel
             create={compositionRoot.createOnlineSort}
@@ -955,17 +955,16 @@ export default function App() {
             isDark={isDark}
             accentColor={levelSelectionView.accentColor}
             locale={locale}
-            triggerLabel={compositionRoot.textCatalog.resolve('online.button_short', locale)}
+            triggerVariant="card"
             triggerTestID="level-selection-online-button"
-            triggerSize="s"
           />
         ),
       };
-      const headerAction = Object.prototype.hasOwnProperty.call(
-        onlineHeaderActions,
+      const footerAction = Object.prototype.hasOwnProperty.call(
+        onlineFooterActions,
         levelSelectionView.gameId,
       )
-        ? onlineHeaderActions[levelSelectionView.gameId]
+        ? onlineFooterActions[levelSelectionView.gameId]
         : undefined;
       return (
         <LevelSelectionScreen
@@ -974,7 +973,7 @@ export default function App() {
           textCatalog={compositionRoot.textCatalog}
           themeController={compositionRoot.themeController}
           locale={locale}
-          headerAction={headerAction}
+          footerAction={footerAction}
         />
       );
     }

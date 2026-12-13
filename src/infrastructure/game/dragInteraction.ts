@@ -212,14 +212,20 @@ export function measureBoardNode(
   }
   if (typeof node.measure === 'function') {
     node.measure((_x, _y, width, height, pageX, pageY) => {
-      if (width > 0 && height > 0) {
+      if (width > 0 && height > 0 && Number.isFinite(pageX) && Number.isFinite(pageY)) {
         onBounds({ x: pageX, y: pageY, width, height });
+        return;
       }
+      node.measureInWindow?.((wx, wy, ww, wh) => {
+        if (ww > 0 && wh > 0 && Number.isFinite(wx) && Number.isFinite(wy)) {
+          onBounds({ x: wx, y: wy, width: ww, height: wh });
+        }
+      });
     });
     return;
   }
   node.measureInWindow?.((x, y, width, height) => {
-    if (width > 0 && height > 0) {
+    if (width > 0 && height > 0 && Number.isFinite(x) && Number.isFinite(y)) {
       onBounds({ x, y, width, height });
     }
   });

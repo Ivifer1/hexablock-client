@@ -60,7 +60,6 @@ export function OnlineOpponentBoardCard({
       >
         <View style={styles.infoColumn}>
           <View style={styles.titleCluster}>
-            <View style={[styles.liveDot, { backgroundColor: theme.success }]} />
             <Text style={[styles.liveText, { color: theme.success }]}>{liveBadgeLabel}</Text>
             <Text style={styles.opponentName} numberOfLines={1}>
               {opponentLabel}
