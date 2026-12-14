@@ -20,7 +20,6 @@ export {
 } from './hexa-merge-tile-source';
 export { HexaMergeRules, type HexaMergeRulesDeps } from './hexa-merge-rules';
 export { HexaMergeScoringPolicy } from './hexa-merge-scoring.policy';
-export { HexaMergeProgressModel } from './hexa-merge-progress.model';
 export {
   HEXA_MERGE_BOARD_RADIUS,
   HEXA_MERGE_INITIAL_TILE_COUNT,

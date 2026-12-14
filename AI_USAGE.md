@@ -4,13 +4,14 @@
 
 | Tool | Model | Role in Team Workflow |
 |---|---|---|
-| Antigravity (Google) | Gemini 3.8 Flash (High) / Gemini 4 Neon | Co-developer & Engine/Frontend Architect — harness hardening, domain modeling, Home screen SOLID refactor, TDD/UI suite, code review |
+| Antigravity (Google) | Gemini 3.8 Flash (High) / Gemini 4 Neon / Claude Sonnet 5.5 | Co-developer & Engine/Frontend Architect — harness hardening, domain modeling, Home screen SOLID refactor, TDD/UI suite, audio/release automation, code review |
+| Codex (OpenAI) | GPT-6.1-sol / session model | Clean business-rule test catalogue adaptation (Object Mothers, Testing APIs, Given/When/Then stories) and test verification |
 | Claude Code (Anthropic) | Claude 3.7 Sonnet | Initial scaffold, Phase 0-1 contracts and composition skeleton |
 | GitHub Copilot | GPT-4o / Claude 3.5 Sonnet | Inline completion and specification drafting |
 
 ## Task Log
 
-| Date | Task | Prompt | Result | Team modifications & AI Anomalies Caught | Lessons learned |
+| Date | Task & Tool | Prompt | Result | Team modifications & AI Anomalies Caught | Lessons learned |
 |---|---|---|---|---|---|
 | 2026-10-31 | Client project scaffold | "Set up the client: Expo + TypeScript, four Clean Architecture layers, a lint rule that blocks inner layers from importing outer layers, and CI" | Expo base project, `src/` layer folders with READMEs, ESLint `no-restricted-imports` rule per layer, architecture test, GitHub Actions workflow | Pending team review in the PR. Config passed to ESLint directly in the test so Jest does not need experimental flags; Node types kept out of `tsconfig` so `domain` cannot use Node APIs | Establish strict lint boundary tests before writing any domain code |
 | 2026-11-22 | Implement architecture plan Fase 1 | "Implement and commit Fase 1 on a new branch after approval" | Fase 1 composition skeleton, mode registry contracts, output state adapter, focused tests and verification | Human approval recorded in `feat__phase-1-composition-root.md`; no gameplay rules or concrete variants added | Maintain clean layer separation in composition root |
@@ -64,8 +65,11 @@
 | 2026-12-13 | Phase 1 Extensibility: open screen registry, align `HexaRelic` to `IGameVariantFactory` & AOP pipeline, fix blind-clear scoring, and sync `EXTENSIBILITY.md` (`refactor/p1-extensibility` → `dev`, Antigravity / Gemini 4 Neon) | Execute Phase 1 of Persona A plan: open closed `PlayScreenKey`/`ActiveScreen` unions and replace `App.tsx` screen `if` chains with renderer registry, add `'relic'`/`'hexa-relic'`/`'RELIC'` AST guards and shared LSP contract suites for `IGameVariantFactory` & `IGameRules`, implement `IGameVariantFactory` on `HexaRelicVariantFactory`, fix `HexaRelicRules` blind-clear `HAND_PLAYED` / `state.score` bug, wire `HexaRelicGameController` through `StartGameUseCase`/`ApplyMoveUseCase`/`StandardUseCaseAspectPipeline`/`AudioFeedbackUseCaseDecorator`, replace `#hex` codes in relic domain with semantic tokens resolved via `CELL_COLOR_PALETTE`, and correct 6 inaccuracies in `docs/EXTENSIBILITY.md` while respecting Persona B's file boundary | Opened `PlayScreenKey = string` with `PLAY_SCREEN_KEYS` constants; replaced `App.tsx` gameplay `if` branches with `playScreenRenderers` registry; extended `FORBIDDEN_VARIANT_LITERALS` with relic literals and added 5-variant `IGameVariantFactory` + `IGameRules` LSP contract suites in `lsp-contracts.test.ts`; added `HexaRelicTileSource` & `HexaRelicProgressModel` and implemented `IGameVariantFactory` with explicit `UndoLimit.disabled()` in `HexaRelicVariantFactory`; moved `phase: 'SHOP'` transition into `HexaRelicRules.resolve()` so `HAND_PLAYED` and `ROUND_CLEARED` fire and winning-hand points accumulate into `state.score` (guarding `gold_smith` coin calculation before reward); routed `HexaRelicGameController` through `StartGameUseCase`, `ApplyMoveUseCase`, `AudioFeedbackUseCaseDecorator`, and `aspectPipeline`; replaced all CSS `#hex` literals in `relic-catalog.ts` and `hexa-relic-shop.service.ts` with semantic tokens resolved in `RelicSvgIcons.tsx`/`RelicScoreOverlay.tsx`; synced `docs/EXTENSIBILITY.md` (`check:solid` 0 errors, 71/71 arch tests, 26/26 startup, 110/110 Jest suites / 825/825 tests green) | **Automated typecheck/test & domain audit catches:** (1) `tsc --noEmit` and Jest caught mismatched test-fixture move property names (`trayIndex` for `LinesMove`, `target` for `SortMove`, `getNeighbors`/`isDisabled()` on `ITopology`/`UndoLimit`) when building the 5-variant LSP contract suite; (2) Auditing `createRelicScoringModifier` during the blind-clear fix caught that `gold_smith` would read post-reward coins if `resolve()` added `rewardCoins` before scoring — subtracted `shop.lastRewardCoins` so `CompositeScoringPolicy` and `LastHandSummary` stay identical; (3) Verified `roguelike.dto.ts` uses `'RELIC'` for entity kind, keeping `variantPattern` scoped accurately while guarding `FORBIDDEN_VARIANT_LITERALS`. | Transitioning phase inside `resolve()` (after emitting turn events) keeps `TurnExecutionService`'s Execute→Resolve→Score→Evaluate pipeline intact; shared LSP suites across every concrete variant immediately prove real substitutability under OCP |
 | 2026-12-13 | Phase 2 Testing AAA: clean `SortTestAPI`/`FitTestAPI`/`RelicTestAPI`, standardize `should_*_when_*` & AAA comments, and add Hexa Lines & `App` UI tests (`test/p2-aaa-testing-api`, Antigravity / Gemini 4 Neon) | Execute Phase 2 of Persona A plan: remove `expect()` from `Given`/`When` in `SortTestAPI` and `FitTestAPI`, parameterize `SortTestAPI` with visible data and explicit `observe()` projection, remove orphan `test/_support/engine/move-history-test-api.ts`, rename 32 tests missing `should_` across 7 adapter/infra suites, normalize 58 tests missing `_when_` in `test/domain/`, add explicit `// Arrange`/`// Act`/`// Assert` comments across all remaining suites, and add RNTL UI tests for `GamePlayScreen` (Hexa Lines) + `App` navigation | Parameterized `SortTestAPI` (`givenNeighborStack`, `givenOfferedStack`, `thenCellShouldHaveTiles`, etc.), replaced raw `...state` in `observe()` with an explicit public projection, and removed all `expect()` from `Given`/`When` across `SortTestAPI`, `FitTestAPI`, and `RelicTestAPI` (preconditions throw in `Given`; all assertions live in `Then`); deleted orphan `test/_support/engine/move-history-test-api.ts`; standardized all 32 missing `should_` names and 58 domain `_when_` names to `should_*_when_*` and added explicit AAA comments (0 remaining naming or AAA gaps across all 111 suites); added `test/infrastructure/game-play-screen.test.tsx` covering `GamePlayScreen` (board, 3-piece tray, score/best HUD, pause/back/rotate controls, new-best combo banner) and `<App />` navigation (Home → Levels → Active Match → Pause). Verified `check:solid` (0 errors, 71/71 arch), 26/26 startup, and 111/111 Jest suites / 829/829 tests green. | **Automated typecheck & audit catches:** (1) `tsc --noEmit` caught DTO/port signature mismatches in the new `game-play-screen.test.tsx` fixture (`trayIndex` vs `slotIndex`, `selectedTrayIndex`, and `IGamePlayController`/`IGamePieceActionsController` method split); (2) Automated audit script caught 2 remaining files using combined `// Arrange & Act` comments (`endless-feedback-banner.test.tsx`, `skeleton-loading.test.tsx`), split cleanly so 100% of test files have explicit AAA phases. | Keeping `Given`/`When` assertion-free (throwing on broken preconditions, asserting only in `Then`) and exposing visible test data in parameterized Testing API methods makes business rules self-documenting and resilient to domain refactors |
 | 2026-12-13 | Rename app to `HexaBlock`, adaptive light/dark native splash screen & `v0.7.0` release preparation (`feat/branding-adaptive-splash` → `dev` → `main`, Antigravity / Gemini 4 Neon) | "Haz release pero que el juego se llame simplemente HexaBlock. Y que al entrar esté en modo oscuro o claro, actualmente la pantalla de inicio es siempre clara (la estática)" | Renamed app from `HexaBlock Suite` to `HexaBlock` in `app.json` (`expo.name`), `src/infrastructure/i18n/homeTranslations.ts` (`app.title`), and `docs/specs/screens/10-textos.md`; switched `app.json` `userInterfaceStyle` from `"light"` to `"automatic"`; extended `plugins/withHexaBlockSplash.js` with `withAndroidColorsNight` (`splashscreen_background = #151821` matching `DARK_THEME.bg`), `Theme.AppCompat.DayNight.NoActionBar` parent on `AppTheme`, and adaptive `values-night/styles.xml`, `values-v31/styles.xml`, and `values-night-v31/styles.xml` (`windowLightStatusBar` per mode); updated `auth-screen.test.tsx` and `home-screen.test.tsx` and added `test/infrastructure/app-branding-and-splash.test.ts`; verified with `npx expo config --type introspect`, `check:solid` (0 errors, 71/71 arch), 26/26 startup, and 113/113 Jest suites (837/837 tests) green, and prepared release `v0.7.0` (`versionCode: 700`). | **Human device catch + `tsc` catch:** (1) Human caught that the native static splash screen always launched in light mode on real Android devices; `npx expo config --type introspect` confirmed `userInterfaceStyle: "light"`, `AppTheme` parent `Theme.AppCompat.Light.NoActionBar`, and an empty `colorsNight` resource table; (2) `tsc --noEmit` caught bare `node:fs`/`node:os`/`node:path` imports in the new test (repo intentionally omits `@types/node`), resolved using the repo's `@jest-environment node` typed `require` pattern. | Always validate native Android/iOS config changes with `npx expo config --type introspect` to confirm `colorsNight`, `DayNight` `AppTheme`, and `UIUserInterfaceStyle` before releasing an APK. |
+| 2026-12-13 | Extract generic `EndlessScoreProgressModel` & `LevelCompletionProgressModel`, align README/EXTENSIBILITY & clean `AI_USAGE.md` (`docs/final-readme-and-progress-models` → `dev`, Antigravity / Gemini 4 Neon) | "Extraer EndlessScoreProgressModel / LevelCompletionProgressModel en el cliente... realiza todos los ajustes necesarios de los readme excepto los diagramas... AI usage esta bien escrito... ayudame a redactarlo" | Created reusable `EndlessScoreProgressModel<TState>` and `LevelCompletionProgressModel<TState>` under `src/domain/rules/`, wired all 5 variant factories, removed 5 redundant per-variant progress model files, added isolated `FakeCell` unit tests (`progress-models.test.ts`), synced `README.md` and `docs/EXTENSIBILITY.md` (exact class names, Sort `UndoLimit.singleMove()`, AOP coverage, GoF snippets), and restructured `AI_USAGE.md` into the 3 required `##` sections with updated English Critical Evaluation | Human review caught that `LinesProgressModel` and `HexaMergeProgressModel` duplicated identical code (violating DRY/OCP), requested leaving diagrams untouched for teammates to push to the same PR, and refined the Critical Evaluation wording to accurately reflect collaborative design (AI proposals reviewed/approved by the team) and 100% AI-assisted coding. Verified `npm run check:solid` (0 errors, 71/71 arch), `npm test` (114 suites / 840 Jest + 26 startup), and 0 broken local links | Extracting generic domain strategies eliminates per-variant boilerplate; final pre-delivery audits catch doc drift between refactors and README tables |
 
-## Testing harness policy update (2026-11-28)
+### Detailed Session Logs
+
+#### Testing harness policy update (2026-11-28)
 
 - Request: align the team testing harness with the classroom four pillars and three-layer testing architecture.
 - Assistance: extended the existing `.agents` policy, preserving state-over-interaction, in-memory fakes,
@@ -74,7 +78,7 @@
 - Verification: structural readback and instruction-content checks; no runtime behavior changed.
 - Publication targets `dev`; retired `.claude` files are not restored. Previous local work based on `main` is preserved separately.
 
-## Shared Render API configuration (2026-12-05)
+#### Shared Render API configuration (2026-12-05)
 
 Ivifer Pita approved the shared API default and remote-only Expo startup design.
 Codex prepared an isolated local branch, preserving explicit remote/local/offline
@@ -83,7 +87,7 @@ network/process boundaries, never live Render or Atlas services. No publication,
 merge, level seed or iPhone runtime verification is implied by this change.
 Verification results are recorded in `docs/ai/change-records/chore__shared-backend-url.md`.
 
-## Hexa Fit variant & backend alignment (2026-12-08)
+#### Hexa Fit variant & backend alignment (2026-12-08)
 
 - **Branch:** `feat/hexa-fit` (change record: `docs/ai/change-records/feat__hexa-fit.md`).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -91,7 +95,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Domain instantiation (`src/domain/variants/hexa-fit/` including 15 partition-verified progressive levels), ISP-segregated ports (`IFitSessionController`, `IFitMoveActionsController`, `IFitHistoryController`, `IFitGamePlayOutputPort`), adapters (`HexaFitGameController`, `FitEventSoundPolicy`, `mapRemoteFitLevel`, `LocalFitLevelSource`, `FitPlayOutputStore`), Design System UI (`HexFitBoardSvg`, `FitPieceTray`, `HexaFitPlayScreen`, EN/ES i18n, `CompositionRoot` & `App` wiring), and 3-layer unit/adapter/UI tests.
 - **Verification & catches:** TDD connectivity test caught a disconnected piece in Level 9 (`p6`), fixed immediately; `solid-architecture.test.ts` caught an 8-method port, leading to extracting `IFitHistoryController` (ISP). `typecheck`, scoped `eslint`, and tests passed green.
 
-## Audit remediation: OCP routing, AOP wiring, AsyncStorage persistence, JSON levels & variant fixes (2026-12-08)
+#### Audit remediation: OCP routing, AOP wiring, AsyncStorage persistence, JSON levels & variant fixes (2026-12-08)
 
 - **Branch:** `feat/hexa-fit`.
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -106,14 +110,14 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
   - Fixed Web CSS stacking order in `src/infrastructure/home/HexShowcaseFrame.tsx` (`frameSvgLayer` `zIndex: 1`, new `previewContentLayer` `zIndex: 2`, `frameBorderOverlay` `zIndex: 3`) after user screenshot showed `frameSvg` covering the SVG game previews on Web.
 - **Verification & catches:** ESLint `complexity`/`max-depth` caught `deserializeProgress` in `LocalProgressRepository.ts` (refactored into small pure helpers); `tsc --noEmit` caught JSON tuple widening in `hexa-fit-levels.ts` (fixed via explicit narrowing). Final verification: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (`19/19` startup + `82/82` Jest suites, `580/580` tests passing, including all architecture tests).
 
-## Hexa Fit UI polish & standardized board interaction (2026-12-09)
+#### Hexa Fit UI polish & standardized board interaction (2026-12-09)
 
 - **Branch:** `feat/hexa-fit-ui-polish`.
 - **Tool & model:** Antigravity (Gemini 4 Neon).
 - **Human directives & catches:** During live Web testing, the user requested removing the redundant cells counter in favor of `Movs` vs. dynamic star thresholds (`★★★ Meta`), removing the duplicate `Rotar` toolbar button since rotation already lives on each piece card, enabling drag-to-move on already-placed Fit pieces, and standardizing drag-from-tray + direct board tap/slide-preview across all 4 piece-placement variants (`Hexa Lines`, `Hexa Sort`, `Hexa Fit`, `Hexa Relic`). ESLint `react-hooks/refs` also caught a render-time ref access in the initial board drag responder, which was refactored into `createStableBoardDragController`.
 - **Verification:** `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (`19/19` startup + `82/82` Jest suites, `588/588` tests passing).
 
-## Expo Go storage compatibility (2026-12-09)
+#### Expo Go storage compatibility (2026-12-09)
 
 - **Tool & model:** Claude Code (Claude 3.7 Sonnet).
 - **Request:** Correct the storage dependency in an isolated local branch before real-device progress testing; preserve other SDK versions and the shared diagram.
@@ -126,7 +130,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Shared `createStablePieceDragController`, `BoardBounds`, `isPointInsideBounds`, and `computePieceCentroidSvgOffset` in `src/infrastructure/game/dragInteraction.ts`; added `ILeaderboardGateway`, `IFriendsGateway`, `LoadLeaderboardUseCase`, `SubmitGameScoreUseCase` (AOP-decorated), `ManageFriendsUseCase`, `HttpLeaderboardGateway`, `HttpFriendsGateway`, `LeaderboardPanel.tsx`, `FriendsPanel.tsx`, `PointsScreen.tsx` 3-tab integration (`Mis puntos | Ranking | Amigos`), `CompositionRoot` wiring, specs (`UC-009`, `UC-010`, `11-ranking-y-amigos.md`), and AAA unit tests (`test/application/friends-leaderboard.test.ts`, `test/infrastructure/drag-interaction.test.ts`).
 - **Verification & catches:** Merged latest `dev` (preserving PR #68 Hexa Fit UI polish & `HttpBackendStatusAdapter`). Final verification: `npm run typecheck`, `npm run lint`, architecture tests, and AAA unit tests green.
 
-## Session progress isolation & cross-account cleanup (2026-12-11)
+#### Session progress isolation & cross-account cleanup (2026-12-11)
 
 - **Branch:** `fix/session-progress-isolation` (change record: `docs/ai/change-records/fix__session-progress-isolation.md`).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -135,22 +139,22 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **Verification & catches:** TDD RED reproduced the exact `1500` leaked score on a new account (`5 failed, 1 passed` before fix); a test microtask race in `local-persistence.test.ts` was caught by `--testTimeout=10000` and replaced with a deterministic `remoteStarted` promise. Final verification: `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm run test:arch` (3/3 suites, 61/61 tests), `npm run test:startup` (19/19), and all session/persistence/integration suites passing with `--detectOpenHandles` clean.
 
 
-## Online delivery: account isolation regressions (2026-12-12)
+#### Online delivery: account isolation regressions (2026-12-12)
 
 - **Tool & model:** Claude Code (Claude 3.7 Sonnet).
 - **Summary:** Prepared delayed progress-save, remote-response and history-hydration regression scenarios on current dev. Preserved account isolation, local campaign levels and offline catalog tests; no production behavior changed.
 
-## Online delivery: match coordination (2026-12-12)
+#### Online delivery: match coordination (2026-12-12)
 
 - **Tool & model:** Claude Code (Claude 3.7 Sonnet).
 - **Summary:** Prepared the previously approved online coordinator, HTTP gateway, account-scoped replay checkpoints and clean application stories as the second delivery slice. See [change record](docs/ai/change-records/feat__sort-online-match.md).
 
-## Online delivery: interface and composition (2026-12-12)
+#### Online delivery: interface and composition (2026-12-12)
 
 - **Tool & model:** Claude Code (Claude 3.7 Sonnet).
 - **Summary:** Connected the existing online panel, translations and session-aware controller to current dev, including confirmed-result ranking, campaign-isolation and UI scenarios.
 
-## Online Hexa Sort Experience Upgrade (2026-12-12)
+#### Online Hexa Sort Experience Upgrade (2026-12-12)
 
 - **Branch:** `feat/online-sort-experience` (change record: [feat__online-sort-experience.md](docs/ai/change-records/feat__online-sort-experience.md)).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -158,7 +162,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Extended online DTOs/ports (`OnlineBoardSnapshot`, `OnlineLevelOption`, `IOnlineLobby.subscribe`), `HttpOnlineMatchGateway` (level map metadata + board snapshot transport), `online-sort-view-mapper.ts` (SRP), `OnlineSortMatchController` (cascade/undo animation playback via `playSortCascadeAnimation`/`playSortUndoAnimation`, injected `IGameAudioEventListener`/`ISoundEffectPlayer`, opponent board mapping, victory/defeat/draw audio), `OnlineLevelMiniMap.tsx`, `OnlineOpponentBoardCard.tsx`, `OnlineMatchOutcomeView.tsx`, upgraded `OnlineSortPanel.tsx`, OCP `headerAction` slot on `LevelSelectionScreen`/`LevelSelectionHeader` wired in `App.tsx`, bilingual translations, and updated unit/UI tests.
 - **Verification & catches:** ESLint SOLID/complexity rules caught high cyclomatic complexity in `OnlineSortMatchController` and synchronous `setState` in `useEffect` in `OnlineSortPanel`; refactored cleanly via view mapper extraction and derived state. CI (`test/infrastructure/motion.test.tsx`) caught a direct `react-native-reanimated` import in `OnlineMatchOutcomeView.tsx`; extracted `AnimatedOutcomeConfettiDot` and `AnimatedOutcomeEmblem` into `src/infrastructure/motion/ReanimatedMotionAdapter.tsx` to preserve motion facade isolation. All typecheck, eslint, architecture (`3/3`), motion isolation, online application, composition, and UI tests pass.
 
-## Online Sort Layout Stability & Skeleton Loading (2026-12-12)
+#### Online Sort Layout Stability & Skeleton Loading (2026-12-12)
 
 - **Branch:** `fix/online-sort-layout-and-skeletons` (follow-up to [feat__online-sort-experience.md](docs/ai/change-records/feat__online-sort-experience.md)).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -166,7 +170,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Refactored active online gameplay in `OnlineSortPanel.tsx` into a fixed non-scrolling flex viewport (`ActivePlayViewport`) with dynamic board sizing, an absolute `EndlessFeedbackBanner` overlay (zero layout shift), and a pinned tray anchor; updated `OnlineOpponentBoardCard.tsx` to stay fixed-height (68px) in-flow and expand via a modal overlay; added `Skeleton` placeholders for lobby levels, friends, and match hydration; added UI regression tests in `test/infrastructure/online/online-sort.test.tsx`.
 - **Verification:** `npm run typecheck`, `eslint`, `test/infrastructure/online/online-sort.test.tsx`, `test/infrastructure/motion.test.tsx`, and `test/architecture/` green.
 
-## Unified Cell Geometry Shape Strategy — Hex <-> Circle Single-Point Swap (2026-12-13)
+#### Unified Cell Geometry Shape Strategy — Hex <-> Circle Single-Point Swap (2026-12-13)
 
 - **Branch:** `feat/cell-shape-strategy` (change record: [feat__cell-shape-strategy.md](docs/ai/change-records/feat__cell-shape-strategy.md)).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -174,7 +178,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Added `ICellGeometryShapeStrategy`, `HexCellShapeStrategy`, `CircleCellShapeRenderer`, `CircleCellShapeStrategy`, and `CellShapeProvider`/`useCellShape` in `src/infrastructure/board/`; wired `GameBoardView`, `HexTileSvg` primitives, `MergeBoardMotionOverlay`, `RoguelikeGameScreen`, `OnlineLevelMiniMap`, `CompositionRoot`, and `App.tsx`; refactored `BoardPresenter` to depend on `IBoard`; added 5 unit/UI tests in `test/infrastructure/board/cell-shape-strategy.test.tsx`.
 - **Verification & catches:** Initial test expected `board-cell-empty-dot-0,0` on an occupied center cell in `BoardRendererMother.hexViewRadius2()`; refined to assert absence on occupied `0,0` and presence on empty `0,1`. Verified `eslint .` (0 errors), `tsc --noEmit` (0 errors), architecture tests, and board UI tests all green.
 
-## Delivery Blockers, Guest Persistence, Remote Level Fallback & Architecture Diagrams (2026-12-13)
+#### Delivery Blockers, Guest Persistence, Remote Level Fallback & Architecture Diagrams (2026-12-13)
 
 - **Branch:** `fix/delivery-blockers-and-docs` (change record: [fix__delivery-blockers-and-docs.md](docs/ai/change-records/fix__delivery-blockers-and-docs.md)).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -182,7 +186,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Updated `CompositionRoot.ts`, `HexaFitPlayScreen.tsx`, `App.tsx`, `PointsScreen.tsx`, `gameTranslations.ts`, `package.json`, `.github/workflows/ci.yml`, `README.md`, `AI_USAGE.md`, `docs/diagrams/*.drawio` + `*.png`, and `test/infrastructure/session-progress-isolation.test.ts`.
 - **Verification:** Verified `eslint .` (0 errors), `tsc --noEmit` (0 errors), architecture tests, and session-isolation tests green.
 
-## Client AOP & DIP Hardening (2026-12-13)
+#### Client AOP & DIP Hardening (2026-12-13)
 
 - **Branch:** `refactor/client-aop-dip` (change record: [refactor__client-aop-dip.md](docs/ai/change-records/refactor__client-aop-dip.md)).
 - **Tool & model:** Antigravity (Gemini 4 Neon).
@@ -190,19 +194,7 @@ Verification results are recorded in `docs/ai/change-records/chore__shared-backe
 - **What AI produced:** Updated `record-progress.use-case.ts`, `merge-gameplay.dto.ts`, `IMergeGamePlayController.ts`, all 5 gameplay controllers, `CompositionRoot.ts`, `eslint.config.js`, and `hexa-merge-play-screen.test.tsx`.
 - **Verification & catches:** `tsc --noEmit` caught `slidDirections: HexDirection[]` in `hexa-merge-play-screen.test.tsx` after decoupling `IMergeGamePlayController` — updated to `MergeSlideDirectionDTO[]`. Final verification: `npm run lint` (0 errors), `npm run typecheck` (0 errors), `npm run test:arch` (61/61), and controller/UI suites (20/20) all green.
 
-## Critical Evaluation
-
-### Approximate Percentage of AI-Assisted Code
-We estimate that approximately **80%–85%** of the client implementation boilerplate, UI components, SVG rendering helpers, and test scaffolding was produced with AI assistance, while **100%** of the architectural decisions (Clean Architecture layer boundaries, generic engine contracts, bounded generics, SOLID/ISP port limits, GoF pattern selection, UX prototypes, and PR merge approvals) were owned, reviewed, and enforced by the human team.
-
-### Cases Where AI Produced Incorrect or Suboptimal Outputs (and How They Were Caught & Fixed)
-- **Architectural & static-gate catches:** Our automated `eslint` and `solid-architecture.test.ts` gates repeatedly caught AI slips before merge, including a circular barrel import (`value-objects/index.ts` ↔ `game-mode-descriptor.ts`), an oversized 8-member `IPauseController` and 8-method Fit controller port (split to satisfy ISP `<= 6` members), an `infrastructure -> adapters` import leak during board unification (fixed via `BoardViewportMath.ts`), render-time ref access (`react-hooks/refs` in `App.tsx`, `GamePlayScreen.tsx`, and `BottomSheetModal.tsx`, resolved with `useEffect` sync and `useState` controller factories), and over-complex async handlers (`complexity > 10`).
-- **Domain & logic catches:** TDD connectivity tests caught a disconnected piece (`p6`) in Hexa Fit Level 9; live testing caught a modulo-3 diagonal stripe bug in Hexa Lines cell coloring, a leftover 380ms `LINES_CLEAR_GOLD_FILL` flash in Hexa Sort, a tray badge counting total stack height instead of top-color run (`countTopRun`), cross-account score leakage (`1500` score persisting after sign-out, fixed with `ISessionResettable` + `SessionScopedKeyValueStorage`), and a blind-clear ordering bug in `HexaRelicRules` where switching to `phase: 'SHOP'` inside `applyMove()` suppressed `HAND_PLAYED` in `resolve()` and omitted winning-hand points from `state.score` (fixed by moving the `SHOP` transition into `resolve()` and subtracting `lastRewardCoins` in `createRelicScoringModifier`).
-- **Mobile & real-device UI/UX catches:** Live Android and Web testing caught issues unit tests alone could not detect: missing hex background overlays and header drift in Settings, Android `elevation` rectangular shadow boxes during modal/screen fades (resolved structurally with `elevation: 0` + permanent rule in `.agents/rules/infrastructure.md`), ~65px vertical drag-ghost drift on Android (`measureInWindow` replaced by `measure()` + `collapsable={false}`), drag-hover frame lag caused by top-level screen re-renders (isolated with `useSyncExternalStore`), inaudible SFX on native devices lacking audio-session preloading, Online Sort mobile failures (`AsyncStorageKeyValueStore` silently failing writes in Expo Go so `OnlineReplayStore` threw `Replay not persisted`, `<Modal>` missing `statusBarTranslucent` + post-mount measurement, and hardcoded opponent `"Esperando…"` instead of `opponentReady`), and the native static splash screen always launching light on dark-mode devices (`userInterfaceStyle: "light"`, `Theme.AppCompat.Light.NoActionBar`, and missing `values-night/colors.xml`, resolved via `"automatic"`, `DayNight` `AppTheme`, and `withAndroidColorsNight`).
-
-### Team Reflection on Productivity and Code Quality
-Using AI tools as disciplined implementation assistants dramatically increased our velocity: a three-person team was able to design and deliver a strictly typed generic engine, all four required variants with 25 handcrafted JSON levels, a fifth bonus roguelike variant (`Hexa Relic`), full ES/EN localization, custom audio, online Sort matches, signed APK releases, and 667+ automated tests. At the same time, our experience confirmed that **AI cannot replace human architectural ownership or real-device testing**. Without strict automated guardrails (ESLint layer rules, AST SOLID/LSP tests, `tsc --noEmit`) and constant human gameplay review on real phones, AI output would have drifted into subtle coupling, visual glitches, and UX inconsistencies. Treating AI as a fast pair programmer constrained by human-approved specs and automated gates elevated both our productivity and our final code quality.
-## Common engine test stories (2026-12-10)
+#### Common engine test stories (2026-12-10)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool & model:** Codex; source mapping used GPT-6.1-sol.
@@ -214,7 +206,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
   is recorded in the branch change record. No publication or merge is included.
 
 
-## Lines gameplay test stories (2026-12-10)
+#### Lines gameplay test stories (2026-12-10)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool:** Codex.
@@ -226,7 +218,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
   runner, CI and diagrams remain unchanged. Results are in the branch change record.
 
 
-## Fit gameplay test stories (2026-12-11)
+#### Fit gameplay test stories (2026-12-11)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool:** Codex; bounded rule mapping used GPT-6.1-sol.
@@ -238,7 +230,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
   diagram changes. Observed verification is recorded in the branch change record.
 
 
-## Sort gameplay test stories (2026-12-11)
+#### Sort gameplay test stories (2026-12-11)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool:** Codex; bounded mapping used GPT-6.1-sol.
@@ -248,7 +240,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
 - **Boundaries:** production remains unchanged. Three real specification assertions remain RED;
   no tests are skipped or weakened. No dependency, runner, CI, diagram or publication changes.
 
-### Sort team-rule clarification (2026-12-11)
+##### Sort team-rule clarification (2026-12-11)
 
 - Human direction supersedes the three previous expectations with the existing team rules:
   retain lower colors after top-group clearing, use progressive level thresholds, and allow
@@ -257,7 +249,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
   clean stories. Assertions remain exact; no skipped tests or source-rule overrides.
 - Final verification evidence belongs to the existing change record. No publication.
 
-## Merge gameplay test stories (2026-12-11)
+#### Merge gameplay test stories (2026-12-11)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool:** Codex; available session model for bounded read-only mapping and verification.
@@ -269,7 +261,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
   equivalent scoring implementation accepted. Detailed evidence and limits in change record.
 - **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
 
-## Relic gameplay test stories (2026-12-11)
+#### Relic gameplay test stories (2026-12-11)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool:** Codex; bounded writer and isolated verification using the available session model.
@@ -281,7 +273,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
   threshold accepted. Combined 716 Jest + 19 startup, types/lint pass (five existing warnings).
 - **Boundaries:** no production, dependencies, runner, CI, UI, diagram or remote changes.
 
-## Application test stories (2026-12-11)
+#### Application test stories (2026-12-11)
 
 - **Branch:** `test/client-business-rules`.
 - **Tool:** Codex; bounded writer and isolated verification using the available session model.
@@ -295,7 +287,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
 - **Boundaries:** shared Mothers/repository/doubles, production, runner/config/dependencies,
   diagrams, UI and remote state unchanged. No publication.
 
-## 2026-12-12 — Remaining domain test stories
+#### 2026-12-12 — Remaining domain test stories
 
 - Request: complete the remaining domain cases, keep technical details outside clean stories,
   extend the existing test catalogue, and publish to `test/client-business-rules`.
@@ -306,7 +298,7 @@ Using AI tools as disciplined implementation assistants dramatically increased o
 - Verification: focused suites and isolated broken-rule/equivalent-implementation probes; the
   final combined results are reported for the published revision, not inferred from this note.
 
-## Complete client test catalogue integration (2026-12-12)
+#### Complete client test catalogue integration (2026-12-12)
 
 - Human direction: integrate the published clean business-test branch into main, keep online cases
   and accept a single size-exception PR preserving the original commits.
@@ -315,3 +307,28 @@ Using AI tools as disciplined implementation assistants dramatically increased o
 - Scope: tests and documentation only; production, dependencies and CI remain unchanged.
 - Verification: combined tests, typecheck, lint and catalogue-link validation; current results
   are reported in the PR. [Integration record](docs/ai/change-records/test__client-business-rules-main.md).
+
+## Critical Evaluation
+
+### Approximate Percentage of AI-Assisted Code
+
+- **Code and tests written with AI assistance: 100%.**
+- **Solution direction, critical review, and final approval: team-owned (collaborative design with AI proposals).**
+
+Saying 100% does not mean the code was accepted blindly or unreviewed. It means the hands-on technical coding was executed by AI tools, while the team steered the solution: AI frequently proposed architectural designs, GoF patterns, and refactoring options, and the team critically reviewed, questioned, adjusted, and approved those proposals—enforcing Clean Architecture boundaries, SOLID/ISP rules, automated quality gates, real-device testing, and every pull-request merge.
+
+### Cases Where AI Produced Incorrect or Suboptimal Outputs (and How They Were Caught & Fixed)
+- **Architectural & static-gate catches:** Our automated `eslint` and `solid-architecture.test.ts` gates repeatedly caught AI slips before merge, including a circular barrel import (`value-objects/index.ts` ↔ `game-mode-descriptor.ts`), an oversized 8-member `IPauseController` and 8-method Fit controller port (split to satisfy ISP `<= 6` members), an `infrastructure -> adapters` import leak during board unification (fixed via `BoardViewportMath.ts`), render-time ref access (`react-hooks/refs` in `App.tsx`, `GamePlayScreen.tsx`, and `BottomSheetModal.tsx`, resolved with `useEffect` sync and `useState` controller factories), and over-complex async handlers (`complexity > 10`).
+- **Domain & logic catches:** TDD connectivity tests caught a disconnected piece (`p6`) in Hexa Fit Level 9; live testing caught a modulo-3 diagonal stripe bug in Hexa Lines cell coloring, a leftover 380ms `LINES_CLEAR_GOLD_FILL` flash in Hexa Sort, a tray badge counting total stack height instead of top-color run (`countTopRun`), cross-account score leakage (`1500` score persisting after sign-out, fixed with `ISessionResettable` + `SessionScopedKeyValueStorage`), duplicated per-variant `IProgressModel` classes (`LinesProgressModel` and `HexaMergeProgressModel` having identical bodies, consolidated into generic `EndlessScoreProgressModel` and `LevelCompletionProgressModel`), and a blind-clear ordering bug in `HexaRelicRules` where switching to `phase: 'SHOP'` inside `applyMove()` suppressed `HAND_PLAYED` in `resolve()` and omitted winning-hand points from `state.score` (fixed by moving the `SHOP` transition into `resolve()` and subtracting `lastRewardCoins` in `createRelicScoringModifier`).
+- **Mobile & real-device UI/UX catches:** Live Android and Web testing caught issues unit tests alone could not detect: missing hex background overlays and header drift in Settings, Android `elevation` rectangular shadow boxes during modal/screen fades (resolved structurally with `elevation: 0` + permanent rule in `.agents/rules/infrastructure.md`), ~65px vertical drag-ghost drift on Android (`measureInWindow` replaced by `measure()` + `collapsable={false}`), drag-hover frame lag caused by top-level screen re-renders (isolated with `useSyncExternalStore`), inaudible SFX on native devices lacking audio-session preloading, Online Sort mobile failures (`AsyncStorageKeyValueStore` silently failing writes in Expo Go so `OnlineReplayStore` threw `Replay not persisted`, `<Modal>` missing `statusBarTranslucent` + post-mount measurement, and hardcoded opponent `"Esperando…"` instead of `opponentReady`), and the native static splash screen always launching light on dark-mode devices (`userInterfaceStyle: "light"`, `Theme.AppCompat.Light.NoActionBar`, and missing `values-night/colors.xml`, resolved via `"automatic"`, `DayNight` `AppTheme`, and `withAndroidColorsNight`).
+
+### Team Reflection on Productivity and Code Quality
+
+Using AI tools had a clear, direct impact on our productivity. It enabled a three-person team to build a complete mobile application with a strongly typed generic engine, the four required variants plus a fifth bonus variant (*Hexa Relic*), 25 designed levels, Spanish and English localization, custom audio, online matches, and over 860 automated tests within the semester deadline. AI was especially valuable for accelerating boilerplate code, unit tests, UI screen design exploration, and refactoring alternatives.
+
+However, in terms of code quality, the experience taught us a fundamental lesson: **AI accelerates implementation, but it does not guarantee good design on its own.** On several occasions it proposed quick shortcuts that broke architectural boundaries or duplicated logic—such as oversized ports violating ISP, cross-layer dependencies, duplicated progress models per variant, or visual and UX flaws that a machine cannot perceive but are immediately undesirable to the human eye.
+
+What truly sustained code quality was enforcing strict rules from the start: Clean Architecture, ESLint with per-layer import restrictions, automated SOLID/LSP architecture tests, manual PR reviews, and real-device testing. When AI works inside a well-designed framework under critical team review, it dramatically elevates both delivery speed and consistency. Without that human judgment, AI can build impressive things quickly—but without thinking about the real scalability and maintainability of the solution.
+
+Today, not using AI means falling behind. It is humanly impossible to match the raw development pace of a machine that processes and writes code far faster than we can; and even if we could, AI often reaches stronger technical solutions by systematically considering edge cases, knowing language idioms deeply, and tackling complex bugs that might take a human weeks or even months to debug. That said, **AI is only as smart as the person directing it.** Giving it the right instructions, architectural constraints, and verification tools is essential to avoid producing fragile, "vibecoded," disposable software.
+

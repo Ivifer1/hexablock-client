@@ -1,11 +1,12 @@
 import { GameEngine, type MoveOutcome } from '../../../../src/domain/engine';
 import { PredefinedPieceSource } from '../../../../src/domain/pieces/predefined-piece-source';
 import { SeededRandom } from '../../../../src/domain/random/seeded-random';
+import { EndlessScoreProgressModel } from '../../../../src/domain/rules/endless-score-progress.model';
 import { GameStatus } from '../../../../src/domain/rules/game-status';
 import { HexCoord } from '../../../../src/domain/topology/hex-coord';
 import { HexDirection } from '../../../../src/domain/topology/hex-direction';
 import {
-  HexaMergeProgressModel, HexaMergeRules, HexaMergeScoringPolicy,
+  HexaMergeRules, HexaMergeScoringPolicy,
   HexaMergeTileSource, HexaMergeVariantFactory, HexMergeSlideGeometryStrategy,
   MERGE_EVENT_TYPES, MergeTile, type MergeMove, type MergeState,
 } from '../../../../src/domain/variants/hexa-merge';
@@ -104,8 +105,8 @@ export class MergeTestAPI {
     expect(state.lastMilestoneReached).toBe(2048);
     expect(state.status).toBe(GameStatus.PLAYING);
     expect(this.events()).toContain(MERGE_EVENT_TYPES.MILESTONE_REACHED);
-    const model = new HexaMergeProgressModel<HexCoord, HexDirection>();
-    expect({ score: model.extractScore(state), goal: model.isGoalCompleted(), stars: model.calculateStars() })
+    const model = new EndlessScoreProgressModel<State>();
+    expect({ score: model.extractScore(state), goal: model.isGoalCompleted(state), stars: model.calculateStars(state) })
       .toEqual({ score: 2048, goal: false, stars: undefined });
     return this;
   }

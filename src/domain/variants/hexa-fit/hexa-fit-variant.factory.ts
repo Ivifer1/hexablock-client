@@ -4,6 +4,7 @@ import type { IPieceSource } from '../../pieces/ipiece-source';
 import { PredefinedPieceSource } from '../../pieces/predefined-piece-source';
 import type { IRandom } from '../../random/irandom';
 import { GameStatus } from '../../rules/game-status';
+import { LevelCompletionProgressModel } from '../../rules/level-completion-progress.model';
 import type { IGameRules } from '../../rules/igame-rules';
 import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
 import type { IProgressModel } from '../../rules/iprogress-model';
@@ -14,9 +15,9 @@ import type { HexDirection } from '../../topology/hex-direction';
 import { HexGeometryFactory } from '../../topology/hex-geometry-factory';
 import type { ITopology } from '../../topology/itopology';
 import { findHexaFitLevel } from './hexa-fit-levels';
-import { HexaFitProgressModel } from './hexa-fit-progress.model';
 import { HexaFitRules } from './hexa-fit-rules';
 import {
+  evaluateFitStars,
   HexaFitScoringPolicy,
   type HexaFitScoringConfig,
 } from './hexa-fit-scoring.policy';
@@ -43,7 +44,7 @@ export interface HexaFitVariantFactoryConfig {
  * - HexaFitRules validating placements through PiecePlacementValidationService.
  * - PredefinedPieceSource<FitPiece> supplying the fixed level piece set (FR-008).
  * - UndoLimit.unlimited() activating the generic engine's GoF Memento history (FR-011).
- * - HexaFitScoringPolicy and HexaFitProgressModel computing 1..3 stars (FR-012).
+ * - HexaFitScoringPolicy and LevelCompletionProgressModel computing 1..3 stars (FR-012).
  */
 export class HexaFitVariantFactory
   implements
@@ -106,7 +107,10 @@ export class HexaFitVariantFactory
   }
 
   public createProgressModel(): IProgressModel<FitState<HexCoord, HexDirection>> {
-    return new HexaFitProgressModel<HexCoord, HexDirection>();
+    return new LevelCompletionProgressModel<FitState<HexCoord, HexDirection>>({
+      calculateStars: (state) =>
+        evaluateFitStars(state.starThresholds, state.moveCount, state.elapsedSeconds),
+    });
   }
 
   public createInitialState(): FitState<HexCoord, HexDirection> {
