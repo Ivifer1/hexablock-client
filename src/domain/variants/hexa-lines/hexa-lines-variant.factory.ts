@@ -3,6 +3,7 @@ import { UndoLimit } from '../../engine/undo-limit';
 import { takeBatch, type IPieceSource } from '../../pieces/ipiece-source';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
+import { EndlessScoreProgressModel } from '../../rules/endless-score-progress.model';
 import { GameStatus } from '../../rules/game-status';
 import type { IGameRules } from '../../rules/igame-rules';
 import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
@@ -15,7 +16,6 @@ import { HexGeometryFactory } from '../../topology/hex-geometry-factory';
 import type { ITopology } from '../../topology/itopology';
 import { HexLinesGeometryStrategy } from './hex-lines-geometry.strategy';
 import { HexLinesPieceCatalogFactory } from './hexa-lines-piece-catalog';
-import { LinesProgressModel } from './hexa-lines-progress.model';
 import { LinesRules } from './hexa-lines-rules';
 import { LinesScoringPolicy, type LinesScoringConfig } from './hexa-lines-scoring.policy';
 import {
@@ -49,7 +49,7 @@ export interface HexaLinesVariantFactoryConfig {
  * - Radius-4 regular hexagonal board (61 cells) via HexGeometryFactory.
  * - HexLinesGeometryStrategy plugged into geometry-agnostic LinesRules.
  * - RandomPieceSource over the 12 poly-hex piece catalog.
- * - UndoLimit.disabled() and endless LinesProgressModel.
+ * - UndoLimit.disabled() and reusable EndlessScoreProgressModel.
  */
 export class HexaLinesVariantFactory
   implements
@@ -112,7 +112,7 @@ export class HexaLinesVariantFactory
   }
 
   public createProgressModel(): IProgressModel<LinesState<HexCoord, HexDirection>> {
-    return new LinesProgressModel<HexCoord, HexDirection>();
+    return new EndlessScoreProgressModel<LinesState<HexCoord, HexDirection>>();
   }
 
   public createInitialState(

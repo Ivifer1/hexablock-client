@@ -5,6 +5,7 @@ import { takeBatch, type IPieceSource } from '../../pieces/ipiece-source';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
 import { GameStatus } from '../../rules/game-status';
+import { LevelCompletionProgressModel } from '../../rules/level-completion-progress.model';
 import type { IGameRules } from '../../rules/igame-rules';
 import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
 import type { IProgressModel } from '../../rules/iprogress-model';
@@ -22,7 +23,6 @@ import {
   buildBoardShapeForLevel,
 } from './hexa-relic-blinds';
 import { RELIC_POWERUP_IDS } from './hexa-relic-powerups';
-import { HexaRelicProgressModel } from './hexa-relic-progress.model';
 import {
   clearBoardForBlind,
   HexaRelicRules,
@@ -65,7 +65,7 @@ const INITIAL_PATTERN_LEVELS: Readonly<Record<RelicPatternKey, number>> = Object
  * - HexaRelicRules with pattern detection, shop transitions, and power-ups.
  * - CompositeScoringPolicy aggregating relic modifiers.
  * - HexaRelicTileSource (seeded IPieceSource<RelicTile>).
- * - UndoLimit.disabled() and HexaRelicProgressModel.
+ * - UndoLimit.disabled() and LevelCompletionProgressModel (blind completion).
  */
 export class HexaRelicVariantFactory
   implements
@@ -112,7 +112,10 @@ export class HexaRelicVariantFactory
   }
 
   public createProgressModel(): IProgressModel<HexaRelicState> {
-    return new HexaRelicProgressModel();
+    return new LevelCompletionProgressModel<HexaRelicState>({
+      isGoalCompleted: (state) =>
+        state.phase === 'SHOP' || state.roundScore >= state.blind.targetScore,
+    });
   }
 
   public createInitialState(random?: IRandom): HexaRelicState {

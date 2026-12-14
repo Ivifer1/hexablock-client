@@ -5,7 +5,6 @@ export {
 } from './cascade-resolver.service';
 export { HEXA_SORT_LEVELS, findHexaSortLevel } from './hexa-sort-levels';
 export { HexaSortPieceSource } from './hexa-sort-piece-source';
-export { HexaSortProgressModel } from './hexa-sort-progress.model';
 export { HexaSortRules, type HexaSortRulesConfig } from './hexa-sort-rules';
 export {
   HexaSortScoringPolicy,
