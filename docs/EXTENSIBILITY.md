@@ -12,12 +12,12 @@ Every variant is a type-safe instantiation of the same generic engine (`GameEngi
 
 | Variant | `TCell` | Board Shape (`IBoardShape`) | `TMove` | Resolution Rule (`IGameRules.resolve`) | Piece Source (`IPieceSource`) | End Condition | Progress Model (`IProgressModel`) | Undo (`UndoLimit`) |
 |---|---|---|---|---|---|---|---|---|
-| **Hexa Lines** | `HexaLinesColor` | Regular hex radius 4 (61 cells) via `HexGeometryFactory` | `LinesMove<HexCoord>` | Clear completed lines on 3 axes (`CompletedLinesDetectorService`) | `QuotaLinesPieceSource` (seeded `IRandom` over 12 poly-hexes) | No tray piece fits (`LOST`) | `LinesProgressModel` (high score) | `UndoLimit.disabled()` |
-| **Hexa Merge** | `MergeTile` (`implements IMergeable<MergeTile>`) | Regular hex radius 2 (19 cells) | `MergeMove<HexDirection>` | Slide + merge along axis (`LineSlideResolverService` with `T extends IMergeable<T>`) | `HexaMergeTileSource` (seeded `IRandom`) | Target reached (`WON`) / no merges or empty cells (`LOST`) | `HexaMergeProgressModel` (high score) | `UndoLimit.singleMove()` (configurable) |
-| **Hexa Sort** | `ColorStack` | Level-defined hex shape (`HexaSortLevelConfig`) | `SortMove<HexCoord>` | Adjacent top-color cascade & stack clear (`CascadeResolverService`) | `HexaSortPieceSource` / `PredefinedPieceSource` | Target stacks cleared (`WON`) / board full (`LOST`) | `HexaSortProgressModel` (levels) | `UndoLimit.singleMove()` (configurable) |
-| **Hexa Fit** | `FitCell` (`pieceId` + color) | Per-level irregular hex silhouette (`BoardShape.fromCoords`, 15 JSON levels) | `FitMove` (anchor + 60° rotation) | Place / lift / rotate poly-hex piece without overlap | `PredefinedPieceSource<FitPiece>` | All cells covered (`WON`) | `HexaFitProgressModel` (levels + 0–3 stars) | `UndoLimit.unlimited()` |
-| **Hexa Relic** *(5th variant, implemented)* | `HexaRelicCell` | Dynamic shapes per blind + `BlockedCellsBoardModifier` | `HexaRelicMove` | Detect hex patterns (`detectBestRelicPattern` in `pattern-detector.service.ts`), apply relics/power-ups & transition to `SHOP` in `resolve()` | `HexaRelicTileSource` (seeded `IRandom`) | Clear blind target (`SHOP` phase) / hands exhausted (`LOST`) | `HexaRelicProgressModel` (cumulative run score + blind completion) | `UndoLimit.disabled()` |
-| **Hexa Fill** *(example new variant)* | `FillColor` | Regular or custom hex shape (`IBoardShape<HexCoord>`) | `FillMove` (`{ coord, color }`) | Flood-fill / adjacency constraint check | `PredefinedPieceSource<FillColor>` or color palette | Board legally painted (`WON`) / out of moves (`LOST`) | Levels + stars (0–3) | `UndoLimit.unlimited()` |
+| **Hexa Lines** | `HexaLinesColor` | Regular hex radius 4 (61 cells) via `HexGeometryFactory` | `LinesMove<HexCoord>` | Clear completed lines on 3 axes (`CompletedLinesDetectorService`) | `QuotaLinesPieceSource` (seeded `IRandom` over 12 poly-hexes) | No tray piece fits (`LOST`) | `EndlessScoreProgressModel` (high score) | `UndoLimit.disabled()` |
+| **Hexa Merge** | `MergeTile` (`implements IMergeable<MergeTile>`) | Regular hex radius 2 (19 cells) | `MergeMove<HexDirection>` | Slide + merge along axis (`LineSlideResolverService` with `T extends IMergeable<T>`) | `HexaMergeTileSource` (seeded `IRandom`) | Target reached (`WON`) / no merges or empty cells (`LOST`) | `EndlessScoreProgressModel` (high score) | `UndoLimit.singleMove()` (configurable) |
+| **Hexa Sort** | `ColorStack` | Level-defined hex shape (`HexaSortLevelConfig`) | `SortMove<HexCoord>` | Adjacent top-color cascade & stack clear (`CascadeResolverService`) | `HexaSortPieceSource` / `PredefinedPieceSource` | Target stacks cleared (`WON`) / board full (`LOST`) | `LevelCompletionProgressModel` (levels) | `UndoLimit.singleMove()` (configurable) |
+| **Hexa Fit** | `FitCell` (`pieceId` + color) | Per-level irregular hex silhouette (`BoardShape.fromCoords`, 15 JSON levels) | `FitMove` (anchor + 60° rotation) | Place / lift / rotate poly-hex piece without overlap | `PredefinedPieceSource<FitPiece>` | All cells covered (`WON`) | `LevelCompletionProgressModel` (levels + 0–3 stars via `evaluateFitStars`) | `UndoLimit.unlimited()` |
+| **Hexa Relic** *(5th variant, implemented)* | `HexaRelicCell` | Dynamic shapes per blind + `BlockedCellsBoardModifier` | `HexaRelicMove` | Detect hex patterns (`detectBestRelicPattern` in `pattern-detector.service.ts`), apply relics/power-ups & transition to `SHOP` in `resolve()` | `HexaRelicTileSource` (seeded `IRandom`) | Clear blind target (`SHOP` phase) / hands exhausted (`LOST`) | `LevelCompletionProgressModel` (cumulative run score + blind completion) | `UndoLimit.disabled()` |
+| **Hexa Fill** *(example new variant)* | `FillColor` | Regular or custom hex shape (`IBoardShape<HexCoord>`) | `FillMove` (`{ coord, color }`) | Flood-fill / adjacency constraint check | `PredefinedPieceSource<FillColor>` or color palette | Board legally painted (`WON`) / out of moves (`LOST`) | `LevelCompletionProgressModel` (levels + 0–3 stars) | `UndoLimit.unlimited()` |
 
 ---
 
@@ -35,9 +35,8 @@ Zero dependencies on React, React Native, Expo, HTTP, or storage.
 | `hexa-fill-types.ts` | Defines `FillColor` (`TCell`), `FillMove` (`TMove`), and `FillState extends BaseGameState<FillColor, HexCoord, HexDirection>` (`TState`). |
 | `hexa-fill-rules.ts` | `HexaFillRules implements IGameRules<FillColor, FillMove, FillState>` — implements `isValidMove`, `applyMove`, `resolve`, `evaluateStatus`, and `hasValidMoves`. |
 | `hexa-fill-scoring.policy.ts` | `HexaFillScoringPolicy implements IScoringPolicy<FillState>` — pure scoring & star calculation for `TurnScoreContext<FillState>`. |
-| `hexa-fill-progress.model.ts` | `HexaFillProgressModel implements IProgressModel<FillState>` — extracts score, goal completion, and optional 0–3 star rating. |
 | `hexa-fill-levels.ts` | Level definitions (`BoardShape.fromCoords(...)` or `HexGeometryFactory.createRegularShape(radius)`) + `PredefinedPieceSource` if levels have fixed palettes. |
-| `hexa-fill-variant.factory.ts` | `HexaFillVariantFactory implements IGameVariantFactory<FillColor, FillMove, FillState, FillColor, HexCoord, HexDirection>` — GoF Abstract Factory assembling shape, topology, rules, scoring, piece source, undo limit, and progress model. |
+| `hexa-fill-variant.factory.ts` | `HexaFillVariantFactory implements IGameVariantFactory<FillColor, FillMove, FillState, FillColor, HexCoord, HexDirection>` — GoF Abstract Factory assembling shape, topology, rules, scoring, piece source, undo limit, and reusing `LevelCompletionProgressModel` (or `EndlessScoreProgressModel` for endless modes) directly with zero boilerplate. |
 | `index.ts` | Public barrel export for the variant. |
 
 #### 2. Adapters & Infrastructure Layer (UI Wiring)
@@ -72,7 +71,7 @@ Adding a new variant requires **zero edits** to any of the following core files:
   - `src/domain/services/turn-execution.service.ts` (`TurnExecutionService<TCell, TMove, TState>`)
   - `src/domain/engine/move-history.ts`, `move-record.ts`, `move-outcome.ts`, `undo-limit.ts`
 - **Generic Contracts & Piece Sources:**
-  - `src/domain/rules/igame-rules.ts`, `iscoring-policy.ts`, `iprogress-model.ts`, `igame-variant-factory.ts`, `imergeable.ts`
+  - `src/domain/rules/igame-rules.ts`, `iscoring-policy.ts`, `iprogress-model.ts`, `endless-score-progress.model.ts`, `level-completion-progress.model.ts`, `igame-variant-factory.ts`, `imergeable.ts`
   - `src/domain/pieces/ipiece-source.ts`, `random-piece-source.ts`, `predefined-piece-source.ts`
 - **Generic Use Cases & AOP Decorators:**
   - `src/application/use-cases/start-game.use-case.ts`
