@@ -6,13 +6,13 @@ import {
 import { PredefinedPieceSource } from '../../../../src/domain/pieces/predefined-piece-source';
 import { SeededRandom } from '../../../../src/domain/random/seeded-random';
 import { RandomMother } from '../../../_support/random/random-mother';
+import { EndlessScoreProgressModel } from '../../../../src/domain/rules/endless-score-progress.model';
 import { GameStatus } from '../../../../src/domain/rules/game-status';
 import { HexCoord } from '../../../../src/domain/topology/hex-coord';
 import type { HexDirection } from '../../../../src/domain/topology/hex-direction';
 import {
   HexaLinesVariantFactory,
   HexLinesGeometryStrategy,
-  LinesProgressModel,
   LinesRules,
   LinesScoringPolicy,
   type HexaLinesColor,
@@ -155,7 +155,7 @@ export class HexaLinesTestAPI {
     return this;
   }
   public whenEndlessProgressIsEvaluated(): this {
-    const progress = new LinesProgressModel<HexCoord, HexDirection>();
+    const progress = new EndlessScoreProgressModel<LinesState<HexCoord, HexDirection>>();
     this.goalCompleted = progress.isGoalCompleted();
     this.stars = progress.calculateStars();
     return this;

@@ -17,7 +17,6 @@ export {
   createRelicPowerUpRegistry,
 } from './hexa-relic-powerups';
 export { createHexaRelicScoringPolicy } from './hexa-relic-scoring.policy';
-export { HexaRelicProgressModel } from './hexa-relic-progress.model';
 export { HexaRelicRules } from './hexa-relic-rules';
 export { generateShopState } from './hexa-relic-shop.service';
 export { HexaRelicTileSource } from './hexa-relic-tile-source';

@@ -3,6 +3,7 @@ import { UndoLimit } from '../../engine/undo-limit';
 import type { IPieceSource } from '../../pieces/ipiece-source';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
+import { EndlessScoreProgressModel } from '../../rules/endless-score-progress.model';
 import { GameStatus } from '../../rules/game-status';
 import type { IGameRules } from '../../rules/igame-rules';
 import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
@@ -14,7 +15,6 @@ import type { HexDirection } from '../../topology/hex-direction';
 import { HexGeometryFactory } from '../../topology/hex-geometry-factory';
 import type { ITopology } from '../../topology/itopology';
 import { HexMergeSlideGeometryStrategy } from './hex-merge-slide-geometry.strategy';
-import { HexaMergeProgressModel } from './hexa-merge-progress.model';
 import { HexaMergeRules } from './hexa-merge-rules';
 import { HexaMergeScoringPolicy } from './hexa-merge-scoring.policy';
 import {
@@ -42,7 +42,7 @@ export interface HexaMergeVariantFactoryConfig {
  * - Radius-2 regular hexagonal board (19 cells) via HexGeometryFactory.
  * - HexMergeSlideGeometryStrategy plugged into geometry-agnostic HexaMergeRules.
  * - HexaMergeTileSource (90% 2 / 10% 4) with injected IRandom.
- * - UndoLimit.singleMove() (1-move Memento undo, FR-023) and endless progress model.
+ * - UndoLimit.singleMove() (1-move Memento undo, FR-023) and reusable EndlessScoreProgressModel.
  */
 export class HexaMergeVariantFactory
   implements
@@ -106,7 +106,7 @@ export class HexaMergeVariantFactory
   }
 
   public createProgressModel(): IProgressModel<MergeState<HexCoord, HexDirection>> {
-    return new HexaMergeProgressModel<HexCoord, HexDirection>();
+    return new EndlessScoreProgressModel<MergeState<HexCoord, HexDirection>>();
   }
 
   public createInitialState(

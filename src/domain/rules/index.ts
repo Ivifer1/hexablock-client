@@ -6,4 +6,6 @@ export * from './igame-rules';
 export * from './iscoring-policy';
 export * from './imergeable';
 export * from './iprogress-model';
+export * from './endless-score-progress.model';
+export * from './level-completion-progress.model';
 export * from './igame-variant-factory';

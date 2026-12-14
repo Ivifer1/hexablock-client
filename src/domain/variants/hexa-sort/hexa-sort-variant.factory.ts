@@ -4,6 +4,7 @@ import type { IPieceSource } from '../../pieces/ipiece-source';
 import type { IRandom } from '../../random/irandom';
 import { SeededRandom } from '../../random/seeded-random';
 import { GameStatus } from '../../rules/game-status';
+import { LevelCompletionProgressModel } from '../../rules/level-completion-progress.model';
 import type { IGameRules } from '../../rules/igame-rules';
 import type { IGameVariantFactory } from '../../rules/igame-variant-factory';
 import type { IProgressModel } from '../../rules/iprogress-model';
@@ -20,7 +21,6 @@ import type { ITopology } from '../../topology/itopology';
 import { ColorStack } from './color-stack';
 import { findHexaSortLevel } from './hexa-sort-levels';
 import { HexaSortPieceSource } from './hexa-sort-piece-source';
-import { HexaSortProgressModel } from './hexa-sort-progress.model';
 import { HexaSortRules } from './hexa-sort-rules';
 import {
   HexaSortScoringPolicy,
@@ -49,7 +49,7 @@ export interface HexaSortVariantFactoryConfig {
  * - HexaSortRules with deterministic CascadeResolverService.
  * - HexaSortPieceSource supplying one seeded ColorStack at a time.
  * - UndoLimit.singleMove() enabling single-move undo (GoF Memento) for Hexa Sort.
- * - HexaSortProgressModel tracking level completion without stars.
+ * - LevelCompletionProgressModel tracking level completion without stars.
  */
 export class HexaSortVariantFactory
   implements
@@ -118,7 +118,10 @@ export class HexaSortVariantFactory
   }
 
   public createProgressModel(): IProgressModel<SortState<HexCoord, HexDirection>> {
-    return new HexaSortProgressModel<HexCoord, HexDirection>();
+    return new LevelCompletionProgressModel<SortState<HexCoord, HexDirection>>({
+      isGoalCompleted: (state) =>
+        state.status === GameStatus.WON || state.goalsCompleted >= state.goalTarget,
+    });
   }
 
   public createInitialState(
