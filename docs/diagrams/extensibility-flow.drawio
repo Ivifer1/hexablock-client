@@ -1,34 +1,276 @@
-<mxfile host="app.diagrams.net" pages="1">
-  <diagram name="Extensibility Flow (OCP)" id="extensibility-flow">
-    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="820" background="#FFFFFF">
+<mxfile host="app.diagrams.net" pages="7"><diagram name="extensibilidad client" id="uAjGr5TOq5drc-DRig3R">
+    <mxGraphModel grid="0" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="2920" pageHeight="2635" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="HexaBlock Suite — Open/Closed Extensibility (Adding a 5th Variant or Swapping Board Geometry)" style="text;html=0;fontSize=22;fontStyle=1;align=left;fontColor=#0F172A;" vertex="1" parent="1">
-          <mxGeometry x="40" y="20" width="1320" height="36" as="geometry" />
+        <mxCell id="shared-core" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#E5F4E9;strokeColor=#43885B;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="220" width="2820" x="50" y="165" as="geometry" />
         </mxCell>
-        <mxCell id="core" value="UNMODIFIED GENERIC CORE (0 Edits Required)&#10;GameEngine&lt;TCell, TMove, TState&gt;&#10;TurnExecutionService · MoveHistory · Board / HexBoard&#10;StartGameUseCase · ApplyMoveUseCase · UndoRedoUseCase · RecordProgressUseCase&#10;StandardUseCaseAspectPipeline (Timing + Logging + ErrorHandling)" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#78350F;" vertex="1" parent="1">
-          <mxGeometry x="40" y="90" width="620" height="160" as="geometry" />
+        <mxCell id="variant-request" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#FFF0DC;strokeColor=#CB9040;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="410" x="50" y="460" as="geometry" />
         </mxCell>
-        <mxCell id="ports" value="EXTENSION POINTS (Contracts &amp; Strategies)&#10;1. IGameVariantFactory (Abstract Factory per game)&#10;2. IGameRules / IScoringPolicy / IProgressModel / IPieceSource&#10;3. IBoardShapeModifier &amp; IGridGeometryFactory&#10;4. ICellGeometryShapeStrategy (Hex &lt;-&gt; Circle in 1 line)&#10;5. ModeNavigationRegistry &amp; DEFAULT_HOME_MODE_REGISTRATIONS" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FEE2E2;strokeColor=#B91C1C;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#7F1D1D;" vertex="1" parent="1">
-          <mxGeometry x="720" y="90" width="640" height="160" as="geometry" />
+        <mxCell id="variant-contract" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#E7F0FD;strokeColor=#658DC6;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="800" x="510" y="460" as="geometry" />
         </mxCell>
-        <mxCell id="ext1" value="Extension A: New Game Variant (Proven with Hexa Relic)&#10;+ src/domain/variants/&lt;new-variant&gt;/ (Rules, Scoring, Factory)&#10;+ Register GameModeRegistration in homeModeRegistrations.ts&#10;+ Register screen route in ModeNavigationRegistry&#10;= 0 edits to GameEngine, TurnExecutionService, Use Cases, or App.tsx" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#DCFCE7;strokeColor=#15803D;strokeWidth=2;fontSize=13;fontColor=#14532D;" vertex="1" parent="1">
-          <mxGeometry x="40" y="310" width="620" height="170" as="geometry" />
+        <mxCell id="variant-example" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#F2F4F7;strokeColor=#8A98AA;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="670" x="1360" y="460" as="geometry" />
         </mxCell>
-        <mxCell id="ext2" value="Extension B: Board Cell Visual Geometry (Hex -&gt; Circle)&#10;+ Implement ICellGeometryShapeStrategy (CircleCellShapeStrategy)&#10;+ Swap 1 line in CompositionRoot (cellShapeStrategy)&#10;+ CellShapeProvider propagates to GameBoardView, HexTileSvg,&#10;  MergeBoardMotionOverlay, RoguelikeGameScreen &amp; OnlineLevelMiniMap&#10;= 0 edits to domain/, application/, or adapters/" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#E0E7FF;strokeColor=#4338CA;strokeWidth=2;fontSize=13;fontColor=#1E1B4B;" vertex="1" parent="1">
-          <mxGeometry x="720" y="310" width="640" height="170" as="geometry" />
+        <mxCell id="variant-binding" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#EEE6F8;strokeColor=#9472B7;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="790" x="2080" y="460" as="geometry" />
         </mxCell>
-        <mxCell id="ext3" value="Extension C: New Scoring Rule / Map Modifier / Infrastructure Adapter&#10;+ Implement IScoringModifier / IBoardShapeModifier / IProgressRepository&#10;+ Compose via CompositeScoringPolicy / CompositeBoardShapeModifier / CompositionRoot&#10;= Verified automatically by npm run check:solid (ESLint + tsc + LSP/Layer/SOLID tests)" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=2;fontSize=13;fontColor=#0F172A;" vertex="1" parent="1">
-          <mxGeometry x="40" y="530" width="1320" height="130" as="geometry" />
+        <mxCell id="geometry-request" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#FFF0DC;strokeColor=#CB9040;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="410" x="50" y="835" as="geometry" />
         </mxCell>
-        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#334155;strokeWidth=2;" edge="1" source="core" target="ports" parent="1">
+        <mxCell id="geometry-contract" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#E7F0FD;strokeColor=#658DC6;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="800" x="510" y="835" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-example" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#F2F4F7;strokeColor=#8A98AA;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="670" x="1360" y="835" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-binding" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#EEE6F8;strokeColor=#9472B7;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="790" x="2080" y="835" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-request" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#FFF0DC;strokeColor=#CB9040;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="410" x="50" y="1210" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-contract" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#E7F0FD;strokeColor=#658DC6;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="800" x="510" y="1210" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-example" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#F2F4F7;strokeColor=#8A98AA;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="670" x="1360" y="1210" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-binding" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#EEE6F8;strokeColor=#9472B7;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="790" x="2080" y="1210" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-request" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#FFF0DC;strokeColor=#CB9040;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="410" x="50" y="1585" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-contract" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#E7F0FD;strokeColor=#658DC6;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="800" x="510" y="1585" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-example" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#F2F4F7;strokeColor=#8A98AA;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="670" x="1360" y="1585" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-binding" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#EEE6F8;strokeColor=#9472B7;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="790" x="2080" y="1585" as="geometry" />
+        </mxCell>
+        <mxCell id="services-request" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#FFF0DC;strokeColor=#CB9040;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="410" x="50" y="1960" as="geometry" />
+        </mxCell>
+        <mxCell id="services-contract" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#E7F0FD;strokeColor=#658DC6;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="800" x="510" y="1960" as="geometry" />
+        </mxCell>
+        <mxCell id="services-example" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#F2F4F7;strokeColor=#8A98AA;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="670" x="1360" y="1960" as="geometry" />
+        </mxCell>
+        <mxCell id="services-binding" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#EEE6F8;strokeColor=#9472B7;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="330" width="790" x="2080" y="1960" as="geometry" />
+        </mxCell>
+        <mxCell id="boundaries" parent="1" style="rounded=1;arcSize=6;html=0;fillColor=#FFF6D9;strokeColor=#BE9A38;strokeWidth=1.8;" value="" vertex="1">
+          <mxGeometry height="205" width="2820" x="50" y="2368" as="geometry" />
+        </mxCell>
+        <mxCell id="title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=28.55;fontColor=#24354B;fontStyle=1;strokeColor=none;fillColor=none;" value="Extensibilidad del cliente · ampliar contratos, preservar el núcleo genérico" vertex="1">
+          <mxGeometry height="48" width="2820" x="50" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Cada fila: añadir/elegir una extensión → usar un contrato existente → seguir un ejemplo real → conectar la implementación.&#10;Las flechas describen cómo extender el sistema, no el orden de ejecución, herencia UML ni capas de arquitectura Clean." vertex="1">
+          <mxGeometry height="55" width="2820" x="50" y="84" as="geometry" />
+        </mxCell>
+        <mxCell id="core-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=22.43;fontColor=#43885B;fontStyle=1;strokeColor=none;fillColor=none;" value="NÚCLEO REUTILIZADO · sin cambios si la extensión respeta los contratos existentes" vertex="1">
+          <mxGeometry height="38" width="2776" x="72" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="core-engine" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=21;fontColor=#24354B;fontStyle=1;strokeColor=none;fillColor=none;" value="GameEngine&lt;TCell, TMove, TState&gt;&#10;TurnExecutionService&lt;TCell, TMove, TState&gt;&#10;MoveHistory · MoveRecord" vertex="1">
+          <mxGeometry height="110" width="810" x="75" y="239" as="geometry" />
+        </mxCell>
+        <mxCell id="core-board" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#24354B;fontStyle=1;strokeColor=none;fillColor=none;" value="Board&lt;TCell, TCoord, TDirection&gt;&#10;BoardBuilder · LevelBuilder&#10;Forma y topología del tablero mediante contratos" vertex="1">
+          <mxGeometry height="110" width="810" x="960" y="239" as="geometry" />
+        </mxCell>
+        <mxCell id="core-usecases" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17.5;fontColor=#24354B;fontStyle=1;strokeColor=none;fillColor=none;" value="StartGameUseCase · ApplyMoveUseCase&#10;UndoRedoUseCase · RecordProgressUseCase&#10;Sin nuevas condiciones por variante en el motor genérico" vertex="1">
+          <mxGeometry height="110" width="950" x="1850" y="239" as="geometry" />
+        </mxCell>
+        <mxCell id="col0" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#CB9040;fontStyle=1;strokeColor=none;fillColor=none;" value="EXTENSIÓN SOLICITADA" vertex="1">
+          <mxGeometry height="36" width="410" x="50" y="412" as="geometry" />
+        </mxCell>
+        <mxCell id="col1" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#658DC6;fontStyle=1;strokeColor=none;fillColor=none;" value="CONTRATOS EXISTENTES" vertex="1">
+          <mxGeometry height="36" width="800" x="510" y="412" as="geometry" />
+        </mxCell>
+        <mxCell id="col2" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#8A98AA;fontStyle=1;strokeColor=none;fillColor=none;" value="REFERENCIA ACTUAL" vertex="1">
+          <mxGeometry height="36" width="670" x="1360" y="412" as="geometry" />
+        </mxCell>
+        <mxCell id="col3" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#9472B7;fontStyle=1;strokeColor=none;fillColor=none;" value="REGISTRO / INYECCIÓN" vertex="1">
+          <mxGeometry height="36" width="790" x="2080" y="412" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-request-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#CB9040;fontStyle=1;strokeColor=none;fillColor=none;" value="A · NUEVA VARIANTE" vertex="1">
+          <mxGeometry height="40" width="374" x="68" y="475" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-request-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17.0;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Nuevos tipos de celda, jugada y estado&#10;Reglas, puntuación, piezas y&#10;progreso&#10;Abstract Factory + Strategy" vertex="1">
+          <mxGeometry height="245" width="374" x="68" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-contract-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#658DC6;fontStyle=1;strokeColor=none;fillColor=none;" value="Implementar / cumplir estos contratos" vertex="1">
+          <mxGeometry height="40" width="764" x="528" y="475" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-contract-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="IGameVariantFactory&lt;TCell, TMove, TState, TPiece, TCoord,&#10;TDirection&gt;&#10;IGameRules&lt;TCell, TMove, TState&gt;&#10;IScoringPolicy&lt;TState&gt; · IProgressModel&lt;TState&gt;&#10;IPieceSource&lt;TPiece&gt;" vertex="1">
+          <mxGeometry height="245" width="764" x="528" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-example-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#8A98AA;fontStyle=1;strokeColor=none;fillColor=none;" value="Código existente — no clases propuestas" vertex="1">
+          <mxGeometry height="40" width="634" x="1378" y="475" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-example-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="HexaLinesVariantFactory · HexaFitVariantFactory&#10;HexaSortVariantFactory · HexaMergeVariantFactory&#10;HexaRelicVariantFactory.createSession: ensamblaje directo" vertex="1">
+          <mxGeometry height="245" width="634" x="1378" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-binding-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#9472B7;fontStyle=1;strokeColor=none;fillColor=none;" value="La composición explícita puede cambiar" vertex="1">
+          <mxGeometry height="40" width="754" x="2098" y="475" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-binding-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="homeModeRegistrations.ts: descriptor, icono, vista previa, métricas&#10;CompositionRoot.ts: controlador, fábrica y fuente de niveles&#10;Añadir pantalla/entrada, adaptador de salida y traducciones.&#10;El soporte remoto/en línea requiere su conexión compatible." vertex="1">
+          <mxGeometry height="245" width="754" x="2098" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-request-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#CB9040;fontStyle=1;strokeColor=none;fillColor=none;" value="B · GEOMETRÍA Y FORMA" vertex="1">
+          <mxGeometry height="40" width="374" x="68" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-request-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Otra cuadrícula, radio o&#10;silueta&#10;Huecos en el tablero u otro&#10;contorno de celda&#10;Strategy + Builder / Decorator&#10;de forma" vertex="1">
+          <mxGeometry height="245" width="374" x="68" y="901" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-contract-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#658DC6;fontStyle=1;strokeColor=none;fillColor=none;" value="Implementar / cumplir estos contratos" vertex="1">
+          <mxGeometry height="40" width="764" x="528" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-contract-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="ICoord · ITopology&lt;TCoord, TDirection&gt;&#10;IBoardShape&lt;TCoord&gt; · IGridGeometryFactory&lt;TCoord, TDirection&gt;&#10;IBoardShapeModifier&lt;TCoord&gt;&#10;IBoardGridLayout&lt;TCoord&gt; · ICellShapeRenderer" vertex="1">
+          <mxGeometry height="245" width="764" x="528" y="901" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-example-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#8A98AA;fontStyle=1;strokeColor=none;fillColor=none;" value="Código existente — no clases propuestas" vertex="1">
+          <mxGeometry height="40" width="634" x="1378" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-example-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="HexGeometryFactory · HexTopology&#10;BoardBuilder · CarveHolesShapeModifier&#10;HexGridLayout · PolygonCellShapeRenderer" vertex="1">
+          <mxGeometry height="245" width="634" x="1378" y="901" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-binding-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#9472B7;fontStyle=1;strokeColor=none;fillColor=none;" value="La composición explícita puede cambiar" vertex="1">
+          <mxGeometry height="40" width="754" x="2098" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-binding-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17.18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Dar geometría al tablero/constructor y disposición a&#10;BoardPresenter.&#10;Elegir renderizadores de forma/contenido en la composición visual.&#10;Otra geometría/3D también requiere proyección y manejo de entrada.&#10;HexBoard y BoardShape son específicos de hexágonos." vertex="1">
+          <mxGeometry height="245" width="754" x="2098" y="901" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-request-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#CB9040;fontStyle=1;strokeColor=none;fillColor=none;" value="C · APARIENCIA Y TEMA" vertex="1">
+          <mxGeometry height="40" width="374" x="68" y="1225" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-request-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Otra conversión de celda a vista&#10;Otro renderizador de&#10;contenido/contorno&#10;La preferencia de tema es&#10;un aspecto independiente" vertex="1">
+          <mxGeometry height="245" width="374" x="68" y="1276" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-contract-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#658DC6;fontStyle=1;strokeColor=none;fillColor=none;" value="Implementar / cumplir estos contratos" vertex="1">
+          <mxGeometry height="40" width="764" x="528" y="1225" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-contract-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="ICellVisualMapper&lt;TCell, TCellVisual&gt;&#10;ICellContentRenderer · ICellShapeRenderer&#10;IThemePreference: modo claro / oscuro" vertex="1">
+          <mxGeometry height="245" width="764" x="528" y="1276" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-example-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#8A98AA;fontStyle=1;strokeColor=none;fillColor=none;" value="Código existente — no clases propuestas" vertex="1">
+          <mxGeometry height="40" width="634" x="1378" y="1225" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-example-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="MergeTileVisualMapper&#10;NumericTileContentRenderer ·&#10;StackedTileContentRenderer&#10;PersistentThemePreference · useTheme" vertex="1">
+          <mxGeometry height="245" width="634" x="1378" y="1276" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-binding-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#9472B7;fontStyle=1;strokeColor=none;fillColor=none;" value="La composición explícita puede cambiar" vertex="1">
+          <mxGeometry height="40" width="754" x="2098" y="1225" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-binding-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Inyectar la conversión visual en BoardPresenter; elegir&#10;renderizadores del tablero.&#10;Separar el contenido del dominio de su representación.&#10;El tema y las paletas de piezas por variante son independientes.&#10;Actualmente no hay una paleta universal de piezas." vertex="1">
+          <mxGeometry height="245" width="754" x="2098" y="1276" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-request-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#CB9040;fontStyle=1;strokeColor=none;fillColor=none;" value="D · POLÍTICA DE JUEGO" vertex="1">
+          <mxGeometry height="40" width="374" x="68" y="1600" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-request-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16.08;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Otra regla de puntuación o bonificación&#10;Otra fuente de piezas o&#10;semilla determinista&#10;Política de deshacer / configuración" vertex="1">
+          <mxGeometry height="245" width="374" x="68" y="1651" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-contract-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#658DC6;fontStyle=1;strokeColor=none;fillColor=none;" value="Implementar / cumplir estos contratos" vertex="1">
+          <mxGeometry height="40" width="764" x="528" y="1600" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-contract-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="IScoringPolicy&lt;TState&gt; · IScoringModifier&lt;TState&gt;&#10;IPieceSource&lt;TPiece&gt; · IRandom&#10;UndoLimit" vertex="1">
+          <mxGeometry height="245" width="764" x="528" y="1651" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-example-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#8A98AA;fontStyle=1;strokeColor=none;fillColor=none;" value="Código existente — no clases propuestas" vertex="1">
+          <mxGeometry height="40" width="634" x="1378" y="1600" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-example-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="CompositeScoringPolicy&#10;PredefinedPieceSource · SeededRandom&#10;UndoLimit.fixed / unlimited / disabled" vertex="1">
+          <mxGeometry height="245" width="634" x="1378" y="1651" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-binding-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#9472B7;fontStyle=1;strokeColor=none;fillColor=none;" value="La composición explícita puede cambiar" vertex="1">
+          <mxGeometry height="40" width="754" x="2098" y="1600" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-binding-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Proveer la política en la composición de fábrica/sesión&#10;o mediante un GameEngineConfig compatible.&#10;Configurar niveles/piezas/deshacer sin nuevas ramas en el motor.&#10;La estrategia debe respetar los contratos de estado/turno." vertex="1">
+          <mxGeometry height="245" width="754" x="2098" y="1651" as="geometry" />
+        </mxCell>
+        <mxCell id="services-request-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#CB9040;fontStyle=1;strokeColor=none;fillColor=none;" value="E · ASPECTOS / SERVICIOS" vertex="1">
+          <mxGeometry height="40" width="374" x="68" y="1975" as="geometry" />
+        </mxCell>
+        <mxCell id="services-request-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17.73;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Otro envoltorio de caso de uso&#10;Otra implementación de&#10;almacenamiento o HTTP&#10;Decorator + Adapter" vertex="1">
+          <mxGeometry height="245" width="374" x="68" y="2026" as="geometry" />
+        </mxCell>
+        <mxCell id="services-contract-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#658DC6;fontStyle=1;strokeColor=none;fillColor=none;" value="Implementar / cumplir estos contratos" vertex="1">
+          <mxGeometry height="40" width="764" x="528" y="1975" as="geometry" />
+        </mxCell>
+        <mxCell id="services-contract-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="IUseCase&lt;TRequest, TResponse&gt; · IUseCaseAspectPipeline&#10;IKeyValueStoragePort · IProgressRepository&#10;IVariantLevelSource · IOnlineMatchGateway" vertex="1">
+          <mxGeometry height="245" width="764" x="528" y="2026" as="geometry" />
+        </mxCell>
+        <mxCell id="services-example-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#8A98AA;fontStyle=1;strokeColor=none;fillColor=none;" value="Código existente — no clases propuestas" vertex="1">
+          <mxGeometry height="40" width="634" x="1378" y="1975" as="geometry" />
+        </mxCell>
+        <mxCell id="services-example-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="StandardUseCaseAspectPipeline ·&#10;LoggingUseCaseDecorator&#10;AsyncStorageKeyValueStore · HttpProgressRepository&#10;HttpVariantLevelSource · HttpOnlineMatchGateway" vertex="1">
+          <mxGeometry height="245" width="634" x="1378" y="2026" as="geometry" />
+        </mxCell>
+        <mxCell id="services-binding-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=20;fontColor=#9472B7;fontStyle=1;strokeColor=none;fillColor=none;" value="La composición explícita puede cambiar" vertex="1">
+          <mxGeometry height="40" width="754" x="2098" y="1975" as="geometry" />
+        </mxCell>
+        <mxCell id="services-binding-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Envolver un caso de uso o implementar el contrato de aplicación.&#10;Conectar la implementación concreta en CompositionRoot.&#10;Mantener registros, red y almacenamiento fuera del dominio.&#10;Una variante nueva no es automáticamente un modo en línea." vertex="1">
+          <mxGeometry height="245" width="754" x="2098" y="2026" as="geometry" />
+        </mxCell>
+        <mxCell id="boundaries-title" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=22;fontColor=#BE9A38;fontStyle=1;strokeColor=none;fillColor=none;" value="LÍMITES ACTUALES · los puntos de extensión también requieren integración" vertex="1">
+          <mxGeometry height="35" width="2776" x="72" y="2380" as="geometry" />
+        </mxCell>
+        <mxCell id="boundaries-body" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17.03;fontColor=#24354B;fontStyle=0;strokeColor=none;fillColor=none;" value="Juego nuevo: integrar controlador/pantalla, fuente de niveles, descriptor, icono, vista previa y traducciones; el soporte en línea es independiente.&#10;Otra cuadrícula/3D: implementar y validar topología, forma, proyección, renderizado y entrada. Las clases hexagonales no son universales.&#10;Guardar el modo de tema no sustituye las paletas por variante. Reutilizar el núcleo exige respetar sus contratos.&#10;Reutilización real: Lines · Fit · Sort · Merge · Relic usan el motor compartido; Relic ensambla su sesión directamente." vertex="1">
+          <mxGeometry height="120" width="2776" x="72" y="2425" as="geometry" />
+        </mxCell>
+        <mxCell id="source" parent="1" style="text;html=0;whiteSpace=nowrap;overflow=visible;spacing=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#52657A;fontStyle=0;strokeColor=none;fillColor=none;" value="Fuente: client origin/main d1c1a6b · Contratos, ejemplos y conexiones contrastados con el código; este diagrama no implementa una función nueva." vertex="1">
+          <mxGeometry height="30" width="2820" x="50" y="2590" as="geometry" />
+        </mxCell>
+        <mxCell id="variant-flow-460" edge="1" parent="1" source="variant-request" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="variant-contract" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#15803D;strokeWidth=2;" edge="1" source="ports" target="ext1" parent="1">
+        <mxCell id="variant-flow-1310" edge="1" parent="1" source="variant-contract" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="variant-example" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#4338CA;strokeWidth=2;" edge="1" source="ports" target="ext2" parent="1">
+        <mxCell id="variant-flow-2030" edge="1" parent="1" source="variant-example" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="variant-binding" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-flow-460" edge="1" parent="1" source="geometry-request" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="geometry-contract" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-flow-1310" edge="1" parent="1" source="geometry-contract" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="geometry-example" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="geometry-flow-2030" edge="1" parent="1" source="geometry-example" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="geometry-binding" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-flow-460" edge="1" parent="1" source="visual-request" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="visual-contract" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-flow-1310" edge="1" parent="1" source="visual-contract" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="visual-example" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="visual-flow-2030" edge="1" parent="1" source="visual-example" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="visual-binding" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-flow-460" edge="1" parent="1" source="policy-request" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="policy-contract" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-flow-1310" edge="1" parent="1" source="policy-contract" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="policy-example" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="policy-flow-2030" edge="1" parent="1" source="policy-example" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="policy-binding" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="services-flow-460" edge="1" parent="1" source="services-request" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="services-contract" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="services-flow-1310" edge="1" parent="1" source="services-contract" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="services-example" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="services-flow-2030" edge="1" parent="1" source="services-example" style="html=0;edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;strokeColor=#6D7E93;strokeWidth=2;endArrow=block;endSize=20;endFill=1;" target="services-binding" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

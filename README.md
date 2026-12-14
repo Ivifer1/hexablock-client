@@ -21,6 +21,8 @@ The client follows Clean Architecture with four concentric layers. Dependencies 
 
 ![Clean Architecture Layers](docs/diagrams/clean-architecture-layers.png)
 
+[Open the detailed client Clean Architecture diagram (`clean client det`) in diagrams.net](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp#%7B%22pageId%22%3A%22B8x3WxQ0XSwW58EC4bN8%22%7D) · [Open all HexaBlock diagrams in diagrams.net](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp) · [View `.drawio` file on Google Drive](https://drive.google.com/file/d/1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp/view)
+
 | Folder | Layer | Contains |
 | --- | --- | --- |
 | `src/domain` | Entities | Generic engine, board, topology, piece sources, rules, scoring, and all variant instantiations |
@@ -131,16 +133,22 @@ public decorate<TRequest, TResponse>(
 
 ## Diagrams
 
-Editable `.drawio` sources live in `docs/diagrams/`:
+Editable `.drawio` sources live in `docs/diagrams/`, and the full interactive suite (including the detailed `clean client det` view) can be opened directly in [diagrams.net](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp) or accessed via [Google Drive](https://drive.google.com/file/d/1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp/view).
 
 ### UML Class Diagram ([class-diagram.drawio](docs/diagrams/class-diagram.drawio))
 ![UML Class Diagram](docs/diagrams/class-diagram.png)
 
+[Open the client UML class diagram in diagrams.net](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp#%7B%22pageId%22%3A%228MWiGKcQYq0UFS_Py1b0%22%7D)
+
 ### Clean Architecture Layers ([clean-architecture-layers.drawio](docs/diagrams/clean-architecture-layers.drawio))
 ![Clean Architecture Layers](docs/diagrams/clean-architecture-layers.png)
 
+[Open the client Clean Architecture overview](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp#%7B%22pageId%22%3A%22OfmBv6n2R7HLJn6-EmVe%22%7D) · [Open the detailed view (`clean client det`) in diagrams.net](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp#%7B%22pageId%22%3A%22B8x3WxQ0XSwW58EC4bN8%22%7D)
+
 ### Extensibility Flow — Open/Closed Principle ([extensibility-flow.drawio](docs/diagrams/extensibility-flow.drawio))
 ![Extensibility Flow](docs/diagrams/extensibility-flow.png)
+
+[Open the client extensibility diagram in diagrams.net](https://app.diagrams.net/#G1V1a9cmB5pPrEBrly6IPI1ek3htsnd_kp#%7B%22pageId%22%3A%22uAjGr5TOq5drc-DRig3R%22%7D)
 
 ## AOP
 
